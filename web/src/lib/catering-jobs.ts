@@ -1,0 +1,182 @@
+import "server-only";
+import { oauthConfig } from "@/lib/env";
+import type { CateringResult } from "@/lib/catering-api";
+
+export interface CateringLine {
+  id: string;
+  cateringItemId: string;
+  name: string;
+  pricingMode: "per_person" | "fixed";
+  servings: number | null;
+  quantity: number;
+  unitPriceCents: number;
+}
+
+export interface CateringJobSummary {
+  id: string;
+  accountName: string | null;
+  contactName: string | null;
+  channel: string;
+  serviceStyle: string;
+  guestCount: number;
+  venue: string;
+  status: string;
+  revision: number;
+  deliverByAt: string;
+  version: number;
+}
+
+export interface CateringJob extends CateringJobSummary {
+  locationId: string;
+  dietaryNotes: string | null;
+  kitchenReadyAt: string;
+  driverPickupAt: string;
+  serveEndAt: string;
+  lines: CateringLine[];
+}
+
+export interface CateringQuoteSummary {
+  id: string;
+  accountName: string | null;
+  contactName: string | null;
+  versionNumber: number;
+  guestCount: number;
+  venue: string;
+  deliverByAt: string;
+  version: number;
+}
+
+export interface CateringQuote {
+  id: string;
+  bookingId: string;
+  locationId: string;
+  fulfillmentId: string | null;
+  accountName: string | null;
+  contactName: string | null;
+  source: string | null;
+  notes: string | null;
+  current: {
+    id: string;
+    versionNumber: number;
+    guestCount: number;
+    serviceStyle: string;
+    venue: string;
+    dietaryNotes: string | null;
+    kitchenReadyAt: string;
+    driverPickupAt: string;
+    deliverByAt: string;
+    serveEndAt: string;
+    status: string;
+    version: number;
+    lines: CateringLine[];
+  };
+}
+
+export interface CateringEventWrite {
+  locationId: string;
+  accountName: string | null;
+  contactName: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  source: string | null;
+  notes: string | null;
+  serviceStyle: string;
+  guestCount: number;
+  venue: string;
+  dietaryNotes: string | null;
+  kitchenReadyAt: string;
+  driverPickupAt: string;
+  deliverByAt: string;
+  serveEndAt: string;
+  lines: { cateringItemId: string; quantity: number | null }[];
+}
+
+async function readDetail(response: Response): Promise<string> {
+  const text = (await response.text()).trim();
+  if (!text) return `GeekAPI answered ${response.status}.`;
+  return text.slice(0, 300);
+}
+
+async function call<T>(accessToken: string, path: string, init?: RequestInit): Promise<CateringResult<T>> {
+  const response = await fetch(new URL(path, `${oauthConfig.geekApiUrl}/`), {
+    ...init,
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+      ...(init?.headers ?? {}),
+    },
+    cache: "no-store",
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as T };
+}
+
+export function listJobs(accessToken: string, status?: string) {
+  const path = status ? `/api/catering/jobs?status=${encodeURIComponent(status)}` : "/api/catering/jobs";
+  return call<CateringJobSummary[]>(accessToken, path);
+}
+
+export function getJob(accessToken: string, id: string) {
+  return call<CateringJob>(accessToken, `/api/catering/jobs/${id}`);
+}
+
+export function createJob(accessToken: string, body: CateringEventWrite) {
+  return call<CateringJob>(accessToken, "/api/catering/jobs", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function updateJob(
+  accessToken: string,
+  id: string,
+  version: number,
+  body: Omit<CateringEventWrite, "locationId" | "accountName" | "contactName" | "contactEmail" | "contactPhone" | "source" | "notes" | "lines"> & { status: string },
+) {
+  return call<CateringJob>(accessToken, `/api/catering/jobs/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "If-Match": `"${version}"` },
+    body: JSON.stringify(body),
+  });
+}
+
+export function listQuotes(accessToken: string) {
+  return call<CateringQuoteSummary[]>(accessToken, "/api/catering/quotes");
+}
+
+export function getQuote(accessToken: string, id: string) {
+  return call<CateringQuote>(accessToken, `/api/catering/quotes/${id}`);
+}
+
+export function createQuote(accessToken: string, body: CateringEventWrite) {
+  return call<CateringQuote>(accessToken, "/api/catering/quotes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function reviseQuote(accessToken: string, id: string, version: number, body: CateringEventWrite) {
+  return call<CateringQuote>(accessToken, `/api/catering/quotes/${id}/versions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "If-Match": `"${version}"` },
+    body: JSON.stringify(body),
+  });
+}
+
+export function confirmQuote(accessToken: string, id: string, version: number) {
+  return call<CateringJob>(accessToken, `/api/catering/quotes/${id}/confirm`, {
+    method: "POST",
+    headers: { "If-Match": `"${version}"` },
+  });
+}
+
+export function utcStamp(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  return `${value}:00.000Z`;
+}
+
+export function stampInput(value: string): string {
+  return value.slice(0, 16);
+}

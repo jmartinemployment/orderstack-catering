@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { listItems, listLocations } from "@/lib/catering-api";
+import { listJobs, listQuotes } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
 export async function TodayFigures() {
@@ -30,9 +31,19 @@ export async function TodayFigures() {
     );
   }
 
+  const jobs = await listJobs(session.accessToken);
+  if (!jobs.ok) {
+    return <p role="alert">GeekAPI refused the jobs ({jobs.status}): {jobs.detail}</p>;
+  }
+  const quotes = await listQuotes(session.accessToken);
+  if (!quotes.ok) {
+    return <p role="alert">GeekAPI refused the quotes ({quotes.status}): {quotes.detail}</p>;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const due = jobs.value.filter((job) => job.deliverByAt.slice(0, 10) === today).length;
   const itemCount = counts.reduce((sum, row) => sum + (row.items.ok ? row.items.value.length : 0), 0);
   return (
-    <dl className="grid gap-4 sm:grid-cols-3">
+    <dl className="grid gap-4 sm:grid-cols-4">
       <div>
         <dt className="text-sm text-zinc-500">Locations</dt>
         <dd className="text-2xl font-semibold">{locations.value.length}</dd>
@@ -42,8 +53,12 @@ export async function TodayFigures() {
         <dd className="text-2xl font-semibold">{itemCount}</dd>
       </div>
       <div>
-        <dt className="text-sm text-zinc-500">Jobs today</dt>
-        <dd className="text-base leading-7">Stage 2 holds the day’s jobs. This screen does not invent a count.</dd>
+        <dt className="text-sm text-zinc-500">Jobs due today (UTC)</dt>
+        <dd className="text-2xl font-semibold">{due}</dd>
+      </div>
+      <div>
+        <dt className="text-sm text-zinc-500">Draft quotes</dt>
+        <dd className="text-2xl font-semibold">{quotes.value.length}</dd>
       </div>
     </dl>
   );

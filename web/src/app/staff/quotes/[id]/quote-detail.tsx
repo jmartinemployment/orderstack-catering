@@ -1,0 +1,70 @@
+import Link from "next/link";
+import { cookies } from "next/headers";
+import { EventFields } from "@/app/staff/event-form";
+import { confirmDraft, reviseDraft } from "@/app/staff/quotes/actions";
+import { listItems } from "@/lib/catering-api";
+import { getQuote, stampInput } from "@/lib/catering-jobs";
+import { readSession } from "@/lib/session";
+
+export async function QuoteDetail({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ notice?: string | string[] }>;
+}) {
+  const { id } = await params;
+  const query = await searchParams;
+  const notice = typeof query.notice === "string" ? query.notice : null;
+  const session = await readSession(await cookies());
+  if (!session) return <p>No staff session on this request.</p>;
+  const quote = await getQuote(session.accessToken, id);
+  if (!quote.ok) return <p role="alert">GeekAPI refused the quote ({quote.status}): {quote.detail}</p>;
+  const row = quote.value;
+  if (row.current.status !== "draft") {
+    return (
+      <div className="flex flex-col gap-3">
+        <p>This proposal is {row.current.status}.</p>
+        {row.fulfillmentId ? <p>The job is <Link href={`/jobs/${row.fulfillmentId}`} className="underline">open</Link>.</p> : null}
+      </div>
+    );
+  }
+  const items = await listItems(session.accessToken, row.locationId);
+  if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
+  return (
+    <div className="flex flex-col gap-6">
+      {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
+      <p className="text-sm text-zinc-500">
+        Version {row.current.versionNumber}. Row version {row.current.version}. Saving writes the next version and keeps the prices already on these lines.
+      </p>
+      <form action={reviseDraft} className="grid gap-3">
+        <input type="hidden" name="id" value={row.id} />
+        <input type="hidden" name="version" value={row.current.version} />
+        <p className="text-sm">{row.contactName || "No contact"}{row.accountName ? ` · ${row.accountName}` : ""}</p>
+        <EventFields
+          items={items.value}
+          selected={row.current.lines}
+          showPeople={false}
+          defaults={{
+            accountName: row.accountName,
+            contactName: row.contactName,
+            guestCount: row.current.guestCount,
+            serviceStyle: row.current.serviceStyle,
+            venue: row.current.venue,
+            dietaryNotes: row.current.dietaryNotes,
+            kitchenReadyAt: stampInput(row.current.kitchenReadyAt),
+            driverPickupAt: stampInput(row.current.driverPickupAt),
+            deliverByAt: stampInput(row.current.deliverByAt),
+            serveEndAt: stampInput(row.current.serveEndAt),
+          }}
+        />
+        <button type="submit" className="h-10 w-fit rounded-full bg-foreground px-4 text-sm text-background">Save new version</button>
+      </form>
+      <form action={confirmDraft}>
+        <input type="hidden" name="id" value={row.id} />
+        <input type="hidden" name="version" value={row.current.version} />
+        <button type="submit" className="h-10 rounded-full border border-black/10 px-4 text-sm dark:border-white/15">Confirm into a job</button>
+      </form>
+    </div>
+  );
+}

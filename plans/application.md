@@ -176,6 +176,8 @@ Done when a GeekOAuth user with `catering.manage` can sign in on `staff.localhos
 
 ### 2. One job, two ways in
 
+Built on GeekAPI `/api/catering/jobs` and `/api/catering/quotes`, stored by GeekRepository in `geek_catering` (`0104_geek_catering_jobs.sql`). A phone order inserts a fulfillment at revision 1. A quote is a lead plus proposal versions and has no fulfillment until confirm. `xmin` on the booking, the proposal version, and the fulfillment is `If-Match`. The Next.js app calls GeekAPI only.
+
 GeekAPI and GeekRepository: account, contact, lead, proposal version, fulfillment, lines, the four clocks, row versions.
 
 Web:
