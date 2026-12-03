@@ -26,6 +26,8 @@ export function parseEvent(form: FormData, items: CateringItem[], locationId: st
     }
   }
   if (requireLines && lines.length === 0) return { ok: false, detail: "Choose at least one menu item." };
+  const zoneRaw = String(form.get("deliveryZoneId") ?? "").trim();
+  if (zoneRaw && !/^[0-9a-f-]{36}$/i.test(zoneRaw)) return { ok: false, detail: "That delivery zone is not a zone." };
   const blank = (name: string) => {
     const value = String(form.get(name) ?? "").trim();
     return value || null;
@@ -49,6 +51,7 @@ export function parseEvent(form: FormData, items: CateringItem[], locationId: st
       deliverByAt,
       serveEndAt,
       lines,
+      deliveryZoneId: zoneRaw || null,
     },
   };
 }

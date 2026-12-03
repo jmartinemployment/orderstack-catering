@@ -1,6 +1,6 @@
 import "server-only";
 import { oauthConfig } from "@/lib/env";
-import type { CateringItem, CateringResult } from "@/lib/catering-api";
+import type { CateringDeliveryZone, CateringItem, CateringResult } from "@/lib/catering-api";
 import type { CateringEventWrite, CateringLine } from "@/lib/catering-jobs";
 
 export interface PublicProposal {
@@ -33,6 +33,10 @@ async function call<T>(path: string, init?: RequestInit): Promise<CateringResult
 
 export function publicMenu() {
   return call<CateringItem[]>("/api/catering/public/menu");
+}
+
+export function publicZones() {
+  return call<CateringDeliveryZone[]>("/api/catering/public/zones");
 }
 
 export function placeOrder(body: CateringEventWrite) {

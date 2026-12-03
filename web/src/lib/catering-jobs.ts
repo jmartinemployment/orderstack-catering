@@ -35,6 +35,9 @@ export interface CateringJob extends CateringJobSummary {
   driverPickupAt: string;
   serveEndAt: string;
   lines: CateringLine[];
+  deliveryZoneId: string | null;
+  deliveryZoneName: string | null;
+  deliveryFeeCents: number;
 }
 
 export interface CateringQuoteSummary {
@@ -91,6 +94,7 @@ export interface CateringEventWrite {
   deliverByAt: string;
   serveEndAt: string;
   lines: { cateringItemId: string; quantity: number | null }[];
+  deliveryZoneId: string | null;
 }
 
 async function readDetail(response: Response): Promise<string> {
@@ -134,7 +138,7 @@ export function updateJob(
   accessToken: string,
   id: string,
   version: number,
-  body: Omit<CateringEventWrite, "locationId" | "accountName" | "contactName" | "contactEmail" | "contactPhone" | "source" | "notes" | "lines"> & { status: string },
+  body: Omit<CateringEventWrite, "locationId" | "accountName" | "contactName" | "contactEmail" | "contactPhone" | "source" | "notes" | "lines" | "deliveryZoneId"> & { status: string },
 ) {
   return call<CateringJob>(accessToken, `/api/catering/jobs/${id}`, {
     method: "PUT",

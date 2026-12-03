@@ -30,6 +30,7 @@ export interface CateringJobMoney {
   taxNote: string | null;
   payments: CateringPayment[];
   taxCents: number;
+  deliveryFeeCents: number;
 }
 
 export interface CateringDocumentInfo {

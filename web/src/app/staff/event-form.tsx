@@ -1,4 +1,4 @@
-import type { CateringItem } from "@/lib/catering-api";
+import type { CateringDeliveryZone, CateringItem } from "@/lib/catering-api";
 import { dollars } from "@/lib/catering-api";
 import type { CateringLine } from "@/lib/catering-jobs";
 
@@ -18,6 +18,7 @@ export function EventFields({
   includeContactSource,
   eventOnly,
   showPeople = true,
+  zones,
 }: {
   items: CateringItem[];
   selected?: CateringLine[];
@@ -36,6 +37,7 @@ export function EventFields({
   includeContactSource?: boolean;
   eventOnly?: boolean;
   showPeople?: boolean;
+  zones?: CateringDeliveryZone[];
 }) {
   const chosen = new Map((selected ?? []).map((line) => [line.cateringItemId, line]));
   return (
@@ -80,6 +82,19 @@ export function EventFields({
           ))}
         </select>
       </label>
+      {zones && zones.length > 0 ? (
+        <label className="grid gap-1 text-sm">
+          Delivery zone
+          <select name="deliveryZoneId" defaultValue="" className="h-10 rounded border border-black/10 px-2 dark:border-white/15">
+            <option value="">No zone</option>
+            {zones.map((zone) => (
+              <option key={zone.id} value={zone.id}>
+                {zone.name} · minimum ${dollars(zone.minimumSubtotalCents)} · fee ${dollars(zone.feeCents)}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <label className="grid gap-1 text-sm">
         Guest count
         <input name="guestCount" type="number" min={1} required defaultValue={defaults?.guestCount ?? 1} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
