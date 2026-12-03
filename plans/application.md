@@ -51,7 +51,7 @@ The web app runs on Vercel. Development and production are each an environment o
 
 Each Vercel environment has two hosts. The staff host is the hostname of that environment's `OAUTH_REDIRECT_URI`. Every other host on that environment is the restaurant.
 
-Production is live at [https://geek-cater.geekatyourspot.com/](https://geek-cater.geekatyourspot.com/). That is the production site. `orderstack-catering.vercel.app` is the Vercel project alias. The production callback is `https://geek-cater.geekatyourspot.com/api/auth/callback`. The value set on Vercel still points at the alias, from when that alias was the only hostname. The current deployment therefore sends the alias to sign-in. Moving the callback onto geek-cater waits until a marketing page on the callback host stays public. Until then, switching it would send the live site to sign-in.
+Production is live at [https://geek-cater.geekatyourspot.com/](https://geek-cater.geekatyourspot.com/). That is the production site, and its callback is `https://geek-cater.geekatyourspot.com/api/auth/callback`. `orderstack-catering.vercel.app` is the Vercel project alias. A staff path on the alias redirects to the production site.
 
 | Host | Where | `/` shows |
 |---|---|---|
