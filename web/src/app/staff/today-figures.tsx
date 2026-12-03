@@ -4,69 +4,90 @@ import { dollars, listLocations } from "@/lib/catering-api";
 import { listJobs, listQuotes, type CateringJobSummary, type CateringQuoteSummary } from "@/lib/catering-jobs";
 import { jobMoney } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
-import { statusLabel, when, who, words } from "@/app/staff/staff-format";
+import {
+  addDays,
+  dayKey,
+  dayLabel,
+  quoteTone,
+  railDay,
+  statusLabel,
+  statusTone,
+  weekRange,
+  when,
+  who,
+  words,
+} from "@/app/staff/staff-format";
+import { BookRow, SheetHeading } from "@/app/staff/staff-ticket";
+
+const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C83803]";
 
 function byTime<T extends { deliverByAt: string }>(rows: T[]): T[] {
   return [...rows].sort((a, b) => new Date(a.deliverByAt).getTime() - new Date(b.deliverByAt).getTime());
 }
 
-function Signal({ href, label, value }: { href: string; label: string; value: string }) {
+function guests(rows: { guestCount: number }[]): number {
+  return rows.reduce((sum, row) => sum + row.guestCount, 0);
+}
+
+function Metric({
+  href,
+  value,
+  label,
+  note,
+  alert,
+}: {
+  href: string;
+  value: string;
+  label: string;
+  note: string;
+  alert?: boolean;
+}) {
   return (
-    <Link href={href} className="no-underline">
-      <span className="block font-[var(--font-sora)] text-3xl font-black leading-none text-[#0B162A]">{value}</span>
-      <span className="mt-1 block text-sm">{label}</span>
+    <Link href={href} className={`block p-4 no-underline ${focus}`}>
+      <span className={`block font-[var(--font-sora)] text-3xl font-black leading-none ${alert ? "text-[#8C2703]" : "text-[#0B162A]"}`}>
+        {value}
+      </span>
+      <span className="mt-2 block text-sm font-semibold text-[#0B162A]">{label}</span>
+      <span className="mt-1 block text-sm">{note}</span>
     </Link>
   );
 }
 
-function Rows({
-  title,
-  empty,
-  rows,
-}: {
-  title: string;
-  empty: string;
-  rows: { href: string; name: string; detail: string; when: string }[];
-}) {
+function jobAside(cents: number | undefined): { aside?: string; asideClass?: string } {
+  if (cents === undefined) return {};
+  return {
+    aside: `$${dollars(cents)}`,
+    asideClass: cents > 0 ? "font-semibold text-[#8C2703]" : undefined,
+  };
+}
+
+function JobTicket({ job, cents }: { job: CateringJobSummary; cents?: number }) {
+  const money = jobAside(cents);
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="font-[var(--font-sora)] text-2xl font-black leading-[0.95] text-[#0B162A]">{title}</h2>
-      {rows.length === 0 ? <p>{empty}</p> : null}
-      {rows.length > 0 ? (
-        <ul className="border-t border-black/10">
-          {rows.map((row) => (
-            <li key={row.href} className="border-b border-black/10">
-              <Link href={row.href} className="flex items-baseline justify-between gap-6 py-3 no-underline">
-                <span>
-                  <span className="block font-semibold text-[#0B162A]">{row.name}</span>
-                  <span className="mt-1 block text-sm">{row.detail}</span>
-                </span>
-                <span className="shrink-0 text-sm">{row.when}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </section>
+    <BookRow
+      href={`/jobs/${job.id}`}
+      when={when(job.deliverByAt)}
+      title={who(job)}
+      detail={`${job.venue}, ${job.guestCount} guests, ${words(job.serviceStyle)}`}
+      status={statusLabel[job.status] ?? words(job.status)}
+      tone={statusTone[job.status] ?? "border-black/30"}
+      aside={money.aside}
+      asideClass={money.asideClass}
+    />
   );
 }
 
-function jobRow(job: CateringJobSummary) {
-  return {
-    href: `/jobs/${job.id}`,
-    name: who(job),
-    detail: `${job.guestCount} guests, ${words(job.serviceStyle)}, ${statusLabel[job.status] ?? words(job.status)}`,
-    when: when(job.deliverByAt),
-  };
-}
-
-function quoteRow(quote: CateringQuoteSummary) {
-  return {
-    href: `/quotes/${quote.id}`,
-    name: who(quote),
-    detail: `${quote.guestCount} guests, version ${quote.versionNumber}`,
-    when: when(quote.deliverByAt),
-  };
+function QuoteTicket({ quote }: { quote: CateringQuoteSummary }) {
+  return (
+    <BookRow
+      href={`/quotes/${quote.id}`}
+      when={railDay(dayKey(quote.deliverByAt))}
+      title={who(quote)}
+      detail={`${quote.venue}, ${quote.guestCount} guests, version ${quote.versionNumber}`}
+      status="Quote"
+      tone={quoteTone}
+    />
+  );
 }
 
 export async function TodayFigures() {
@@ -90,34 +111,54 @@ export async function TodayFigures() {
 
   const now = Date.now();
   const today = new Date().toISOString().slice(0, 10);
+  const week = weekRange(today);
+  const horizon = addDays(today, 30);
   const open = jobs.value.filter((job) => job.status !== "cancelled");
-  const dueToday = byTime(open.filter((job) => job.deliverByAt.slice(0, 10) === today));
-  const upcoming = byTime(open.filter((job) => job.deliverByAt.slice(0, 10) > today));
-  const unconfirmed = open.filter((job) => job.status === "draft");
-  const overdue = byTime(open.filter((job) => new Date(job.deliverByAt).getTime() < now && job.deliverByAt.slice(0, 10) !== today));
+  const dueToday = byTime(open.filter((job) => dayKey(job.deliverByAt) === today));
+  const upcoming = byTime(open.filter((job) => dayKey(job.deliverByAt) > today));
+  const thisWeek = open.filter((job) => {
+    const day = dayKey(job.deliverByAt);
+    return day >= week.start && day <= week.end;
+  });
+  const awaiting = open.filter((job) => {
+    const day = dayKey(job.deliverByAt);
+    return job.status === "draft" && day >= today && day <= horizon;
+  });
+  const overdue = byTime(open.filter((job) => new Date(job.deliverByAt).getTime() < now && dayKey(job.deliverByAt) !== today));
   const waiting = byTime(quotes.value);
+  const comingDays = new Map<string, CateringJobSummary[]>();
+  for (const job of upcoming) {
+    const day = dayKey(job.deliverByAt);
+    const list = comingDays.get(day);
+    if (list) list.push(job);
+    else comingDays.set(day, [job]);
+  }
 
   const warnings = locations.value.flatMap((location) => {
     if (location.dailyGuestCap == null) return [];
-    const guests = dueToday.filter((job) => job.locationId === location.id).reduce((sum, job) => sum + job.guestCount, 0);
-    if (guests <= location.dailyGuestCap) return [];
-    return [`${location.name} is over its daily guest cap: ${guests} guests due, cap ${location.dailyGuestCap}.`];
+    const headcount = dueToday.filter((job) => job.locationId === location.id).reduce((sum, job) => sum + job.guestCount, 0);
+    if (headcount <= location.dailyGuestCap) return [];
+    return [`${location.name} is over its daily guest cap: ${headcount} guests due, cap ${location.dailyGuestCap}.`];
   });
 
+  const balances = new Map<string, number>();
   let unpaid: number | null = 0;
   if (open.length > 0) {
-    const monies = await Promise.all(open.map((job) => jobMoney(session.accessToken, job.id)));
-    unpaid = monies.every((money) => money.ok)
-      ? monies.reduce((sum, money) => sum + (money.ok ? money.value.balanceDueCents : 0), 0)
-      : null;
+    const monies = await Promise.all(open.map(async (job) => ({ id: job.id, money: await jobMoney(session.accessToken, job.id) })));
+    if (monies.every((row) => row.money.ok)) {
+      unpaid = monies.reduce((sum, row) => {
+        const cents = row.money.ok ? row.money.value.balanceDueCents : 0;
+        balances.set(row.id, cents);
+        return sum + cents;
+      }, 0);
+    } else {
+      unpaid = null;
+    }
   }
 
-  const heading = new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  }).format(new Date());
+  const heading = dayLabel(today);
+  const nextQuote = waiting[0];
+  const showDecisions = overdue.length > 0 || waiting.length > 0;
 
   return (
     <div className="flex flex-col gap-10">
@@ -127,19 +168,80 @@ export async function TodayFigures() {
           {warnings.map((warning) => <li key={warning}>{warning}</li>)}
         </ul>
       ) : null}
-      <div className="grid grid-cols-2 gap-6 border-b border-black/10 pb-6 sm:grid-cols-3 lg:grid-cols-5">
-        <Signal href={`/jobs/day/${today}`} label="Due today" value={String(dueToday.length)} />
-        <Signal href="/jobs?status=draft" label="Unconfirmed" value={String(unconfirmed.length)} />
-        <Signal href="/quotes" label="Quotes waiting" value={String(waiting.length)} />
-        <Signal href="#overdue" label="Overdue" value={String(overdue.length)} />
-        {unpaid !== null ? <Signal href="/jobs" label="Unpaid" value={`$${dollars(unpaid)}`} /> : null}
+      <div className="grid grid-cols-2 divide-x divide-y divide-black/10 border border-black/10 lg:grid-cols-4 lg:divide-y-0">
+        <Metric
+          href="/jobs"
+          value={String(thisWeek.length)}
+          label="This week"
+          note={thisWeek.length === 0 ? "No events this week" : `${guests(thisWeek)} guests`}
+        />
+        <Metric
+          href="/jobs?status=draft"
+          value={String(awaiting.length)}
+          label="Awaiting confirmation"
+          note={awaiting.length === 0 ? "None in the next 30 days" : `${guests(awaiting)} guests, next 30 days`}
+        />
+        <Metric
+          href="/quotes"
+          value={String(waiting.length)}
+          label="Quotes waiting"
+          note={nextQuote ? `Next delivers ${railDay(dayKey(nextQuote.deliverByAt))}` : "None waiting"}
+        />
+        <Metric
+          href="/jobs"
+          value={unpaid === null ? "Not loaded" : `$${dollars(unpaid)}`}
+          label="Unpaid"
+          note={unpaid === null ? "Balances did not load" : unpaid > 0 ? "Still owed on open jobs" : "Nothing is owed"}
+          alert={unpaid !== null && unpaid > 0}
+        />
       </div>
-      <Rows title="Due today" empty="Nothing is due today." rows={dueToday.map(jobRow)} />
-      <Rows title="Upcoming" empty="No later jobs are on the book." rows={upcoming.map(jobRow)} />
-      <Rows title="Quotes waiting" empty="No quotes are waiting." rows={waiting.map(quoteRow)} />
-      <div id="overdue">
-        <Rows title="Overdue" empty="Nothing is past its deliver-by time." rows={overdue.map(jobRow)} />
+      <div className={showDecisions ? "grid gap-10 lg:grid-cols-12" : "flex flex-col gap-10"}>
+        <section className={`flex flex-col gap-4 ${showDecisions ? "lg:col-span-8" : ""}`}>
+          <SheetHeading>Today&apos;s service</SheetHeading>
+          {dueToday.length === 0 ? <p>Nothing leaves today.</p> : null}
+          {dueToday.length > 0 ? (
+            <ul className="border-t border-black/10">
+              {dueToday.map((job) => <JobTicket key={job.id} job={job} cents={balances.get(job.id)} />)}
+            </ul>
+          ) : null}
+        </section>
+        {showDecisions ? (
+          <section className="flex flex-col gap-6 lg:col-span-4">
+            <SheetHeading>Needs a decision</SheetHeading>
+            {overdue.length > 0 ? (
+              <div className="flex flex-col gap-3">
+                <h3 className="font-semibold text-[#8C2703]">Past deliver-by</h3>
+                <ul className="border-t border-black/10">
+                  {overdue.map((job) => <JobTicket key={job.id} job={job} cents={balances.get(job.id)} />)}
+                </ul>
+              </div>
+            ) : null}
+            {waiting.length > 0 ? (
+              <div className="flex flex-col gap-3">
+                <h3 className="font-semibold text-[#0B162A]">Quotes</h3>
+                <ul className="border-t border-black/10">
+                  {waiting.map((quote) => <QuoteTicket key={quote.id} quote={quote} />)}
+                </ul>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
       </div>
+      {upcoming.length > 0 ? (
+        <section className="flex flex-col gap-6">
+          <SheetHeading>Coming up</SheetHeading>
+          {[...comingDays.entries()].map(([day, rows]) => (
+            <div key={day} className="flex flex-col gap-3">
+              <h3 className="font-semibold text-[#0B162A]">{dayLabel(day)}</h3>
+              <ul className="border-t border-black/10">
+                {rows.map((job) => <JobTicket key={job.id} job={job} cents={balances.get(job.id)} />)}
+              </ul>
+            </div>
+          ))}
+        </section>
+      ) : (
+        <p>{open.length === 0 && waiting.length === 0 ? "The book is clear. New order starts a job. New quote saves a draft." : "Nothing is booked after today."}</p>
+      )}
     </div>
   );
 }

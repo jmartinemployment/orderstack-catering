@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { statusLabel, who, words } from "@/app/staff/staff-format";
+import { statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
+import { BookRow } from "@/app/staff/staff-ticket";
 import { listJobs } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
@@ -15,11 +16,6 @@ function parseDay(raw: string): string | null {
 function shift(day: string, delta: number): string {
   const [year, month, date] = day.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, date + delta)).toISOString().slice(0, 10);
-}
-
-function clock(iso: string): string {
-  const match = iso.match(/T(\d{2}:\d{2})/);
-  return match ? `${match[1]} UTC` : iso;
 }
 
 export async function DayBoard({ params }: { params: Promise<{ date: string }> }) {
@@ -44,17 +40,15 @@ export async function DayBoard({ params }: { params: Promise<{ date: string }> }
       {due.length > 0 ? (
         <ul className="border-t border-black/10">
           {due.map((job) => (
-            <li key={job.id} className="border-b border-black/10">
-              <Link href={`/jobs/${job.id}`} className="flex items-baseline justify-between gap-6 py-3 no-underline">
-                <span>
-                  <span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{clock(job.deliverByAt)}</span>
-                  <span className="mt-1 block font-semibold text-[#0B162A]">{who(job)}</span>
-                  <span className="mt-1 block text-sm">
-                    {job.venue}, {job.guestCount} guests, {words(job.serviceStyle)}, {statusLabel[job.status] ?? words(job.status)}
-                  </span>
-                </span>
-              </Link>
-            </li>
+            <BookRow
+              key={job.id}
+              href={`/jobs/${job.id}`}
+              when={when(job.deliverByAt)}
+              title={who(job)}
+              detail={`${job.venue}, ${job.guestCount} guests, ${words(job.serviceStyle)}`}
+              status={statusLabel[job.status] ?? words(job.status)}
+              tone={statusTone[job.status] ?? "border-black/30"}
+            />
           ))}
         </ul>
       ) : null}

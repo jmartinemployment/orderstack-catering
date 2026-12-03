@@ -6,6 +6,7 @@ import { listItems } from "@/lib/catering-api";
 import { proposalDocuments } from "@/lib/catering-ledger";
 import { getQuote, stampInput } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
+import { dayKey, dayLabel, quoteTone, when, who, words } from "@/app/staff/staff-format";
 
 export async function QuoteDetail({
   params,
@@ -39,11 +40,20 @@ export async function QuoteDetail({
   if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
   return (
     <div className="flex flex-col gap-6">
-      {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
+      {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
       {link ? <p className="text-sm">The guest link is <span className="font-mono">/p/{link}</span> on the restaurant site. Sending again revokes it.</p> : null}
-      <p className="text-sm text-zinc-500">
-        Version {row.current.versionNumber}. Row version {row.current.version}. Saving writes the next version and keeps the prices already on these lines.
-      </p>
+      <div className={`border-l-4 pl-4 ${quoteTone}`}>
+        <p className="font-[var(--font-sora)] text-3xl font-black leading-[0.95] text-[#0B162A]">{who({ contactName: row.contactName, accountName: row.accountName, venue: row.current.venue })}</p>
+        <p className="mt-2">{dayLabel(dayKey(row.current.deliverByAt))}, quote</p>
+        <p className="mt-1 text-sm">{row.current.venue}, {row.current.guestCount} guests, {words(row.current.serviceStyle)}, version {row.current.versionNumber}</p>
+      </div>
+      <div className="grid grid-cols-2 divide-x divide-y divide-black/10 border border-black/10 sm:grid-cols-4 sm:divide-y-0">
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.current.kitchenReadyAt)}</span><span className="mt-1 block text-sm">Kitchen ready</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.current.driverPickupAt)}</span><span className="mt-1 block text-sm">Driver pickup</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.current.deliverByAt)}</span><span className="mt-1 block text-sm">Deliver by</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.current.serveEndAt)}</span><span className="mt-1 block text-sm">Serve ends</span></p>
+      </div>
+      <p className="text-sm">Version {row.current.versionNumber}. Saving writes the next version and keeps the prices already on these lines.</p>
       {papers.ok ? (
         <ul className="text-sm">
           {papers.value.map((document) => (

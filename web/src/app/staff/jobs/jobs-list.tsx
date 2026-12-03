@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { statusLabel, when, who, words } from "@/app/staff/staff-format";
+import { dayKey, railDay, statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
+import { BookRow } from "@/app/staff/staff-ticket";
 import { listJobs } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
@@ -74,17 +75,15 @@ export async function JobsList({
       {jobs.value.length > 0 ? (
         <ul className="border-t border-black/10">
           {jobs.value.map((job) => (
-            <li key={job.id} className="border-b border-black/10">
-              <Link href={`/jobs/${job.id}`} className="flex items-baseline justify-between gap-6 py-3 no-underline">
-                <span>
-                  <span className="block font-semibold text-[#0B162A]">{who(job)}</span>
-                  <span className="mt-1 block text-sm">
-                    {words(job.channel)}, {job.guestCount} guests, {words(job.serviceStyle)}, {statusLabel[job.status] ?? words(job.status)}
-                  </span>
-                </span>
-                <span className="shrink-0 text-sm">{when(job.deliverByAt)}</span>
-              </Link>
-            </li>
+            <BookRow
+              key={job.id}
+              href={`/jobs/${job.id}`}
+              when={railDay(dayKey(job.deliverByAt))}
+              title={who(job)}
+              detail={`${words(job.channel)}, ${when(job.deliverByAt)}, ${job.guestCount} guests, ${words(job.serviceStyle)}`}
+              status={statusLabel[job.status] ?? words(job.status)}
+              tone={statusTone[job.status] ?? "border-black/30"}
+            />
           ))}
         </ul>
       ) : null}

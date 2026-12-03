@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { cookies } from "next/headers";
-import { when, who } from "@/app/staff/staff-format";
+import { dayKey, quoteTone, railDay, when, who } from "@/app/staff/staff-format";
+import { BookRow } from "@/app/staff/staff-ticket";
 import { listQuotes } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
@@ -18,15 +18,15 @@ export async function QuotesList({ searchParams }: { searchParams: Promise<{ not
       {quotes.value.length > 0 ? (
         <ul className="border-t border-black/10">
           {quotes.value.map((quote) => (
-            <li key={quote.id} className="border-b border-black/10">
-              <Link href={`/quotes/${quote.id}`} className="flex items-baseline justify-between gap-6 py-3 no-underline">
-                <span>
-                  <span className="block font-semibold text-[#0B162A]">{who(quote)}</span>
-                  <span className="mt-1 block text-sm">{quote.guestCount} guests, version {quote.versionNumber}</span>
-                </span>
-                <span className="shrink-0 text-sm">{when(quote.deliverByAt)}</span>
-              </Link>
-            </li>
+            <BookRow
+              key={quote.id}
+              href={`/quotes/${quote.id}`}
+              when={railDay(dayKey(quote.deliverByAt))}
+              title={who(quote)}
+              detail={`${when(quote.deliverByAt)}, ${quote.venue}, ${quote.guestCount} guests, version ${quote.versionNumber}`}
+              status="Quote"
+              tone={quoteTone}
+            />
           ))}
         </ul>
       ) : null}

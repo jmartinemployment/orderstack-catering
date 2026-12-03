@@ -7,6 +7,7 @@ import { dollars } from "@/lib/catering-api";
 import { jobDocuments, jobMoney } from "@/lib/catering-ledger";
 import { getJob, stampInput } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
+import { dayKey, dayLabel, statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
 
 const statuses = ["draft", "confirmed", "in_production", "out_for_delivery", "cancelled"];
 
@@ -29,8 +30,27 @@ export async function JobDetail({
   const row = job.value;
   return (
     <div className="flex flex-col gap-6">
-      {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
-      <p className="text-sm text-zinc-500">Revision {row.revision}. Row version {row.version}. A save sends If-Match.</p>
+      {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
+      <div className={`border-l-4 pl-4 ${statusTone[row.status] ?? "border-black/30"}`}>
+        <p className="font-[var(--font-sora)] text-3xl font-black leading-[0.95] text-[#0B162A]">{who(row)}</p>
+        <p className="mt-2">{dayLabel(dayKey(row.deliverByAt))}, {statusLabel[row.status] ?? words(row.status)}</p>
+        <p className="mt-1 text-sm">{row.venue}, {row.guestCount} guests, {words(row.serviceStyle)}, {words(row.channel)}</p>
+      </div>
+      <div className="grid grid-cols-2 divide-x divide-y divide-black/10 border border-black/10 sm:grid-cols-4 sm:divide-y-0">
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.kitchenReadyAt)}</span><span className="mt-1 block text-sm">Kitchen ready</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.driverPickupAt)}</span><span className="mt-1 block text-sm">Driver pickup</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.deliverByAt)}</span><span className="mt-1 block text-sm">Deliver by</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.serveEndAt)}</span><span className="mt-1 block text-sm">Serve ends</span></p>
+      </div>
+      {money.ok ? (
+        <p>
+          Balance due{" "}
+          <span className={money.value.balanceDueCents > 0 ? "font-semibold text-[#8C2703]" : "font-semibold text-[#0B162A]"}>
+            ${dollars(money.value.balanceDueCents)}
+          </span>
+        </p>
+      ) : null}
+      <p className="text-sm">Revision {row.revision}. A save sends the current row version.</p>
       <ul className="text-sm">
         {row.lines.map((line) => (
           <li key={line.id}>
@@ -45,7 +65,7 @@ export async function JobDetail({
           Status
           <select name="status" defaultValue={row.status} className="h-10 rounded border border-black/10 px-2 dark:border-white/15">
             {statuses.map((status) => (
-              <option key={status} value={status}>{status}</option>
+              <option key={status} value={status}>{statusLabel[status] ?? words(status)}</option>
             ))}
           </select>
         </label>
@@ -66,7 +86,7 @@ export async function JobDetail({
             serveEndAt: stampInput(row.serveEndAt),
           }}
         />
-        <button type="submit" className="h-10 w-fit rounded-full bg-foreground px-4 text-sm text-background">Save job</button>
+        <button type="submit" className="btn btn-primary">Save job</button>
       </form>
       {row.accountId ? <p className="text-sm">Account <Link href={`/accounts/${row.accountId}`} className="underline">terms and certificate</Link>.</p> : null}
       {money.ok ? (
