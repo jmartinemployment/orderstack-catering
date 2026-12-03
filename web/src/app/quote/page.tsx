@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { QuoteForm } from "@/app/quote/quote-form";
+import { SiteFooter } from "@/app/site-footer";
 import { SiteHeader } from "@/app/site-header";
 
 export default function QuotePage({
@@ -17,6 +18,7 @@ export default function QuotePage({
         <QuoteForm searchParams={searchParams} />
       </Suspense>
       </main>
+      <SiteFooter />
     </>
   );
 }

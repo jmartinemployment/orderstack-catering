@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { OrderForm } from "@/app/order/order-form";
+import { SiteFooter } from "@/app/site-footer";
 import { SiteHeader } from "@/app/site-header";
 
 export default function OrderPage({
@@ -17,6 +18,7 @@ export default function OrderPage({
         <OrderForm searchParams={searchParams} />
       </Suspense>
       </main>
+      <SiteFooter />
     </>
   );
 }

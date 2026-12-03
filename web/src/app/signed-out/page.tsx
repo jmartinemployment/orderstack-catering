@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SiteFooter } from "@/app/site-footer";
 import { SiteHeader } from "@/app/site-header";
 
 export default function SignedOutPage() {
@@ -12,6 +13,7 @@ export default function SignedOutPage() {
           Dashboard
         </Link>
       </main>
+      <SiteFooter />
     </>
   );
 }

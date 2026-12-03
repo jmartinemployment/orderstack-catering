@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { Proposal } from "@/app/p/[token]/proposal";
+import { SiteFooter } from "@/app/site-footer";
 import { SiteHeader } from "@/app/site-header";
 
 export default function ProposalPage({
@@ -18,6 +19,7 @@ export default function ProposalPage({
         <Proposal params={params} searchParams={searchParams} />
       </Suspense>
       </main>
+      <SiteFooter />
     </>
   );
 }
