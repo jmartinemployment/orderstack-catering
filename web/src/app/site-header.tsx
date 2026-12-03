@@ -1,90 +1,81 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense } from "react";
+import { usePathname } from "next/navigation";
+import { siteNav } from "@/app/site-nav";
 
-const links = [
-  { href: "/order", label: "Order now" },
-  { href: "/quote", label: "Request a quote" },
-  { href: "/dashboard", label: "Dashboard" },
-];
+function selected(pathname: string | null, href: string): boolean {
+  return pathname !== null && (pathname === href || pathname.startsWith(`${href}/`));
+}
 
-export function SiteHeader() {
-  const [open, setOpen] = useState(false);
+function linkClass(isCurrent: boolean): string {
+  return isCurrent
+    ? "block py-0.5 text-sm font-semibold leading-snug text-[#8C2703] no-underline"
+    : "block py-0.5 text-sm font-semibold leading-snug text-black no-underline hover:text-[#8C2703]";
+}
 
-  useEffect(() => {
-    if (!open) return;
-    const closeOnEscape = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    const previousBodyOverflow = document.body.style.overflow;
-    const previousRootOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = "hidden";
-    document.documentElement.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", closeOnEscape);
-      document.body.style.overflow = previousBodyOverflow;
-      document.documentElement.style.overflow = previousRootOverflow;
-    };
-  }, [open]);
-
+function NavGroups({ pathname, block }: { pathname: string | null; block: "phone" | "desktop" }) {
+  const column =
+    block === "desktop"
+      ? "min-w-0 border-l border-black/10 px-5 first:border-l-0 first:pl-0"
+      : "min-w-0 border-t border-black/10 py-4 first:border-t-0 first:pt-0";
   return (
     <>
-      <header className="sticky top-0 z-[60] h-16 border-b border-black/10 bg-white shadow-sm">
-        <div className="container h-full">
-          <div className="flex h-full w-full items-center">
-            <Link href="/" className="text-sm font-semibold text-black no-underline">
-              OrderStack Catering
-            </Link>
-            <button
-              type="button"
-              className="ml-auto cursor-pointer rounded border-0 bg-transparent p-2 text-black"
-              aria-label={open ? "Close menu" : "Open menu"}
-              aria-expanded={open}
-              aria-controls="site-menu"
-              onClick={() => setOpen((current) => !current)}
-            >
-              <svg width="24" height="24" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
-                {open ? (
-                  <path d="M4.646 4.646a.5.5 0 0 1 .708 0L8 7.293l2.646-2.647a.5.5 0 0 1 .708.708L8.707 8l2.647 2.646a.5.5 0 0 1-.708.708L8 8.707l-2.646 2.647a.5.5 0 0 1-.708-.708L7.293 8 4.646 5.354a.5.5 0 0 1 0-.708z" />
-                ) : (
-                  <path
-                    fillRule="evenodd"
-                    d="M2.5 12a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5zm0-4a.5.5 0 0 1 .5-.5h10a.5.5 0 0 1 0 1H3a.5.5 0 0 1-.5-.5z"
-                  />
-                )}
-              </svg>
-            </button>
-          </div>
+      {siteNav.map((group) => (
+        <div key={group.label} className={column}>
+          <p className="text-base font-bold leading-tight text-black">{group.label}</p>
+          <ul className="m-0 mt-3 list-none space-y-2 p-0">
+            {group.links.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} className={linkClass(selected(pathname, link.href))}>
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
-      </header>
-      <nav
-        id="site-menu"
-        aria-label="Site menu"
-        hidden={!open}
-        className="fixed inset-x-0 top-16 z-[60] border-b border-black/10 bg-white shadow-md"
-      >
-        <ul className="container flex list-none flex-col gap-3 py-4">
-          {links.map((link) => (
-            <li key={link.href}>
-              <Link
-                href={link.href}
-                className="text-base font-bold text-black no-underline hover:text-[#8C2703]"
-                onClick={() => setOpen(false)}
-              >
-                {link.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-      <div
-        hidden={!open}
-        aria-hidden="true"
-        className="fixed inset-x-0 bottom-0 top-16 z-[59] bg-black/30"
-        onClick={() => setOpen(false)}
-      />
+      ))}
     </>
+  );
+}
+
+function Bar({ pathname }: { pathname: string | null }) {
+  return (
+    <div className="sticky top-0 z-[60] border-b border-black/10 bg-white shadow-sm">
+      <header className="lg:hidden">
+        <div className="container flex h-16 items-center">
+          <Link href="/" className="flex items-center">
+            <Image src="/images/GeekAtYourSpot.svg" alt="Geek @ Your Spot LLC logo" width={116} height={48} priority />
+          </Link>
+        </div>
+        <nav aria-label="Site menu" className="container pb-4">
+          <NavGroups pathname={pathname} block="phone" />
+        </nav>
+      </header>
+      <header className="hidden lg:block">
+        <div className="container flex h-16 items-center">
+          <Link href="/" className="flex items-center">
+            <Image src="/images/GeekAtYourSpot.svg" alt="Geek @ Your Spot LLC logo" width={116} height={48} priority />
+          </Link>
+        </div>
+        <nav aria-label="Site menu" className="container grid grid-cols-3 border-t border-black/10 py-4">
+          <NavGroups pathname={pathname} block="desktop" />
+        </nav>
+      </header>
+    </div>
+  );
+}
+
+function SiteHeaderInner() {
+  return <Bar pathname={usePathname()} />;
+}
+
+export function SiteHeader() {
+  return (
+    <Suspense fallback={<Bar pathname={null} />}>
+      <SiteHeaderInner />
+    </Suspense>
   );
 }

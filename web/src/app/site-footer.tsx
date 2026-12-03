@@ -1,23 +1,11 @@
+import Image from "next/image";
 import Link from "next/link";
-
-const groups = [
-  {
-    label: "Guests",
-    links: [
-      { href: "/order", label: "Order now" },
-      { href: "/quote", label: "Request a quote" },
-    ],
-  },
-  {
-    label: "Staff",
-    links: [{ href: "/dashboard", label: "Dashboard" }],
-  },
-];
+import { siteNav } from "@/app/site-nav";
 
 function Groups() {
   return (
     <>
-      {groups.map((group) => (
+      {siteNav.map((group) => (
         <div key={group.label} className="pb-4">
           <h2 className="text-base font-bold uppercase text-white shadow-text">{group.label}</h2>
           <ul>
@@ -38,7 +26,14 @@ function Groups() {
 function Brand() {
   return (
     <>
-      <p className="font-[var(--font-sora)] text-lg font-bold text-white shadow-text">OrderStack Catering</p>
+      <Link href="/" className="py-5">
+        <Image
+          src="/images/GeekAtYourSpotWhite.svg"
+          alt="Geek @ Your Spot LLC"
+          width={116}
+          height={48}
+        />
+      </Link>
       <p className="py-5 text-base text-white shadow-text">Tray orders through the week. Quoted events on the weekend.</p>
     </>
   );
@@ -56,9 +51,7 @@ export function SiteFooter() {
             <Groups />
           </div>
         </div>
-        <div className="mt-5 flex flex-col items-center justify-center border-t border-white/5 py-5">
-          <p className="px-5 text-center text-xs uppercase tracking-widest text-slate-500">OrderStack Catering</p>
-        </div>
+        <div className="mt-5 border-t border-white/5 py-5" />
       </div>
       <div className="container mt-5 hidden flex-col justify-center pt-5 lg:flex">
         <div className="container my-5 grid grid-cols-12 gap-4 py-5">
@@ -66,14 +59,12 @@ export function SiteFooter() {
             <Brand />
           </div>
           <div className="col-span-9">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-3 gap-4">
               <Groups />
             </div>
           </div>
         </div>
-        <div className="mt-5 flex flex-col items-center justify-center border-t border-white/5 py-5">
-          <p className="px-5 text-center text-xs uppercase tracking-widest text-slate-500">OrderStack Catering</p>
-        </div>
+        <div className="mt-5 border-t border-white/5 py-5" />
       </div>
     </footer>
   );
