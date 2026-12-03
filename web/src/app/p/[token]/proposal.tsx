@@ -29,7 +29,7 @@ export async function Proposal({
         <form action={acceptLink}>
           <input type="hidden" name="token" value={token} />
           <input type="hidden" name="bookingVersion" value={row.bookingVersion} />
-          <button type="submit" className="h-10 rounded-full bg-foreground px-4 text-sm text-background">Accept</button>
+          <button type="submit" className="btn btn-primary">Accept</button>
         </form>
       )}
     </div>

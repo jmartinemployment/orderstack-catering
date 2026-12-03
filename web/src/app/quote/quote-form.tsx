@@ -11,7 +11,7 @@ export async function QuoteForm({ searchParams }: { searchParams: Promise<{ noti
     <form action={requestGuestQuote} className="grid gap-3">
       {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
       <EventFields items={menu.value} includeContactSource />
-      <button type="submit" className="h-10 w-fit rounded-full bg-foreground px-4 text-sm text-background">Request quote</button>
+      <button type="submit" className="btn btn-primary">Request quote</button>
     </form>
   );
 }

@@ -18,10 +18,12 @@ export default function OrderPage({
           title="Order now"
           summary="No account. This becomes a job immediately."
         />
-        <section className="container py-10">
+        <section className="min-h-screen bg-[#023059] py-10 text-white [&_input]:bg-white [&_input]:text-black [&_p]:text-white [&_select]:bg-white [&_select]:text-black">
+          <div className="container">
           <Suspense fallback={<p>Loading the menu.</p>}>
             <OrderForm searchParams={searchParams} />
           </Suspense>
+          </div>
         </section>
       </main>
       <SiteFooter />
