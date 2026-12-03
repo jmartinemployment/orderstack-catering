@@ -29,6 +29,7 @@ export async function GET(request: NextRequest) {
     return response;
   } catch (err) {
     const [title, detail, status] = describe(err);
+    console.error(`${title}: ${detail}`);
     const response = authFailurePage(title, detail, status);
     clearTransaction(response.cookies);
     return response;

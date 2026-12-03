@@ -17,7 +17,8 @@ export const SESSION_COOKIE = "oc_session";
 export const TRANSACTION_COOKIE = "oc_oauth_tx";
 
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 14;
-export const LOGIN_TRANSACTION_SECONDS = 60 * 10;
+/** How long the browser may sit on the GeekOAuth page before the return is refused. */
+export const LOGIN_TRANSACTION_SECONDS = 60 * 60;
 
 const CHUNK_SIZE = 3500;
 const MAX_CHUNKS = 6;
