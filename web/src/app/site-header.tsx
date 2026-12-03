@@ -41,14 +41,14 @@ function Bar({ pathname }: { pathname: string | null }) {
           <Image src="/images/GeekAtYourSpot.svg" alt="Geek @ Your Spot LLC logo" width={116} height={48} priority />
         </Link>
       </div>
-      <nav aria-label="Site" className="container flex flex-wrap items-center gap-x-5 gap-y-2 pb-3 lg:hidden">
+      <nav aria-label="Site" className="container flex flex-wrap items-center justify-center gap-x-5 gap-y-2 pb-3 lg:hidden">
         <Links pathname={pathname} />
       </nav>
-      <div className="container hidden h-16 items-center lg:flex">
+      <div className="container relative hidden h-16 items-center lg:flex">
         <Link href="/" className="flex items-center">
           <Image src="/images/GeekAtYourSpot.svg" alt="Geek @ Your Spot LLC logo" width={116} height={48} priority />
         </Link>
-        <nav aria-label="Site" className="ml-auto flex items-center gap-x-8">
+        <nav aria-label="Site" className="absolute left-1/2 flex -translate-x-1/2 items-center gap-x-8">
           <Links pathname={pathname} />
         </nav>
       </div>
