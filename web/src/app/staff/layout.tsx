@@ -1,34 +1,18 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { StaffNav } from "@/app/staff/staff-nav";
 import { StaffSession } from "@/app/staff/staff-session";
-
-const links = [
-  { href: "/dashboard", label: "Today" },
-  { href: "/menu", label: "Menu" },
-  { href: "/jobs", label: "Jobs" },
-  { href: "/kitchen", label: "Kitchen" },
-  { href: "/drive", label: "Drive" },
-  { href: "/quotes", label: "Quotes" },
-  { href: "/accounts", label: "Accounts" },
-  { href: "/settings", label: "Settings" },
-];
 
 export default function StaffLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-full flex-1">
-      <aside className="flex w-56 shrink-0 flex-col gap-6 border-r border-black/10 px-4 py-6 dark:border-white/10">
+    <div className="flex min-h-full flex-1 flex-col bg-white text-black lg:flex-row">
+      <aside className="flex w-full shrink-0 flex-col gap-6 bg-[#0B162A] px-4 py-6 text-white lg:w-56">
         <Link href="/dashboard" className="flex items-center">
-          <Image src="/images/GeekAtYourSpot.svg" alt="Geek @ Your Spot LLC logo" width={116} height={48} />
+          <Image src="/images/GeekAtYourSpotWhite.svg" alt="Geek @ Your Spot LLC logo" width={116} height={48} />
         </Link>
-        <nav className="flex flex-col gap-2 text-sm">
-          {links.map((link) => (
-            <Link key={link.href} href={link.href} className="rounded px-2 py-1 hover:bg-black/5 dark:hover:bg-white/10">
-              {link.label}
-            </Link>
-          ))}
-        </nav>
-        <Suspense fallback={<p className="text-sm text-zinc-500">Checking sign-in…</p>}>
+        <StaffNav />
+        <Suspense fallback={<p className="text-sm text-white/70">Checking sign-in…</p>}>
           <StaffSession />
         </Suspense>
       </aside>
