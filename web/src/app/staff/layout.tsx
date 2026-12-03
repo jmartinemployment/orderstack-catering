@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { StaffSession } from "@/app/staff/staff-session";
 
 const links = [
-  { href: "/", label: "Today" },
+  { href: "/dashboard", label: "Today" },
   { href: "/menu", label: "Menu" },
   { href: "/jobs", label: "Jobs" },
   { href: "/kitchen", label: "Kitchen" },

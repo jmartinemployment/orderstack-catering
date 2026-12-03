@@ -1,4 +1,4 @@
-export const DEFAULT_RETURN_TO = "/";
+export const DEFAULT_RETURN_TO = "/dashboard";
 
 /** A single-slash path inside this app. Anything else becomes the staff home. */
 export function safeReturnTo(value: string | null | undefined): string {

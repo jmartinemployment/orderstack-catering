@@ -4,11 +4,28 @@ import { clearSession, planSessionWrite, readSession, SESSION_COOKIE } from "@/l
 import { DEFAULT_MIN_VALIDITY_SECONDS, renewSession } from "@/lib/session-renewal";
 
 /**
- * The staff host is the hostname of OAUTH_REDIRECT_URI for this Vercel environment.
- * That host rewrites onto the internal /staff tree. Every other host is the public entry.
- * A staff page without a session is sent to GeekOAuth. Renewal happens here because a Server
- * Component cannot store a rotated refresh token.
+ * The callback host is the hostname of OAUTH_REDIRECT_URI. Marketing pages stay on that host.
+ * Dashboard and the other staff routes rewrite onto the internal /staff tree and require a session.
+ * Renewal happens here because a Server Component cannot store a rotated refresh token.
  */
+
+const STAFF_PREFIXES = ["/dashboard", "/jobs", "/menu", "/quotes", "/accounts", "/settings", "/kitchen", "/drive"];
+
+function isMarketing(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/order" ||
+    pathname.startsWith("/order/") ||
+    pathname === "/quote" ||
+    pathname.startsWith("/quote/") ||
+    pathname === "/p" ||
+    pathname.startsWith("/p/")
+  );
+}
+
+function isStaffPath(pathname: string): boolean {
+  return STAFF_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
 
 function staffHost(): string {
   return new URL(oauthConfig.redirectUri).hostname;
@@ -22,16 +39,16 @@ export async function proxy(request: NextRequest) {
 
 function publicHost(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl;
-  if (pathname === "/staff" || pathname.startsWith("/staff/")) {
-    const suffix = pathname === "/staff" ? "/" : pathname.slice("/staff".length);
-    return NextResponse.redirect(new URL(`${suffix}${search}`, oauthConfig.appOrigin));
+  if (pathname === "/staff" || pathname.startsWith("/staff/") || isStaffPath(pathname)) {
+    const visible = pathname === "/staff" ? "/dashboard" : pathname.startsWith("/staff/") ? pathname.slice("/staff".length) : pathname;
+    return NextResponse.redirect(new URL(`${visible}${search}`, oauthConfig.appOrigin));
   }
   return NextResponse.next();
 }
 
 async function staff(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
-  if (pathname.startsWith("/api/auth/") || pathname === "/signed-out") return NextResponse.next();
+  if (pathname.startsWith("/api/auth/") || pathname === "/signed-out" || isMarketing(pathname)) return NextResponse.next();
 
   const session = await readSession(request.cookies);
   const returnTo = `${pathname}${search}`;
@@ -67,7 +84,7 @@ function openStaff(request: NextRequest, requestHeaders?: Headers): NextResponse
     return NextResponse.next(init);
   }
   const url = request.nextUrl.clone();
-  url.pathname = pathname === "/" ? "/staff" : `/staff${pathname}`;
+  url.pathname = pathname === "/dashboard" ? "/staff" : `/staff${pathname}`;
   return NextResponse.rewrite(url, init);
 }
 

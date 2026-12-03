@@ -45,29 +45,35 @@ The first build is the operator app on the staff host, including the catering me
 
 ## Hosts
 
-Route groups do not create URLs. `(operator)/page.tsx` and `(storefront)/page.tsx` would both be `/` and will not compile. The restaurant root and the staff dashboard are different hosts, rewritten onto different trees.
+Route groups do not create URLs. `(operator)/page.tsx` and `(storefront)/page.tsx` would both be `/` and will not compile. `/` is the marketing page. The operator today view is the internal `/staff` page, reached from the Dashboard item.
 
 The web app runs on Vercel. Development and production are each an environment of this project. Next.js 16 runs the host split in `web/src/proxy.ts` (`middleware.ts` is the deprecated name). The proxy rewrites by `Host` before the page renders. It does not read the session and it does not decide what the dashboard shows.
 
 Each Vercel environment has two hosts. The staff host is the hostname of that environment's `OAUTH_REDIRECT_URI`. Every other host on that environment is the restaurant.
 
+Production is live at [https://geek-cater.geekatyourspot.com/](https://geek-cater.geekatyourspot.com/). That is the production site. `orderstack-catering.vercel.app` is the Vercel project alias. The production callback is `https://geek-cater.geekatyourspot.com/api/auth/callback`. The value set on Vercel still points at the alias, from when that alias was the only hostname. The current deployment therefore sends the alias to sign-in. Moving the callback onto geek-cater waits until a marketing page on the callback host stays public. Until then, switching it would send the live site to sign-in.
+
 | Host | Where | `/` shows |
 |---|---|---|
-| Restaurant | The public domain on that Vercel environment | Public storefront. A guest never sees the staff sign-in |
-| Staff | The hostname of `OAUTH_REDIRECT_URI` on that Vercel environment | Operator today view |
+| Production site | `geek-cater.geekatyourspot.com` | Marketing pages. The live page is still the public entry until that design is deployed |
+| Vercel alias | `orderstack-catering.vercel.app` | The project alias. It is not the staff host |
 
 `OAUTH_ISSUER_URL`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `OAUTH_REDIRECT_URI`, `SESSION_SECRET`, and `GEEK_API_URL` are set on each Vercel environment.
 
-Staff-host paths rewrite onto an internal `/staff` tree. The browser on the staff host still shows `/jobs` and `/menu`. The restaurant host has no `/staff` routes: a request for one is a 404. Public `/order`, `/quote`, and `/p/[token]` exist only on the restaurant host.
+The pages a visitor opens first are marketing pages, on the restaurant host and on the staff host. Their visual design is copied from [geekatyourspot.com](https://geekatyourspot.com): the white header, the logo, the menu button, the site menu, the footer, accent `#C83803`, link hover `#8C2703`, and the primary button `#C83803` with hover `#8C4E2A`. The words are this product's. Geek @ Your Spot's articles, tools, and use cases are not part of this site.
+
+The navbar menu includes **Dashboard**. That item is the sign-in. The marketing pages do not show a sign-in form or a Sign in link. Choosing Dashboard without a session starts GeekOAuth. After sign-in, Dashboard is the operator today view.
+
+Staff routes (`/jobs`, `/menu`, `/quotes`, `/accounts`, `/settings`, `/kitchen`, `/drive`) still rewrite onto the internal `/staff` tree, and the browser still shows those paths. An unsigned request for one of those routes goes to GeekOAuth. An unsigned request for a marketing page stays on that page. The restaurant host has no `/staff` routes: a request for one redirects to the staff host. Public `/order`, `/quote`, and `/p/[token]` stay available without an account.
 
 ```
 web/src/proxy.ts                         host rewrite
 web/src/app/
-  (storefront)/page.tsx                  restaurant /
-  (storefront)/order/page.tsx            restaurant /order
-  (storefront)/quote/page.tsx            restaurant /quote
-  (storefront)/p/[token]/page.tsx        restaurant /p/[token]
-  (operator)/staff/page.tsx              staff host /
+  (storefront)/page.tsx                  / marketing home, both hosts
+  (storefront)/order/page.tsx            /order
+  (storefront)/quote/page.tsx            /quote
+  (storefront)/p/[token]/page.tsx        /p/[token]
+  (operator)/staff/page.tsx              Dashboard, the operator today view
   (operator)/staff/jobs/...              staff host /jobs
   (operator)/staff/quotes/...            staff host /quotes
   (operator)/staff/menu/...              staff host /menu
@@ -79,15 +85,15 @@ web/src/app/
 
 ## Application shape
 
-Paths below are what a person sees. On the staff host, `proxy.ts` rewrites them to `/staff/...`.
+Paths below are what a person sees. On the staff host, `proxy.ts` rewrites a staff route to `/staff/...`. Marketing routes are not rewritten.
 
 | Path | Host | Screen |
 |---|---|---|
-| `/` | Restaurant | Storefront entry: order, or request a quote |
-| `/order` | Restaurant | Catering menu and cart. Guest checkout |
-| `/quote` | Restaurant | Request a quote |
-| `/p/[token]` | Restaurant | One proposal version. Accept. Deposit when payments exist |
-| `/` | Staff | Today: jobs due, quotes waiting, capacity warnings |
+| `/` | Either | Marketing home, in the Geekatyourspot visual design. The navbar menu's Dashboard item is the sign-in |
+| `/order` | Either | Catering menu and cart. Guest checkout |
+| `/quote` | Either | Request a quote |
+| `/p/[token]` | Either | One proposal version. Accept. Deposit when payments exist |
+| Dashboard | Staff | Today: jobs due, quotes waiting, capacity warnings. Unsigned, this item starts GeekOAuth |
 | `/jobs` | Staff | Confirmed fulfillments. Filters are query params |
 | `/jobs/day/[date]` | Staff | That day's dispatch |
 | `/jobs/new` | Staff | Phone order. Service style, four clocks, lines from the menu |
@@ -163,8 +169,8 @@ Accepting `/p/[token]` is a write against that version's id and the booking's ro
 | Menu | GeekAPI `/api/catering`, stored in GeekRepository schema `geek_catering`. A menu write sends `If-Match` against Postgres `xmin` |
 | Accounts, jobs, revisions, tax, payments | GeekAPI and GeekRepository, from Stage 2. Not a database inside `orderstack-catering/api` |
 | BEO, kitchen sheet, pack list, invoice PDF | GeekAPI, QuestPDF, stamped with the revision number, when that stage arrives. The browser does not print the document of record |
-| Card and ACH | Geek-POS. An independent application. A charge names an amount, a reference, an idempotency key, and the client account that receives the money. PayPal and Stripe are its connectors. Provider events return to the caller on a verified webhook. Catering calls it after this application is working. It is not a route or a table in `geek_catering` |
-| Books | Geek-Accounting. An independent application. The interface is Book, Account, Transaction, and Split. One book is one client. Amounts are integer minor units. A void posts a reversing transaction. A new book receives the standard chart, and callers post to system roles. QuickBooks and Xero are later connectors on that interface and read `ledger_sync_outbox`. Catering does not call them |
+| Card and ACH | Geek-POS. An independent application. A charge names an amount, a reference, an idempotency key, and the client account that receives the money. PayPal and Stripe are its connectors. Provider events return to the caller on a verified webhook. That outbound notice retries with backoff and then dead-letters. Catering calls it after this application is working. It is not a route or a table in `geek_catering` |
+| Books | Geek-Accounting. An independent AGPL-3.0 service adapted from AccountGo's .NET 10 API. Callers use HTTP only. The interface is Book, Account, Transaction, and Split. One book is one client. Amounts are integer minor units. A void or a partial refund posts a reversing transaction with an amount on each line. A new book receives the standard chart, and callers post to system roles, including `PAYPAL_CLEARING` and `PROCESSOR_FEES_EXPENSE`. QuickBooks and Xero are later connectors on that interface and read `ledger_sync_outbox` in per-book sequence. Catering does not call them |
 
 Stage 1's menu is `/api/catering` on GeekAPI and schema `geek_catering` in GeekRepository. The fulfillment records arrive in Stage 2, on that same path. `orderstack-catering/api` is not part of either stage.
 
@@ -176,11 +182,11 @@ The product launches with both doors. Engineering still builds the menu and the 
 
 ### 1. Operator shell and menu
 
-`proxy.ts` on the Vercel development environment and the Vercel production environment. The restaurant host is a public entry that links to `/order` and `/quote`, both marked as opening in Stage 3. The staff host, the hostname of `OAUTH_REDIRECT_URI`, rewrites onto the internal `/staff` tree. Sign-in is GeekOAuth: authorization code, PKCE, callback at `/api/auth/callback`, scope `catering.manage`. The signed-in frame, nav, and empty states are static. The session and the today-view figures stream inside `<Suspense>`.
+`proxy.ts` on the Vercel development environment and the Vercel production environment. `/` is the marketing home on both hosts, in the Geekatyourspot visual design, and it links to `/order` and `/quote`, both marked as opening in Stage 3. The navbar menu's Dashboard item is the only sign-in. Sign-in is GeekOAuth: authorization code, PKCE, callback at `/api/auth/callback`, scope `catering.manage`. Staff routes on the staff host rewrite onto the internal `/staff` tree. The signed-in frame, nav, and empty states are static. The session and the today-view figures stream inside `<Suspense>`.
 
 `/menu` lists and edits catering items through a server call to GeekAPI. Each item has a name, `pricingMode` (`per_person` or `fixed`), `servings`, lead time, minimum, maximum, and a unit price. `servings` is required when `pricingMode` is `per_person`, and must be empty when it is `fixed`. Updates send `If-Match`. A mismatch is `409`.
 
-Done when a GeekOAuth user with `catering.manage` can sign in on the staff host, edit a seeded menu item, and a stale `If-Match` is refused. A guest on the restaurant host sees the public entry, not a sign-in wall. `orderstack-catering/api` still only serves `/health`.
+Done when a GeekOAuth user with `catering.manage` can open Dashboard, sign in, edit a seeded menu item, and a stale `If-Match` is refused. A guest who opens `/` sees the marketing page. Choosing Dashboard is what starts sign-in. `orderstack-catering/api` still only serves `/health`.
 
 ### 2. One job, two ways in
 
@@ -246,7 +252,7 @@ Calling Geek-POS and Geek-Accounting waits until this application is working. Qu
 - Building Geek-POS or Geek-Accounting inside this repo or inside `geek_catering`
 - Catering calling PayPal, Stripe, QuickBooks, or Xero
 - DoorDash, Uber Direct, and AI drafting
-- A component library or a marketing site
+- A component library shared with other products
 - A password hasher, a session table, or a second login beside GeekOAuth
 - User administration beyond the one seeded Development user
 
@@ -257,12 +263,12 @@ Calling Geek-POS and Geek-Accounting waits until this application is working. Qu
 3. **Accepted.** The API is the system of record. Next.js holds no catering database.
 4. **Accepted.** One dev location until Stage 2 works. The data model still has a location id so a second site is not a rewrite.
 5. **Corrected.** Staff auth is GeekOAuth. GeekAPI checks the scope `catering.manage`. Catering rows are the `geek_catering` schema in GeekRepository's Supabase database, reached only through GeekAPI. The Next.js server holds a sealed GeekOAuth session and does not call GeekRepository. `orderstack-catering/api` has no Identity and no database. Geek-POS and Geek-Accounting do not issue the staff session.
-6. **Accepted.** The starter homepage is replaced in Stage 1.
+6. **Accepted, then revised.** The starter homepage is replaced by marketing pages. The visual design is copied from geekatyourspot.com. The navbar menu includes Dashboard, and that item is the sign-in. Marketing pages stay public on the staff host. Staff routes on that host still require a session.
 7. **Added.** A revision bump is the field list in "What bumps a revision." `Booking`, `Fulfillment`, and `ProposalVersion` use `RowVersion` and `If-Match`. The entity classes are written to that list.
 8. **Added.** PDFs are QuestPDF, chosen before that GeekAPI work is containerized.
 9. **Accepted.** Geek-POS and Geek-Accounting are independent applications. One deployment of each serves many clients. OrderStack Catering calls them only after this application is working. Neither is a route or a table in `orderstack-catering` or `geek_catering`. The catering job keeps the invoice PDF, the deposit, the void, the terms, the credit limit, and the tax-exempt certificate. That record settles into the two applications. It does not become them. Detail is `plans/geek-pos-and-accounting.md`.
 10. **Accepted.** Geek-POS takes a charge: an amount, a reference, and the client account that receives the money. PayPal and Stripe each complete that payment from a link or a checkout. A card reader at a till is a later use of the same connectors. ERPNext POS is not Geek-POS. Geek Receptionist keeps its tier plans and its overage rule, and those rules call Geek-POS. Live receptionist billing stays where it is until Geek-POS can take the same charge.
-11. **Accepted.** Geek-Accounting follows GnuCash. The interface is Book, Account, Transaction, and Split. One book is one client. A transaction's splits balance or the post fails. The application keeps its own database. `libgnucash` is not linked into GeekAPI, and the C engine is not copied into GeekBackend. Akaunting, Frappe Books, LedgerSMB, and ERPNext's ledger are not Geek-Accounting. QuickBooks and Xero are connectors on this interface, added after OrderStack Catering is working. Catering does not call them.
-12. **Accepted.** Execution rules for both applications are in `plans/geek-pos-and-accounting.md`. Every Geek-POS charge carries an idempotency key. A checkout the person is waiting on is a single provider call. A background charge retries with that key. Geek-POS verifies provider webhooks and notifies the caller. Posted accounting transactions stay posted; a void or a refund is a reversing transaction linked to the original. Splits stay inside one book, amounts are `BIGINT` minor units with an ISO currency code, and a new book is provisioned with a chart whose accounts have system roles. Callers use OpenIddict client credentials and may charge or post only for a client they are granted. Per-client PayPal, Stripe, QuickBooks, and Xero credentials stay in the application that uses them. Stripe is the first Geek-POS connector. PayPal follows on the same interface. `ledger_sync_outbox` is in the first Geek-Accounting schema.
+11. **Accepted, then revised.** Geek-Accounting is a standalone AGPL-3.0 service in its own repository, adapted from AccountGo's .NET 10 API. The deployed process is that API. The interface is Book, Account, Transaction, and Split, mapped onto AccountGo's journal entry and general-ledger line. One book is one client and maps to one company. A transaction's splits balance or the post fails. The service keeps its own PostgreSQL database. OrderStack Catering, Geek Receptionist, and Geek-POS call it over HTTP and do not reference its projects, types, or packages. AccountGo's React UI and the rest of its ERP surface stay out of the deployment, and AccountGo names and logos are omitted. The earlier GnuCash basis is replaced. QuickBooks and Xero are connectors on this interface, added after OrderStack Catering is working. Catering does not call them.
+12. **Accepted.** Execution rules for both applications are in `plans/geek-pos-and-accounting.md`. Every Geek-POS charge carries an idempotency key. A checkout the person is waiting on is a single provider call. A background charge retries with that key. Geek-POS verifies provider webhooks and notifies the caller. That outbound notice retries with exponential backoff and then dead-letters. Posted accounting transactions stay posted. A void or a refund is a reversing transaction linked to the original, and each reversed line names its own amount so a partial refund posts only that part. Splits stay inside one book, amounts are `BIGINT` minor units with an ISO currency code, and a new book is provisioned with a chart whose accounts have system roles: `ACCOUNTS_RECEIVABLE`, `REVENUE_CATERING`, `SALES_TAX_PAYABLE`, `STRIPE_CLEARING`, `PAYPAL_CLEARING`, and `PROCESSOR_FEES_EXPENSE`. Callers use OpenIddict client credentials and may charge or post only for a client they are granted. Per-client PayPal, Stripe, QuickBooks, and Xero credentials stay in the application that uses them. Stripe is the first Geek-POS connector. PayPal follows on the same interface. `ledger_sync_outbox` is written in the same database transaction as the journal post, and each row has a per-book `book_sequence`.
 
 Stage 1 is the operator shell, GeekOAuth sign-in, the host proxy, and `/menu` on the existing Next.js app, with the menu stored by GeekAPI and GeekRepository.
