@@ -165,6 +165,12 @@ export function reviseQuote(accessToken: string, id: string, version: number, bo
   });
 }
 
+export function sendQuote(accessToken: string, id: string) {
+  return call<{ token: string; proposalVersionId: string; versionNumber: number }>(accessToken, `/api/catering/quotes/${id}/send`, {
+    method: "POST",
+  });
+}
+
 export function confirmQuote(accessToken: string, id: string, version: number) {
   return call<CateringJob>(accessToken, `/api/catering/quotes/${id}/confirm`, {
     method: "POST",

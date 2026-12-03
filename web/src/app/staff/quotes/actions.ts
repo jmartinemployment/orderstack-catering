@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { parseEvent } from "@/app/staff/event-parse";
 import { listItems, listLocations } from "@/lib/catering-api";
-import { confirmQuote, createQuote, getQuote, reviseQuote } from "@/lib/catering-jobs";
+import { confirmQuote, createQuote, getQuote, reviseQuote, sendQuote } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
 function notice(path: string, message: string): never {
@@ -48,6 +48,15 @@ export async function reviseDraft(form: FormData) {
   if (!saved.ok && saved.status === 409) notice(`/quotes/${id}`, "That revision was refused because the quote changed. The form now shows the current draft.");
   if (!saved.ok) notice(`/quotes/${id}`, `GeekAPI refused the revision (${saved.status}): ${saved.detail}`);
   notice(`/quotes/${id}`, `Saved proposal version ${saved.value.current.versionNumber}.`);
+}
+
+export async function sendDraft(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notice("/quotes", "The quote is missing. Reload it.");
+  const accessToken = await token();
+  const sent = await sendQuote(accessToken, id);
+  if (!sent.ok) notice(`/quotes/${id}`, `GeekAPI refused the link (${sent.status}): ${sent.detail}`);
+  redirect(`/quotes/${id}?link=${encodeURIComponent(sent.value.token)}`);
 }
 
 export async function confirmDraft(form: FormData) {

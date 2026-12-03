@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { EventFields } from "@/app/staff/event-form";
-import { confirmDraft, reviseDraft } from "@/app/staff/quotes/actions";
+import { confirmDraft, reviseDraft, sendDraft } from "@/app/staff/quotes/actions";
 import { listItems } from "@/lib/catering-api";
 import { getQuote, stampInput } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
@@ -11,11 +11,12 @@ export async function QuoteDetail({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string | string[] }>;
+  searchParams: Promise<{ notice?: string | string[]; link?: string | string[] }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
   const notice = typeof query.notice === "string" ? query.notice : null;
+  const link = typeof query.link === "string" && /^[A-Za-z0-9_-]{43}$/.test(query.link) ? query.link : null;
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const quote = await getQuote(session.accessToken, id);
@@ -34,6 +35,7 @@ export async function QuoteDetail({
   return (
     <div className="flex flex-col gap-6">
       {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
+      {link ? <p className="text-sm">The guest link is <span className="font-mono">/p/{link}</span> on the restaurant site. Sending again revokes it.</p> : null}
       <p className="text-sm text-zinc-500">
         Version {row.current.versionNumber}. Row version {row.current.version}. Saving writes the next version and keeps the prices already on these lines.
       </p>
@@ -59,6 +61,10 @@ export async function QuoteDetail({
           }}
         />
         <button type="submit" className="h-10 w-fit rounded-full bg-foreground px-4 text-sm text-background">Save new version</button>
+      </form>
+      <form action={sendDraft}>
+        <input type="hidden" name="id" value={row.id} />
+        <button type="submit" className="h-10 rounded-full border border-black/10 px-4 text-sm dark:border-white/15">Send link</button>
       </form>
       <form action={confirmDraft}>
         <input type="hidden" name="id" value={row.id} />

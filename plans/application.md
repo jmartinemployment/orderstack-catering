@@ -191,9 +191,14 @@ Done when a guest-count change recomputes `PerPerson` quantities as `ceil(guestC
 
 ### 3. Public doors
 
-`/order` for the menu and guest checkout into a fulfillment. `/quote` for the same lead as the staff form. `/p/[token]` shows the one version that token names and records acceptance.
+Built on GeekAPI `/api/catering/public` (no staff session) and staff `POST /api/catering/quotes/{id}/send`. A guest order is a fulfillment with channel `storefront`. A guest quote is the same lead and draft as the staff form and has no fulfillment. `/p/[token]` reads one proposal version. The token is 256 bits; GeekRepository stores only its SHA-256 in `proposal_links` (`0106_geek_catering_proposal_links.sql`). Sending again revokes the previous link for that version. Accept uses the booking `xmin` as `If-Match`. A revoked link, a superseded version, and a moved booking row are refused. The Next.js app calls GeekAPI only.
 
-The token is 256 bits, stored as a hash, revocable, and bound to one `ProposalVersion` id. Accept fails when the token is revoked, when the version is not the one that was sent, or when the booking's row version has moved. A superseded draft is not acceptable through an old link.
+Web:
+
+- `/order` checks out into a fulfillment. It shows on `/jobs`.
+- `/quote` creates a lead and a draft. It shows on `/quotes` and does not show on `/jobs`.
+- `/quotes/[id]` sends the guest link `/p/[token]`.
+- `/p/[token]` shows that version and records acceptance as a fulfillment.
 
 Done when a guest can place an order and request a quote with no account, staff see orders on `/jobs` and inquiries on `/quotes`, and an old proposal link cannot accept.
 
