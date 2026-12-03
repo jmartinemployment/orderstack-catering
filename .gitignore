@@ -1,1 +1,19 @@
 doc/research/
+
+# Environment — every dotenv file except a committed template
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Keys and credential files
+*.pem
+*.pfx
+*.p12
+*.key
+id_rsa
+id_rsa.*
+credentials.json
+client_secret*.json
+service-account*.json
+*.kdbx
