@@ -6,6 +6,8 @@ const links = [
   { href: "/", label: "Today" },
   { href: "/menu", label: "Menu" },
   { href: "/jobs", label: "Jobs" },
+  { href: "/kitchen", label: "Kitchen" },
+  { href: "/drive", label: "Drive" },
   { href: "/quotes", label: "Quotes" },
   { href: "/accounts", label: "Accounts" },
   { href: "/settings", label: "Settings" },

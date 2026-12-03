@@ -27,6 +27,7 @@ export interface CateringJobSummary {
 }
 
 export interface CateringJob extends CateringJobSummary {
+  accountId: string | null;
   locationId: string;
   dietaryNotes: string | null;
   kitchenReadyAt: string;

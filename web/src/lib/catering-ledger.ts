@@ -1,0 +1,104 @@
+import "server-only";
+import { oauthConfig } from "@/lib/env";
+import type { CateringResult } from "@/lib/catering-api";
+
+export interface CateringAccount {
+  id: string;
+  locationId: string;
+  name: string;
+  billingEmail: string | null;
+  terms: string | null;
+  creditLimitCents: number | null;
+  taxExempt: boolean;
+  taxCertificate: string | null;
+  taxCertificateExpiresOn: string | null;
+}
+
+export interface CateringPayment {
+  id: string;
+  amountCents: number;
+  purpose: string;
+  voidedAt: string | null;
+  voidReason: string | null;
+}
+
+export interface CateringJobMoney {
+  subtotalCents: number;
+  appliedCents: number;
+  balanceDueCents: number;
+  taxExemptApplies: boolean;
+  taxNote: string | null;
+  payments: CateringPayment[];
+}
+
+export interface CateringDocumentInfo {
+  id: string;
+  revision: number;
+  kind: string;
+  voidedAt: string | null;
+}
+
+async function call<T>(path: string, accessToken: string, init?: RequestInit): Promise<CateringResult<T>> {
+  const response = await fetch(new URL(path, `${oauthConfig.geekApiUrl}/`), {
+    ...init,
+    headers: {
+      Accept: "application/json",
+      Authorization: `Bearer ${accessToken}`,
+      ...(init?.headers ?? {}),
+    },
+    cache: "no-store",
+  });
+  const text = (await response.text()).trim();
+  if (!response.ok) return { ok: false, status: response.status, detail: (text || `GeekAPI answered ${response.status}.`).slice(0, 300) };
+  return { ok: true, value: JSON.parse(text) as T };
+}
+
+export function listAccounts(accessToken: string) {
+  return call<CateringAccount[]>("/api/catering/accounts", accessToken);
+}
+
+export function getAccount(accessToken: string, id: string) {
+  return call<CateringAccount>(`/api/catering/accounts/${id}`, accessToken);
+}
+
+export function updateAccount(accessToken: string, id: string, body: {
+  terms: string | null;
+  creditLimitCents: number | null;
+  taxExempt: boolean;
+  taxCertificate: string | null;
+  taxCertificateExpiresOn: string | null;
+}) {
+  return call<CateringAccount>(`/api/catering/accounts/${id}`, accessToken, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function jobMoney(accessToken: string, id: string) {
+  return call<CateringJobMoney>(`/api/catering/jobs/${id}/money`, accessToken);
+}
+
+export function recordPayment(accessToken: string, id: string, amountCents: number, purpose: "deposit" | "balance") {
+  return call<CateringPayment>(`/api/catering/jobs/${id}/payments`, accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ amountCents, purpose }),
+  });
+}
+
+export function voidPayment(accessToken: string, id: string, reason: string) {
+  return call<CateringPayment>(`/api/catering/payments/${id}/void`, accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export function jobDocuments(accessToken: string, id: string) {
+  return call<CateringDocumentInfo[]>(`/api/catering/jobs/${id}/documents`, accessToken);
+}
+
+export function proposalDocuments(accessToken: string, proposalVersionId: string) {
+  return call<CateringDocumentInfo[]>(`/api/catering/proposals/${proposalVersionId}/documents`, accessToken);
+}

@@ -1,0 +1,55 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { issueLabels, moveJob } from "@/lib/catering-production";
+import { readSession } from "@/lib/session";
+
+function back(date: string, message: string): never {
+  redirect(`/kitchen?date=${encodeURIComponent(date)}&notice=${encodeURIComponent(message.slice(0, 300))}`);
+}
+
+async function token(date: string): Promise<string> {
+  const session = await readSession(await cookies());
+  if (!session) back(date, "The staff session is missing. Sign in again.");
+  return session.accessToken;
+}
+
+function day(form: FormData): string {
+  const date = String(form.get("date") ?? "");
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : new Date().toISOString().slice(0, 10);
+}
+
+export async function startProduction(form: FormData) {
+  const date = day(form);
+  const id = String(form.get("id") ?? "");
+  const version = String(form.get("version") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^\d+$/.test(version)) back(date, "The job version is missing. Reload the kitchen.");
+  const accessToken = await token(date);
+  const moved = await moveJob(accessToken, id, Number(version), "in_production");
+  if (!moved.ok && moved.status === 409) back(date, "That job changed. Reload the kitchen.");
+  if (!moved.ok) back(date, `GeekAPI refused the move (${moved.status}): ${moved.detail}`);
+  back(date, "The job is in production. The revision did not change.");
+}
+
+export async function releaseToDriver(form: FormData) {
+  const date = day(form);
+  const id = String(form.get("id") ?? "");
+  const version = String(form.get("version") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^\d+$/.test(version)) back(date, "The job version is missing. Reload the kitchen.");
+  const accessToken = await token(date);
+  const moved = await moveJob(accessToken, id, Number(version), "out_for_delivery");
+  if (!moved.ok && moved.status === 409) back(date, "That job changed. Reload the kitchen.");
+  if (!moved.ok) back(date, `GeekAPI refused the move (${moved.status}): ${moved.detail}`);
+  back(date, "The job is out for delivery. The revision did not change.");
+}
+
+export async function printLabels(form: FormData) {
+  const date = day(form);
+  const id = String(form.get("id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) back(date, "The job is missing. Reload the kitchen.");
+  const accessToken = await token(date);
+  const issued = await issueLabels(accessToken, id);
+  if (!issued.ok) back(date, `GeekAPI refused the labels (${issued.status}): ${issued.detail}`);
+  redirect(`/api/catering/documents/${issued.value.id}`);
+}

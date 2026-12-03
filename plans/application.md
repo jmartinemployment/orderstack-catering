@@ -93,10 +93,13 @@ Paths below are what a person sees. On the staff host, `proxy.ts` rewrites them 
 | `/quotes/[id]` | Staff | Versions of one proposal. Bump, send, or confirm |
 | `/accounts` | Staff | Companies, terms, tax-exempt certificate, price list |
 | `/accounts/[id]` | Staff | One account and its jobs |
+| `/kitchen` | Staff | That UTC day's jobs, ordered by kitchen-ready time. `?date=` |
+| `/kitchen/recipes` | Staff | Stations and one recipe per menu item |
+| `/drive` | Staff | That UTC day's deliveries, ordered by driver pickup. `?date=` |
 | `/menu` | Staff | Catering items. `pricingMode`, servings, lead time, min, max |
 | `/settings` | Staff | Location, zones, tax rules, beside the work they affect |
 
-Kitchen (`/kitchen`) and driver (`/drive`) are later routes on the staff host, built as views of the same fulfillment.
+`/kitchen` and `/drive` are views of the same fulfillment. A pickup is not a driver stop.
 
 `/jobs/day/[date]` is the shareable daily board. Every other filter on `/jobs` is a query param: `?status=confirmed&channel=phone`. There is no `[[...slug]]` filter route. A date range, a status, and a channel together do not become a path.
 
@@ -204,15 +207,29 @@ Done when a guest can place an order and request a quote with no account, staff 
 
 ### 4. Documents and money
 
-Versioned proposal, BEO views (kitchen, front of house, driver), invoice. QuestPDF from GeekAPI, stamped with the revision. Deposits and balance due. Void, not delete. House account terms and a tax-exempt certificate on the account.
+Built on GeekAPI `/api/catering/accounts`, `/jobs/{id}/payments`, `/jobs/{id}/documents`, and `/documents/{id}`. QuestPDF in GeekAPI draws the proposal, the kitchen, front-of-house, and driver sheets, and the invoice. Each file is stamped with the revision and stored by GeekRepository (`0107_geek_catering_documents.sql`). A later revision inserts new rows. The earlier PDF stays and can be downloaded. A payment is voided, never deleted. A voided payment does not reduce the balance. Account terms, credit limit, and the tax-exempt certificate do not bump a job revision. An expired certificate does not apply. No tax rate is invented when the location has none.
 
-The PDF library is chosen here, before that GeekAPI work is containerized, so the image does not grow a browser later.
+Web:
+
+- `/accounts` lists accounts. `/accounts/[id]` saves terms and the certificate.
+- `/jobs/[id]` records a deposit, voids a payment, and links every stored PDF for that job, including earlier revisions.
+- `/quotes/[id]` links the proposal PDF for the current version.
 
 Done when a change after a deposit produces a new revision and a current PDF, and the old PDF is still retrievable.
 
 ### 5. Kitchen and delivery
 
-Production graph (recipe, prep item, station), tablet kitchen view keyed off kitchen-ready time, labels, route and proof of delivery. Then ezCater ingestion and QuickBooks or Xero sync. AI drafting is last, and only against this operator's recipes, prices, and margin floor, with a person approving the draft.
+Built on GeekAPI `/api/catering/stations`, `/recipes`, `/kitchen`, `/drive`, `/jobs/{id}/production`, `/jobs/{id}/labels`, and `/jobs/{id}/proof`. GeekRepository stores the graph in `0108_geek_catering_production.sql`: a station, one recipe per menu item, and prep items on a station. The kitchen board is the day's fulfillments ordered by kitchen-ready time. A line with no recipe stays on the board as Unassigned. Starting production moves `confirmed` to `in_production`. Releasing moves `in_production` to `out_for_delivery`. Neither move changes the revision. The label PDF is QuestPDF, stamped with the revision, and an earlier revision's file stays. The driver board is that day's deliveries ordered by driver pickup, and a pickup is not on it. Proof of delivery is recorded only when the job is out for delivery, and it is voided rather than deleted.
+
+Web:
+
+- `/kitchen` is the board for one UTC day (`?date=`).
+- `/kitchen/recipes` saves stations and the recipe for a menu item.
+- `/drive` is the route and the proof.
+
+Done when the kitchen sees the day in kitchen-ready order, a move into production does not change the revision, a label for that revision is stored, and a delivery proof is refused until the job is out for delivery.
+
+ezCater ingestion, QuickBooks or Xero sync, and AI drafting are not in this build. AI drafting stays last, and only against this operator's recipes, prices, and margin floor, with a person approving the draft.
 
 ## Explicitly out of the first three stages
 
