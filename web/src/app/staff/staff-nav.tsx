@@ -5,7 +5,13 @@ import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 
 const groups = [
-  { label: null, links: [{ href: "/dashboard", label: "Today" }] },
+  {
+    label: null,
+    links: [
+      { href: "/dashboard", label: "Today" },
+      { href: "/calendar", label: "Calendar" },
+    ],
+  },
   {
     label: "Book",
     links: [

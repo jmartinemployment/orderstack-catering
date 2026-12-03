@@ -170,7 +170,7 @@ export async function TodayFigures() {
       ) : null}
       <div className="grid grid-cols-2 divide-x divide-y divide-black/10 border border-black/10 lg:grid-cols-4 lg:divide-y-0">
         <Metric
-          href="/jobs"
+          href="/calendar"
           value={String(thisWeek.length)}
           label="This week"
           note={thisWeek.length === 0 ? "No events this week" : `${guests(thisWeek)} guests`}

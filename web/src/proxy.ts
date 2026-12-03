@@ -9,7 +9,7 @@ import { DEFAULT_MIN_VALIDITY_SECONDS, renewSession } from "@/lib/session-renewa
  * Renewal happens here because a Server Component cannot store a rotated refresh token.
  */
 
-const STAFF_PREFIXES = ["/dashboard", "/jobs", "/menu", "/quotes", "/accounts", "/settings", "/kitchen", "/drive"];
+const STAFF_PREFIXES = ["/dashboard", "/calendar", "/jobs", "/menu", "/quotes", "/accounts", "/settings", "/kitchen", "/drive"];
 
 function isMarketing(pathname: string): boolean {
   return (
