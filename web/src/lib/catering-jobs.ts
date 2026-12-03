@@ -24,6 +24,7 @@ export interface CateringJobSummary {
   revision: number;
   deliverByAt: string;
   version: number;
+  locationId: string;
 }
 
 export interface CateringJob extends CateringJobSummary {

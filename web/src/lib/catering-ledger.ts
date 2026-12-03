@@ -29,6 +29,7 @@ export interface CateringJobMoney {
   taxExemptApplies: boolean;
   taxNote: string | null;
   payments: CateringPayment[];
+  taxCents: number;
 }
 
 export interface CateringDocumentInfo {

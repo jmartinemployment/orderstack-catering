@@ -17,8 +17,10 @@ export async function JobsList({
   if (!jobs.ok) {
     return <p role="alert">GeekAPI refused the jobs ({jobs.status}): {jobs.detail}</p>;
   }
+  const today = new Date().toISOString().slice(0, 10);
   return (
     <div className="flex flex-col gap-4">
+      <p className="text-sm"><Link href={`/jobs/day/${today}`} className="underline">Today’s dispatch</Link></p>
       {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
       {jobs.value.length === 0 ? <p>No jobs{status ? ` with status ${status}` : " in progress"}.</p> : null}
       <ul className="flex flex-col gap-3">

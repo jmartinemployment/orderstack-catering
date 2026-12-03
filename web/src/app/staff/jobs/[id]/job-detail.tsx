@@ -72,7 +72,7 @@ export async function JobDetail({
       {money.ok ? (
         <section className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">Money</h2>
-          <p className="text-sm">Subtotal ${dollars(money.value.subtotalCents)}. Applied ${dollars(money.value.appliedCents)}. Balance due ${dollars(money.value.balanceDueCents)}.</p>
+          <p className="text-sm">Subtotal ${dollars(money.value.subtotalCents)}. Tax ${dollars(money.value.taxCents ?? 0)}. Applied ${dollars(money.value.appliedCents)}. Balance due ${dollars(money.value.balanceDueCents)}.</p>
           {money.value.taxNote ? <p className="text-sm">{money.value.taxNote}</p> : null}
           <ul className="text-sm">
             {money.value.payments.map((payment) => (

@@ -4,6 +4,22 @@ import { oauthConfig } from "@/lib/env";
 export interface CateringLocation {
   id: string;
   name: string;
+  taxRatePpm: number | null;
+  dailyGuestCap: number | null;
+  version: number;
+}
+
+export interface CateringDeliveryZone {
+  id: string;
+  locationId: string;
+  name: string;
+  minimumSubtotalCents: number;
+  feeCents: number;
+}
+
+export function formatTaxPercent(ppm: number | null | undefined): string {
+  if (ppm == null) return "";
+  return (ppm / 10000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
 }
 
 export interface CateringItem {
@@ -48,6 +64,78 @@ export async function listLocations(accessToken: string): Promise<CateringResult
   const response = await geekApi("/api/catering/locations", accessToken);
   if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
   return { ok: true, value: (await response.json()) as CateringLocation[] };
+}
+
+export async function updateLocation(
+  accessToken: string,
+  id: string,
+  version: number,
+  write: { taxRatePpm: number | null; dailyGuestCap: number | null },
+): Promise<CateringResult<CateringLocation>> {
+  const response = await geekApi(`/api/catering/locations/${id}`, accessToken, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "If-Match": `"${version}"`,
+    },
+    body: JSON.stringify(write),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as CateringLocation };
+}
+
+export async function listZones(accessToken: string, locationId: string): Promise<CateringResult<CateringDeliveryZone[]>> {
+  const response = await geekApi(`/api/catering/zones?locationId=${encodeURIComponent(locationId)}`, accessToken);
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as CateringDeliveryZone[] };
+}
+
+export async function createZone(
+  accessToken: string,
+  write: { locationId: string; name: string; minimumSubtotalCents: number; feeCents: number },
+): Promise<CateringResult<CateringDeliveryZone>> {
+  const response = await geekApi("/api/catering/zones", accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(write),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as CateringDeliveryZone };
+}
+
+export async function deleteZone(accessToken: string, id: string): Promise<CateringResult<CateringDeliveryZone>> {
+  const response = await geekApi(`/api/catering/zones/${id}`, accessToken, { method: "DELETE" });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as CateringDeliveryZone };
+}
+
+export function parseLocationWrite(form: FormData): { ok: true; value: { taxRatePpm: number | null; dailyGuestCap: number | null } } | { ok: false; detail: string } {
+  const tax = taxPpm(String(form.get("taxPercent") ?? ""));
+  if (typeof tax === "string") return { ok: false, detail: tax };
+  const capRaw = String(form.get("dailyGuestCap") ?? "").trim();
+  if (!capRaw) return { ok: true, value: { taxRatePpm: tax, dailyGuestCap: null } };
+  if (!/^[1-9]\d*$/.test(capRaw)) return { ok: false, detail: "A daily guest cap is a positive whole number, or empty." };
+  return { ok: true, value: { taxRatePpm: tax, dailyGuestCap: Number(capRaw) } };
+}
+
+export function parseZoneWrite(form: FormData): { ok: true; value: { locationId: string; name: string; minimumSubtotalCents: number; feeCents: number } } | { ok: false; detail: string } {
+  const locationId = String(form.get("locationId") ?? "");
+  const name = String(form.get("name") ?? "").trim();
+  if (!/^[0-9a-f-]{36}$/i.test(locationId)) return { ok: false, detail: "A location is required." };
+  if (!name) return { ok: false, detail: "A zone name is required." };
+  const minimum = cents(String(form.get("minimum") ?? "") || "0");
+  const fee = cents(String(form.get("fee") ?? "") || "0");
+  if (minimum === null || fee === null) return { ok: false, detail: "A zone minimum and fee are dollar amounts with at most two decimal places." };
+  return { ok: true, value: { locationId, name, minimumSubtotalCents: minimum, feeCents: fee } };
+}
+
+function taxPpm(raw: string): number | null | string {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (!/^\d+(\.\d{1,3})?$/.test(trimmed)) return "Tax rate is a percent with at most three decimal places, or empty.";
+  const ppm = Math.round(Number(trimmed) * 10000);
+  if (ppm > 1_000_000) return "Tax rate cannot exceed 100%.";
+  return ppm;
 }
 
 export async function listItems(accessToken: string, locationId: string): Promise<CateringResult<CateringItem[]>> {

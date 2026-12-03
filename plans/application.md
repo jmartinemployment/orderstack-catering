@@ -27,7 +27,7 @@ The product is two front doors into one fulfillment record.
 - **Order now.** A storefront cart, or a phone order typed by staff. Lead times, delivery zones, capacity, and house accounts.
 - **Request a quote.** A short lead form that becomes a versioned proposal, then a banquet event order (BEO), then an invoice.
 
-Both doors write the same kind of record. That record is not a POS check. A check is closed. A catering job changes after a deposit, after the kitchen has printed, and after the guest count moves. The catering record keeps versions and then settles into OrderStack checks, kitchen tickets, and the ledger.
+Both doors write the same kind of record. That record is not a POS check. A check is closed. A catering job changes after a deposit, after the kitchen has printed, and after the guest count moves. The catering record keeps versions. Kitchen tickets stay on the job. After this application is working, a charge settles through Geek-POS and a balanced entry settles into Geek-Accounting. Those two applications are specified in `plans/geek-pos-and-accounting.md`.
 
 Source: `doc/research/reports/Catering SaaS Better Cater CaterZen focus.md` and `doc/research/reports/Catering SaaS competitor analysis.md`.
 
@@ -113,7 +113,7 @@ The web app displays these. The API stores them. Names match the research so the
 | Lead | Few required fields. Source is kept. A lead pairs with a draft proposal. It has no fulfillment |
 | ProposalVersion | One immutable snapshot of lines, guest count, clocks, and prices. The client link points at exactly one version |
 | Booking | The parent. Holds the proposal versions, the contract, and the payment schedule |
-| Fulfillment | Created when a phone order is saved, a guest checks out, or a proposal version is accepted or confirmed. Service style: pickup, drop-off, buffet, plated, on-site, party room. Channel: storefront, phone, proposal, or later ezCater. Guest count, venue, dietary needs, and four clocks: kitchen-ready, driver-pickup, deliver-by, serve-end |
+| Fulfillment | Created when a phone order is saved, a guest checks out, or a proposal version is accepted or confirmed. Service style: pickup, drop-off, buffet, plated, on-site, party room. Channel: storefront, phone, or proposal. Guest count, venue, dietary needs, and four clocks: kitchen-ready, driver-pickup, deliver-by, serve-end |
 | CateringItem | The menu row a line points at. `pricingMode` is `PerPerson` or `Fixed`. `servings` is how many guests one unit feeds |
 | Line | Points at a `CateringItem`. Price and cost are copied onto the line when it is saved. `PerPerson` quantity is `ceil(guestCount / servings)`. `Fixed` quantity stays where staff set it. A cake does not scale with the guest count |
 | Revision | A material edit increments a number on the fulfillment, stores the diff, and is what the kitchen and the BEO show |
@@ -159,11 +159,12 @@ Accepting `/p/[token]` is a write against that version's id and the booking's ro
 | Menu | GeekAPI `/api/catering`, stored in GeekRepository schema `geek_catering`. A menu write sends `If-Match` against Postgres `xmin` |
 | Accounts, jobs, revisions, tax, payments | GeekAPI and GeekRepository, from Stage 2. Not a database inside `orderstack-catering/api` |
 | BEO, kitchen sheet, pack list, invoice PDF | GeekAPI, QuestPDF, stamped with the revision number, when that stage arrives. The browser does not print the document of record |
-| POS item master, KDS fire, card and ACH | OrderStack POS, through GeekAPI, when that link exists. This repo does not pretend the link exists yet |
+| Card and ACH | Geek-POS. An independent application. A charge names an amount, a reference, and the client account that receives the money. PayPal and Stripe are its connectors. Catering calls it after this application is working. It is not a route or a table in `geek_catering` |
+| Books | Geek-Accounting. An independent application. The interface is Book, Account, Transaction, and Split. One book is one client. QuickBooks and Xero are later connectors on that interface. Catering does not call them |
 
 Stage 1's menu is `/api/catering` on GeekAPI and schema `geek_catering` in GeekRepository. The fulfillment records arrive in Stage 2, on that same path. `orderstack-catering/api` is not part of either stage.
 
-Staff passwords live in GeekOAuth. The Next.js app does not hash passwords and does not keep a session table. It seals the GeekOAuth tokens in an HttpOnly cookie, the same shape geek-social uses, and calls GeekAPI with the access token. The browser's JavaScript never sees that token. Stage 1 does not add a user-administration screen. The POS identity link waits with the POS link.
+Staff passwords live in GeekOAuth. The Next.js app does not hash passwords and does not keep a session table. It seals the GeekOAuth tokens in an HttpOnly cookie, the same shape geek-social uses, and calls GeekAPI with the access token. The browser's JavaScript never sees that token. Stage 1 does not add a user-administration screen. Staff sign-in stays on GeekOAuth.
 
 ## Build order
 
@@ -215,7 +216,7 @@ Web:
 - `/jobs/[id]` records a deposit, voids a payment, and links every stored PDF for that job, including earlier revisions.
 - `/quotes/[id]` links the proposal PDF for the current version.
 
-Done when a change after a deposit produces a new revision and a current PDF, and the old PDF is still retrievable.
+Done when a change after a deposit produces a new revision and a current PDF, and the old PDF is still retrievable. The deposit and the void stay on the catering job. This stage does not call Geek-POS or Geek-Accounting.
 
 ### 5. Kitchen and delivery
 
@@ -229,7 +230,7 @@ Web:
 
 Done when the kitchen sees the day in kitchen-ready order, a move into production does not change the revision, a label for that revision is stored, and a delivery proof is refused until the job is out for delivery.
 
-ezCater ingestion, QuickBooks or Xero sync, and AI drafting are not in this build. AI drafting stays last, and only against this operator's recipes, prices, and margin floor, with a person approving the draft.
+Calling Geek-POS and Geek-Accounting waits until this application is working. QuickBooks and Xero are connectors on Geek-Accounting after that, and this app does not call them. AI drafting stays last, and only against this operator's recipes, prices, and margin floor, with a person approving the draft.
 
 ## Explicitly out of the first three stages
 
@@ -238,7 +239,9 @@ ezCater ingestion, QuickBooks or Xero sync, and AI drafting are not in this buil
 - Per-seat pricing, a location cap, setup fees, or a surcharge for using another processor
 - Forcing account creation before checkout
 - Browser print as the BEO the kitchen cooks from
-- ezCater, DoorDash, Uber Direct, QuickBooks, Xero, and AI drafting
+- Building Geek-POS or Geek-Accounting inside this repo or inside `geek_catering`
+- Catering calling PayPal, Stripe, QuickBooks, or Xero
+- DoorDash, Uber Direct, and AI drafting
 - A component library or a marketing site
 - A password hasher, a session table, or a second login beside GeekOAuth
 - User administration beyond the one seeded Development user
@@ -249,9 +252,12 @@ ezCater ingestion, QuickBooks or Xero sync, and AI drafting are not in this buil
 2. **Accepted.** One Next.js app serves staff, the storefront, and the client link. The split is a host rewrite in `src/proxy.ts` from Stage 1, so the restaurant root is never the staff dashboard.
 3. **Accepted.** The API is the system of record. Next.js holds no catering database.
 4. **Accepted.** One dev location until Stage 2 works. The data model still has a location id so a second site is not a rewrite.
-5. **Corrected.** Staff auth is GeekOAuth. GeekAPI checks the scope `catering.manage`. Catering rows are the `geek_catering` schema in GeekRepository's Supabase database, reached only through GeekAPI. The Next.js server holds a sealed GeekOAuth session and does not call GeekRepository. `orderstack-catering/api` has no Identity and no database. The POS identity link is deferred with the POS link.
+5. **Corrected.** Staff auth is GeekOAuth. GeekAPI checks the scope `catering.manage`. Catering rows are the `geek_catering` schema in GeekRepository's Supabase database, reached only through GeekAPI. The Next.js server holds a sealed GeekOAuth session and does not call GeekRepository. `orderstack-catering/api` has no Identity and no database. Geek-POS and Geek-Accounting do not issue the staff session.
 6. **Accepted.** The starter homepage is replaced in Stage 1.
 7. **Added.** A revision bump is the field list in "What bumps a revision." `Booking`, `Fulfillment`, and `ProposalVersion` use `RowVersion` and `If-Match`. The entity classes are written to that list.
 8. **Added.** PDFs are QuestPDF, chosen before that GeekAPI work is containerized.
+9. **Accepted.** Geek-POS and Geek-Accounting are independent applications. One deployment of each serves many clients. OrderStack Catering calls them only after this application is working. Neither is a route or a table in `orderstack-catering` or `geek_catering`. The catering job keeps the invoice PDF, the deposit, the void, the terms, the credit limit, and the tax-exempt certificate. That record settles into the two applications. It does not become them. Detail is `plans/geek-pos-and-accounting.md`.
+10. **Accepted.** Geek-POS takes a charge: an amount, a reference, and the client account that receives the money. PayPal and Stripe each complete that payment from a link or a checkout. A card reader at a till is a later use of the same connectors. ERPNext POS is not Geek-POS. Geek Receptionist keeps its tier plans and its overage rule, and those rules call Geek-POS. Live receptionist billing stays where it is until Geek-POS can take the same charge.
+11. **Accepted.** Geek-Accounting follows GnuCash. The interface is Book, Account, Transaction, and Split. One book is one client. A transaction's splits balance or the post fails. The application keeps its own database. `libgnucash` is not linked into GeekAPI, and the C engine is not copied into GeekBackend. Akaunting, Frappe Books, LedgerSMB, and ERPNext's ledger are not Geek-Accounting. QuickBooks and Xero are connectors on this interface, added after OrderStack Catering is working. Catering does not call them.
 
 Stage 1 is the operator shell, GeekOAuth sign-in, the host proxy, and `/menu` on the existing Next.js app, with the menu stored by GeekAPI and GeekRepository.
