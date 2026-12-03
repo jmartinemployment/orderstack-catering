@@ -117,8 +117,12 @@ async function call<T>(accessToken: string, path: string, init?: RequestInit): P
   return { ok: true, value: (await response.json()) as T };
 }
 
-export function listJobs(accessToken: string, status?: string) {
-  const path = status ? `/api/catering/jobs?status=${encodeURIComponent(status)}` : "/api/catering/jobs";
+export function listJobs(accessToken: string, status?: string, channel?: string) {
+  const query = new URLSearchParams();
+  if (status) query.set("status", status);
+  if (channel) query.set("channel", channel);
+  const suffix = query.toString();
+  const path = suffix ? `/api/catering/jobs?${suffix}` : "/api/catering/jobs";
   return call<CateringJobSummary[]>(accessToken, path);
 }
 

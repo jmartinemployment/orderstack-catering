@@ -5,7 +5,7 @@ import { JobsList } from "@/app/staff/jobs/jobs-list";
 export default function JobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string | string[]; notice?: string | string[] }>;
+  searchParams: Promise<{ status?: string | string[]; channel?: string | string[]; notice?: string | string[] }>;
 }) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-10">
