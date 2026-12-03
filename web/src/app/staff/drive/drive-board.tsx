@@ -31,22 +31,22 @@ export async function DriveBoard({
   const day = await driverDay(session.accessToken, date);
   if (!day.ok) return <p role="alert">GeekAPI refused the route ({day.status}): {day.detail}</p>;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between text-sm">
-        <Link href={`/drive?date=${shift(date, -1)}`} className="underline">Previous day</Link>
+        <Link href={`/drive?date=${shift(date, -1)}`} className="font-semibold text-[#0B162A] no-underline">Previous day</Link>
         <span>{date} UTC</span>
-        <Link href={`/drive?date=${shift(date, 1)}`} className="underline">Next day</Link>
+        <Link href={`/drive?date=${shift(date, 1)}`} className="font-semibold text-[#0B162A] no-underline">Next day</Link>
       </div>
-      {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
+      {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
       {day.value.length === 0 ? <p>No deliveries on this day.</p> : null}
-      <ol className="flex flex-col gap-4">
+      <ol className="flex flex-col">
         {day.value.map((stop, index) => (
-          <li key={stop.id} className="rounded border border-black/10 p-4 dark:border-white/15">
-            <p className="text-sm text-zinc-500">Stop {index + 1}</p>
-            <p className="text-2xl font-semibold">{clock(stop.driverPickupAt)}</p>
-            <p className="mt-1 text-lg">{stop.venue}</p>
-            <p className="text-sm text-zinc-500">
-              Deliver {clock(stop.deliverByAt)} · {stop.guestCount} guests · {stop.serviceStyle} · {stop.status}
+          <li key={stop.id} className="border-b border-black/10 py-6 first:pt-0">
+            <p className="text-sm">Stop {index + 1}</p>
+            <p className="mt-1 font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{clock(stop.driverPickupAt)}</p>
+            <p className="mt-2 font-semibold text-[#0B162A]">{stop.venue}</p>
+            <p className="mt-1 text-sm">
+              Deliver {clock(stop.deliverByAt)}, {stop.guestCount} guests, {stop.serviceStyle.replaceAll("_", " ")}, {stop.status.replaceAll("_", " ")}
             </p>
             {stop.dietaryNotes ? <p className="mt-2 text-sm">{stop.dietaryNotes}</p> : null}
             <ul className="mt-3 flex flex-col gap-1">
@@ -77,10 +77,10 @@ export async function DriveBoard({
                   Note
                   <input name="note" className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
                 </label>
-                <button type="submit" className="h-12 rounded bg-black px-4 text-base text-white dark:bg-white dark:text-black">Record delivery</button>
+                <button type="submit" className="btn btn-primary">Record delivery</button>
               </form>
             ) : (
-              <p className="mt-4 text-sm text-zinc-500">Proof waits until this job is out for delivery.</p>
+              <p className="mt-4 text-sm">Proof waits until this job is out for delivery.</p>
             )}
           </li>
         ))}

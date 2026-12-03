@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { JobDetail } from "@/app/staff/jobs/[id]/job-detail";
+import { StaffPage } from "@/app/staff/staff-page";
 
 export default function JobPage({
   params,
@@ -9,11 +10,10 @@ export default function JobPage({
   searchParams: Promise<{ notice?: string | string[] }>;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">Job</h1>
-      <Suspense fallback={<p className="text-zinc-500">Loading the job…</p>}>
+    <StaffPage title="Job">
+      <Suspense fallback={<p className="text-base">Loading the job…</p>}>
         <JobDetail params={params} searchParams={searchParams} />
       </Suspense>
-    </main>
+    </StaffPage>
   );
 }

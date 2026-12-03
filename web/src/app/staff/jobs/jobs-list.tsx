@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { statusLabel, when, who, words } from "@/app/staff/staff-format";
 import { listJobs } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
@@ -18,6 +19,10 @@ const channels = [
   { id: "storefront", label: "Storefront" },
   { id: "proposal", label: "Proposal" },
 ];
+
+function filterClass(current: boolean): string {
+  return `border-b-2 pb-0.5 font-semibold no-underline ${current ? "border-[#C83803] text-[#0B162A]" : "border-transparent text-[#0B162A]"}`;
+}
 
 function jobsHref(status?: string, channel?: string) {
   const query = new URLSearchParams();
@@ -43,41 +48,46 @@ export async function JobsList({
     return <p role="alert">GeekAPI refused the jobs ({jobs.status}): {jobs.detail}</p>;
   }
   const today = new Date().toISOString().slice(0, 10);
-  const kind = channel ? `${channel} jobs` : "jobs";
-  const where = status ? `with status ${status}` : "in progress";
+  const kind = channel ? `${words(channel)} jobs` : "jobs";
+  const where = status ? `with status ${words(status)}` : "in progress";
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-sm"><Link href={`/jobs/day/${today}`} className="underline">Today’s dispatch</Link></p>
-      <nav className="flex flex-col gap-2 text-sm" aria-label="Job filters">
-        <p className="flex flex-wrap gap-3">
+    <div className="flex flex-col gap-6">
+      <p><Link href={`/jobs/day/${today}`} className="font-semibold text-[#0B162A] no-underline">Today’s dispatch</Link></p>
+      <nav className="flex flex-col gap-3 text-sm" aria-label="Job filters">
+        <p className="flex flex-wrap gap-x-4 gap-y-2">
           {statuses.map((item) => (
-            <Link key={item.id || "in-progress"} href={jobsHref(item.id, channel)} className={item.id === (status ?? "") ? "font-medium" : "underline"}>
+            <Link key={item.id || "in-progress"} href={jobsHref(item.id, channel)} className={filterClass(item.id === (status ?? ""))}>
               {item.label}
             </Link>
           ))}
         </p>
-        <p className="flex flex-wrap gap-3">
+        <p className="flex flex-wrap gap-x-4 gap-y-2">
           {channels.map((item) => (
-            <Link key={item.id || "every-channel"} href={jobsHref(status, item.id)} className={item.id === (channel ?? "") ? "font-medium" : "underline"}>
+            <Link key={item.id || "every-channel"} href={jobsHref(status, item.id)} className={filterClass(item.id === (channel ?? ""))}>
               {item.label}
             </Link>
           ))}
         </p>
       </nav>
-      {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
+      {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
       {jobs.value.length === 0 ? <p>No {kind} {where}.</p> : null}
-      <ul className="flex flex-col gap-3">
-        {jobs.value.map((job) => (
-          <li key={job.id}>
-            <Link href={`/jobs/${job.id}`} className="block rounded border border-black/10 px-3 py-2 dark:border-white/15">
-              <span className="font-medium">{job.contactName || job.accountName || job.venue}</span>
-              <span className="mt-1 block text-sm text-zinc-500">
-                {job.channel} · {job.guestCount} guests · {job.serviceStyle} · {job.status} · revision {job.revision}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {jobs.value.length > 0 ? (
+        <ul className="border-t border-black/10">
+          {jobs.value.map((job) => (
+            <li key={job.id} className="border-b border-black/10">
+              <Link href={`/jobs/${job.id}`} className="flex items-baseline justify-between gap-6 py-3 no-underline">
+                <span>
+                  <span className="block font-semibold text-[#0B162A]">{who(job)}</span>
+                  <span className="mt-1 block text-sm">
+                    {words(job.channel)}, {job.guestCount} guests, {words(job.serviceStyle)}, {statusLabel[job.status] ?? words(job.status)}
+                  </span>
+                </span>
+                <span className="shrink-0 text-sm">{when(job.deliverByAt)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

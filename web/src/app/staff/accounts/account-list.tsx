@@ -10,11 +10,13 @@ export async function AccountList() {
   if (!accounts.ok) return <p role="alert">GeekAPI refused the accounts ({accounts.status}): {accounts.detail}</p>;
   if (accounts.value.length === 0) return <p>No accounts yet. A phone order or a quote creates one.</p>;
   return (
-    <ul className="flex flex-col gap-2 text-sm">
+    <ul className="border-t border-black/10">
       {accounts.value.map((account) => (
-        <li key={account.id}>
-          <Link href={`/accounts/${account.id}`} className="underline">{account.name}</Link>
-          {account.taxExempt ? " · tax-exempt" : ""}
+        <li key={account.id} className="border-b border-black/10">
+          <Link href={`/accounts/${account.id}`} className="flex items-baseline justify-between gap-6 py-3 no-underline">
+            <span className="font-semibold text-[#0B162A]">{account.name}</span>
+            <span className="shrink-0 text-sm">{account.taxExempt ? "Tax-exempt" : "Taxed"}</span>
+          </Link>
         </li>
       ))}
     </ul>

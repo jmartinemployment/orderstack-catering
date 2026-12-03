@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { statusLabel, who, words } from "@/app/staff/staff-format";
 import { listJobs } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
@@ -33,26 +34,30 @@ export async function DayBoard({ params }: { params: Promise<{ date: string }> }
     .filter((job) => job.deliverByAt.slice(0, 10) === date)
     .sort((a, b) => a.deliverByAt.localeCompare(b.deliverByAt) || a.venue.localeCompare(b.venue));
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between text-sm">
-        <Link href={`/jobs/day/${shift(date, -1)}`} className="underline">Previous day</Link>
+        <Link href={`/jobs/day/${shift(date, -1)}`} className="font-semibold text-[#0B162A] no-underline">Previous day</Link>
         <span>{date} UTC</span>
-        <Link href={`/jobs/day/${shift(date, 1)}`} className="underline">Next day</Link>
+        <Link href={`/jobs/day/${shift(date, 1)}`} className="font-semibold text-[#0B162A] no-underline">Next day</Link>
       </div>
       {due.length === 0 ? <p>No jobs deliver on this day.</p> : null}
-      <ul className="flex flex-col gap-3">
-        {due.map((job) => (
-          <li key={job.id}>
-            <Link href={`/jobs/${job.id}`} className="block rounded border border-black/10 px-3 py-2 dark:border-white/15">
-              <span className="text-2xl font-semibold">{clock(job.deliverByAt)}</span>
-              <span className="mt-1 block font-medium">{job.contactName || job.accountName || job.venue}</span>
-              <span className="mt-1 block text-sm text-zinc-500">
-                {job.venue} · {job.guestCount} guests · {job.serviceStyle} · {job.status} · revision {job.revision}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {due.length > 0 ? (
+        <ul className="border-t border-black/10">
+          {due.map((job) => (
+            <li key={job.id} className="border-b border-black/10">
+              <Link href={`/jobs/${job.id}`} className="flex items-baseline justify-between gap-6 py-3 no-underline">
+                <span>
+                  <span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{clock(job.deliverByAt)}</span>
+                  <span className="mt-1 block font-semibold text-[#0B162A]">{who(job)}</span>
+                  <span className="mt-1 block text-sm">
+                    {job.venue}, {job.guestCount} guests, {words(job.serviceStyle)}, {statusLabel[job.status] ?? words(job.status)}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

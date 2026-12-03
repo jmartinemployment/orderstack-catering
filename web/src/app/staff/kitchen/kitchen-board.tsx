@@ -45,21 +45,21 @@ export async function KitchenBoard({
   const day = await kitchenDay(session.accessToken, date);
   if (!day.ok) return <p role="alert">GeekAPI refused the kitchen ({day.status}): {day.detail}</p>;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between text-sm">
-        <Link href={`/kitchen?date=${shift(date, -1)}`} className="underline">Previous day</Link>
+        <Link href={`/kitchen?date=${shift(date, -1)}`} className="font-semibold text-[#0B162A] no-underline">Previous day</Link>
         <span>{date} UTC</span>
-        <Link href={`/kitchen?date=${shift(date, 1)}`} className="underline">Next day</Link>
+        <Link href={`/kitchen?date=${shift(date, 1)}`} className="font-semibold text-[#0B162A] no-underline">Next day</Link>
       </div>
-      {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
+      {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
       {day.value.length === 0 ? <p>No jobs are kitchen-ready on this day.</p> : null}
-      <ul className="flex flex-col gap-4">
+      <ul className="flex flex-col">
         {day.value.map((job) => (
-          <li key={job.id} className="rounded border border-black/10 p-4 dark:border-white/15">
-            <p className="text-2xl font-semibold">{clock(job.kitchenReadyAt)}</p>
-            <p className="mt-1 text-lg">{job.venue}</p>
-            <p className="text-sm text-zinc-500">
-              {job.guestCount} guests · {job.serviceStyle} · {job.status} · revision {job.revision} · deliver {clock(job.deliverByAt)}
+          <li key={job.id} className="border-b border-black/10 py-6 first:pt-0">
+            <p className="font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{clock(job.kitchenReadyAt)}</p>
+            <p className="mt-2 font-semibold text-[#0B162A]">{job.venue}</p>
+            <p className="mt-1 text-sm">
+              {job.guestCount} guests, {job.serviceStyle.replaceAll("_", " ")}, {job.status.replaceAll("_", " ")}, deliver {clock(job.deliverByAt)}
             </p>
             {job.dietaryNotes ? <p className="mt-2 text-sm">{job.dietaryNotes}</p> : null}
             {groups(job.tasks).map((group) => (
@@ -81,7 +81,7 @@ export async function KitchenBoard({
                   <input type="hidden" name="date" value={date} />
                   <input type="hidden" name="id" value={job.id} />
                   <input type="hidden" name="version" value={job.version} />
-                  <button type="submit" className="h-12 rounded bg-black px-4 text-base text-white dark:bg-white dark:text-black">Start production</button>
+                  <button type="submit" className="btn btn-primary">Start production</button>
                 </form>
               ) : null}
               {job.status === "in_production" ? (
@@ -89,13 +89,13 @@ export async function KitchenBoard({
                   <input type="hidden" name="date" value={date} />
                   <input type="hidden" name="id" value={job.id} />
                   <input type="hidden" name="version" value={job.version} />
-                  <button type="submit" className="h-12 rounded bg-black px-4 text-base text-white dark:bg-white dark:text-black">Release to driver</button>
+                  <button type="submit" className="btn btn-primary">Release to driver</button>
                 </form>
               ) : null}
               <form action={printLabels}>
                 <input type="hidden" name="date" value={date} />
                 <input type="hidden" name="id" value={job.id} />
-                <button type="submit" className="h-12 rounded border border-black/15 px-4 text-base dark:border-white/20">Labels</button>
+                <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Labels</button>
               </form>
             </div>
           </li>

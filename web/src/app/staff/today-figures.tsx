@@ -4,32 +4,7 @@ import { dollars, listLocations } from "@/lib/catering-api";
 import { listJobs, listQuotes, type CateringJobSummary, type CateringQuoteSummary } from "@/lib/catering-jobs";
 import { jobMoney } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
-
-const statusLabel: Record<string, string> = {
-  draft: "Draft",
-  confirmed: "Confirmed",
-  in_production: "In production",
-  out_for_delivery: "Out for delivery",
-  cancelled: "Cancelled",
-};
-
-function words(value: string): string {
-  return value.replaceAll("_", " ");
-}
-
-function when(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
-}
-
-function who(row: { contactName: string | null; accountName: string | null; venue: string }): string {
-  return row.contactName || row.accountName || row.venue || "Untitled";
-}
+import { statusLabel, when, who, words } from "@/app/staff/staff-format";
 
 function byTime<T extends { deliverByAt: string }>(rows: T[]): T[] {
   return [...rows].sort((a, b) => new Date(a.deliverByAt).getTime() - new Date(b.deliverByAt).getTime());

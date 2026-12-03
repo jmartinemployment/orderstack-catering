@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { when, who } from "@/app/staff/staff-format";
 import { listQuotes } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
@@ -11,21 +12,24 @@ export async function QuotesList({ searchParams }: { searchParams: Promise<{ not
   const quotes = await listQuotes(session.accessToken);
   if (!quotes.ok) return <p role="alert">GeekAPI refused the quotes ({quotes.status}): {quotes.detail}</p>;
   return (
-    <div className="flex flex-col gap-4">
-      {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
+    <div className="flex flex-col gap-6">
+      {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
       {quotes.value.length === 0 ? <p>No draft quotes.</p> : null}
-      <ul className="flex flex-col gap-3">
-        {quotes.value.map((quote) => (
-          <li key={quote.id}>
-            <Link href={`/quotes/${quote.id}`} className="block rounded border border-black/10 px-3 py-2 dark:border-white/15">
-              <span className="font-medium">{quote.contactName || quote.accountName || quote.venue}</span>
-              <span className="mt-1 block text-sm text-zinc-500">
-                {quote.guestCount} guests · version {quote.versionNumber}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {quotes.value.length > 0 ? (
+        <ul className="border-t border-black/10">
+          {quotes.value.map((quote) => (
+            <li key={quote.id} className="border-b border-black/10">
+              <Link href={`/quotes/${quote.id}`} className="flex items-baseline justify-between gap-6 py-3 no-underline">
+                <span>
+                  <span className="block font-semibold text-[#0B162A]">{who(quote)}</span>
+                  <span className="mt-1 block text-sm">{quote.guestCount} guests, version {quote.versionNumber}</span>
+                </span>
+                <span className="shrink-0 text-sm">{when(quote.deliverByAt)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

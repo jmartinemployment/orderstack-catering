@@ -34,7 +34,7 @@ export async function MenuEditor({ searchParams }: { searchParams: Promise<{ not
       ) : null}
       {groups.map(({ location, items }) => (
         <section key={location.id} className="flex flex-col gap-4">
-          <h2 className="text-xl font-semibold">{location.name}</h2>
+          <h2 className="font-[var(--font-sora)] text-2xl font-black leading-[0.95] text-[#0B162A]">{location.name}</h2>
           {!items.ok ? (
             <p role="alert">
               GeekAPI refused the menu ({items.status}): {items.detail}
