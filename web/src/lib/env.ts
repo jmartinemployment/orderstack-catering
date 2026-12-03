@@ -2,8 +2,9 @@ import "server-only";
 import { z } from "zod";
 
 /**
- * Checked when a server module first imports this file. A missing value stops that process with every
- * problem named. Values are never printed.
+ * Checked the first time a request reads a value. A missing value stops that request with every
+ * problem named. Values are never printed. Importing this file does not read the environment, so a
+ * Vercel build can collect the routes.
  */
 
 function isHttpDevHost(hostname: string): boolean {
@@ -48,19 +49,55 @@ export function parseEnvironment(source: Record<string, string | undefined>) {
   return result.data;
 }
 
-export const env = parseEnvironment(process.env);
+type Environment = ReturnType<typeof parseEnvironment>;
 
-const redirectUri = new URL(env.OAUTH_REDIRECT_URI);
+type OauthConfig = {
+  issuer: string;
+  clientId: string;
+  clientSecret: string;
+  redirectUri: string;
+  appOrigin: string;
+  postLogoutRedirectUri: string;
+  scope: string;
+  cookieSecure: boolean;
+  allowInsecureIssuer: boolean;
+  geekApiUrl: string;
+};
 
-export const oauthConfig = {
-  issuer: env.OAUTH_ISSUER_URL,
-  clientId: env.OAUTH_CLIENT_ID,
-  clientSecret: env.OAUTH_CLIENT_SECRET,
-  redirectUri: env.OAUTH_REDIRECT_URI,
-  appOrigin: redirectUri.origin,
-  postLogoutRedirectUri: `${redirectUri.origin}/signed-out`,
-  scope: "openid profile email offline_access catering.manage",
-  cookieSecure: redirectUri.protocol === "https:",
-  allowInsecureIssuer: new URL(env.OAUTH_ISSUER_URL).protocol === "http:",
-  geekApiUrl: env.GEEK_API_URL,
-} as const;
+let environment: Environment | undefined;
+
+function currentEnvironment(): Environment {
+  environment ??= parseEnvironment(process.env);
+  return environment;
+}
+
+function currentOauth(): OauthConfig {
+  const current = currentEnvironment();
+  const redirectUri = new URL(current.OAUTH_REDIRECT_URI);
+  return {
+    issuer: current.OAUTH_ISSUER_URL,
+    clientId: current.OAUTH_CLIENT_ID,
+    clientSecret: current.OAUTH_CLIENT_SECRET,
+    redirectUri: current.OAUTH_REDIRECT_URI,
+    appOrigin: redirectUri.origin,
+    postLogoutRedirectUri: `${redirectUri.origin}/signed-out`,
+    scope: "openid profile email offline_access catering.manage",
+    cookieSecure: redirectUri.protocol === "https:",
+    allowInsecureIssuer: new URL(current.OAUTH_ISSUER_URL).protocol === "http:",
+    geekApiUrl: current.GEEK_API_URL,
+  };
+}
+
+/** Read on first use. Importing this module does not require the Vercel environment. */
+export const env: Environment = new Proxy({} as Environment, {
+  get(_target, property: string) {
+    return currentEnvironment()[property as keyof Environment];
+  },
+});
+
+/** Read on first use. Importing this module does not require the Vercel environment. */
+export const oauthConfig: OauthConfig = new Proxy({} as OauthConfig, {
+  get(_target, property: string) {
+    return currentOauth()[property as keyof OauthConfig];
+  },
+});

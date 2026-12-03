@@ -4,16 +4,19 @@ import { clearSession, planSessionWrite, readSession, SESSION_COOKIE } from "@/l
 import { DEFAULT_MIN_VALIDITY_SECONDS, renewSession } from "@/lib/session-renewal";
 
 /**
- * staff.localhost rewrites onto the internal /staff tree. localhost stays the public entry.
+ * The staff host is the hostname of OAUTH_REDIRECT_URI for this Vercel environment.
+ * That host rewrites onto the internal /staff tree. Every other host is the public entry.
  * A staff page without a session is sent to GeekOAuth. Renewal happens here because a Server
  * Component cannot store a rotated refresh token.
  */
 
-const STAFF_HOST = "staff.localhost";
+function staffHost(): string {
+  return new URL(oauthConfig.redirectUri).hostname;
+}
 
 export async function proxy(request: NextRequest) {
   const hostname = (request.headers.get("host") ?? "").split(":")[0];
-  if (hostname === STAFF_HOST) return staff(request);
+  if (hostname === staffHost()) return staff(request);
   return publicHost(request);
 }
 

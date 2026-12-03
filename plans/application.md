@@ -47,12 +47,16 @@ The first build is the operator app on the staff host, including the catering me
 
 Route groups do not create URLs. `(operator)/page.tsx` and `(storefront)/page.tsx` would both be `/` and will not compile. The restaurant root and the staff dashboard are different hosts, rewritten onto different trees.
 
-Next.js 16 runs this in `web/src/proxy.ts` (`middleware.ts` is the deprecated name). The proxy rewrites by `Host` before the page renders. It does not read the session and it does not decide what the dashboard shows.
+The web app runs on Vercel. Development and production are each an environment of this project. Next.js 16 runs the host split in `web/src/proxy.ts` (`middleware.ts` is the deprecated name). The proxy rewrites by `Host` before the page renders. It does not read the session and it does not decide what the dashboard shows.
 
-| Host | Dev | `/` shows |
+Each Vercel environment has two hosts. The staff host is the hostname of that environment's `OAUTH_REDIRECT_URI`. Every other host on that environment is the restaurant.
+
+| Host | Where | `/` shows |
 |---|---|---|
-| Restaurant | `localhost:3000` | Public storefront. A guest never sees the staff sign-in |
-| Staff | `staff.localhost:3000` | Operator today view |
+| Restaurant | The public domain on that Vercel environment | Public storefront. A guest never sees the staff sign-in |
+| Staff | The hostname of `OAUTH_REDIRECT_URI` on that Vercel environment | Operator today view |
+
+`OAUTH_ISSUER_URL`, `OAUTH_CLIENT_ID`, `OAUTH_CLIENT_SECRET`, `OAUTH_REDIRECT_URI`, `SESSION_SECRET`, and `GEEK_API_URL` are set on each Vercel environment.
 
 Staff-host paths rewrite onto an internal `/staff` tree. The browser on the staff host still shows `/jobs` and `/menu`. The restaurant host has no `/staff` routes: a request for one is a 404. Public `/order`, `/quote`, and `/p/[token]` exist only on the restaurant host.
 
@@ -172,11 +176,11 @@ The product launches with both doors. Engineering still builds the menu and the 
 
 ### 1. Operator shell and menu
 
-`proxy.ts` with the two dev hosts. The restaurant host (`localhost:3000`) is a public entry that links to `/order` and `/quote`, both marked as opening in Stage 3. The staff host (`staff.localhost:3000`) rewrites onto the internal `/staff` tree. Sign-in is GeekOAuth: authorization code, PKCE, callback at `/api/auth/callback`, scope `catering.manage`. The signed-in frame, nav, and empty states are static. The session and the today-view figures stream inside `<Suspense>`.
+`proxy.ts` on the Vercel development environment and the Vercel production environment. The restaurant host is a public entry that links to `/order` and `/quote`, both marked as opening in Stage 3. The staff host, the hostname of `OAUTH_REDIRECT_URI`, rewrites onto the internal `/staff` tree. Sign-in is GeekOAuth: authorization code, PKCE, callback at `/api/auth/callback`, scope `catering.manage`. The signed-in frame, nav, and empty states are static. The session and the today-view figures stream inside `<Suspense>`.
 
 `/menu` lists and edits catering items through a server call to GeekAPI. Each item has a name, `pricingMode` (`per_person` or `fixed`), `servings`, lead time, minimum, maximum, and a unit price. `servings` is required when `pricingMode` is `per_person`, and must be empty when it is `fixed`. Updates send `If-Match`. A mismatch is `409`.
 
-Done when a GeekOAuth user with `catering.manage` can sign in on `staff.localhost:3000`, edit a seeded menu item, and a stale `If-Match` is refused. A guest on `localhost:3000` sees the public entry, not a sign-in wall. `orderstack-catering/api` still only serves `/health`.
+Done when a GeekOAuth user with `catering.manage` can sign in on the staff host, edit a seeded menu item, and a stale `If-Match` is refused. A guest on the restaurant host sees the public entry, not a sign-in wall. `orderstack-catering/api` still only serves `/health`.
 
 ### 2. One job, two ways in
 
@@ -249,7 +253,7 @@ Calling Geek-POS and Geek-Accounting waits until this application is working. Qu
 ## Decisions
 
 1. **Accepted.** Both doors are in the first product. Stage 2 builds both creation paths before any public storefront.
-2. **Accepted.** One Next.js app serves staff, the storefront, and the client link. The split is a host rewrite in `src/proxy.ts` from Stage 1, so the restaurant root is never the staff dashboard.
+2. **Accepted.** One Next.js app serves staff, the storefront, and the client link. The split is a host rewrite in `src/proxy.ts` from Stage 1, so the restaurant root is never the staff dashboard. Vercel hosts the development instance and the production instance. The staff host on each instance is the hostname of that instance's `OAUTH_REDIRECT_URI`.
 3. **Accepted.** The API is the system of record. Next.js holds no catering database.
 4. **Accepted.** One dev location until Stage 2 works. The data model still has a location id so a second site is not a rewrite.
 5. **Corrected.** Staff auth is GeekOAuth. GeekAPI checks the scope `catering.manage`. Catering rows are the `geek_catering` schema in GeekRepository's Supabase database, reached only through GeekAPI. The Next.js server holds a sealed GeekOAuth session and does not call GeekRepository. `orderstack-catering/api` has no Identity and no database. Geek-POS and Geek-Accounting do not issue the staff session.
