@@ -3,6 +3,50 @@ import type { ReactNode } from "react";
 
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C83803]";
 
+export function MenuLines({
+  lines,
+}: {
+  lines: { id: string; quantity: number; name: string; detail: string; amount: string }[];
+}) {
+  if (lines.length === 0) return <p>Nothing is on the menu yet.</p>;
+  return (
+    <ul className="border-t border-black/10">
+      {lines.map((line) => (
+        <li key={line.id} className="flex gap-4 border-b border-black/10 py-3">
+          <span className="w-12 shrink-0 font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{line.quantity}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-[#0B162A]">{line.name}</span>
+            <span className="mt-1 block text-sm">{line.detail}</span>
+          </span>
+          <span className="shrink-0 font-semibold text-[#0B162A]">{line.amount}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function LedgerRows({
+  rows,
+}: {
+  rows: { label: string; value: string; strong?: boolean; alert?: boolean }[];
+}) {
+  return (
+    <dl>
+      {rows.map((row) => (
+        <div key={row.label} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-3">
+          <dt>{row.label}</dt>
+          <dd className={row.strong
+            ? `font-[var(--font-sora)] text-2xl font-black leading-none ${row.alert ? "text-[#8C2703]" : "text-[#0B162A]"}`
+            : "font-semibold text-[#0B162A]"}
+          >
+            {row.value}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function SheetHeading({ id, children }: { id?: string; children: ReactNode }) {
   return (
     <h2 id={id} className="font-[var(--font-sora)] text-2xl font-black leading-[0.95] text-[#0B162A]">

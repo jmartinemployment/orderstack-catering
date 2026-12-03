@@ -8,8 +8,20 @@ import { jobDocuments, jobMoney } from "@/lib/catering-ledger";
 import { getJob, stampInput } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 import { dayKey, dayLabel, statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
+import { LedgerRows, MenuLines, SheetHeading } from "@/app/staff/staff-ticket";
+import type { CateringLine } from "@/lib/catering-jobs";
 
 const statuses = ["draft", "confirmed", "in_production", "out_for_delivery", "cancelled"];
+
+function menuRows(lines: CateringLine[]) {
+  return lines.map((line) => ({
+    id: line.id,
+    quantity: line.quantity,
+    name: line.name,
+    detail: `${line.pricingMode === "per_person" ? "Per person" : "Fixed"}, $${dollars(line.unitPriceCents)} each`,
+    amount: `$${dollars(Math.round(line.quantity * line.unitPriceCents))}`,
+  }));
+}
 
 export async function JobDetail({
   params,
@@ -42,22 +54,72 @@ export async function JobDetail({
         <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.deliverByAt)}</span><span className="mt-1 block text-sm">Deliver by</span></p>
         <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.serveEndAt)}</span><span className="mt-1 block text-sm">Serve ends</span></p>
       </div>
-      {money.ok ? (
+      {row.dietaryNotes ? <p>{row.dietaryNotes}</p> : null}
+      {row.accountId ? (
         <p>
-          Balance due{" "}
-          <span className={money.value.balanceDueCents > 0 ? "font-semibold text-[#8C2703]" : "font-semibold text-[#0B162A]"}>
-            ${dollars(money.value.balanceDueCents)}
-          </span>
+          <Link href={`/accounts/${row.accountId}`} className="font-semibold text-[#0B162A] no-underline">
+            {row.accountName || "Account"}
+          </Link>
         </p>
       ) : null}
-      <p className="text-sm">Revision {row.revision}. A save sends the current row version.</p>
-      <ul className="text-sm">
-        {row.lines.map((line) => (
-          <li key={line.id}>
-            {line.quantity} × {line.name} · {line.pricingMode === "per_person" ? "per person" : "fixed"} · ${dollars(line.unitPriceCents)}
-          </li>
-        ))}
-      </ul>
+      <section className="flex flex-col gap-4">
+        <SheetHeading>Menu</SheetHeading>
+        <MenuLines lines={menuRows(row.lines)} />
+      </section>
+      <section className="flex flex-col gap-4">
+        <SheetHeading>Billing</SheetHeading>
+        {money.ok ? (
+          <>
+            <LedgerRows
+              rows={[
+                { label: "Subtotal", value: `$${dollars(money.value.subtotalCents)}` },
+                { label: "Tax", value: `$${dollars(money.value.taxCents)}` },
+                { label: row.deliveryZoneName ? `Delivery, ${row.deliveryZoneName}` : "Delivery", value: `$${dollars(money.value.deliveryFeeCents)}` },
+                { label: "Applied", value: `$${dollars(money.value.appliedCents)}` },
+                { label: "Balance due", value: `$${dollars(money.value.balanceDueCents)}`, strong: true, alert: money.value.balanceDueCents > 0 },
+              ]}
+            />
+            {money.value.taxNote ? <p className="text-sm">{money.value.taxNote}</p> : null}
+            {money.value.payments.length === 0 ? <p>No payments recorded.</p> : (
+              <ul className="border-t border-black/10">
+                {money.value.payments.map((payment) => (
+                  <li key={payment.id} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-3">
+                    <span>
+                      <span className="block font-semibold text-[#0B162A]">{words(payment.purpose)}</span>
+                      <span className="mt-1 block text-sm">
+                        {payment.voidedAt ? `Voided${payment.voidReason ? `, ${payment.voidReason}` : ""}` : "Applied"}
+                      </span>
+                    </span>
+                    <span className="font-semibold text-[#0B162A]">${dollars(payment.amountCents)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form action={takeDeposit} className="flex flex-wrap items-end gap-3">
+              <input type="hidden" name="id" value={row.id} />
+              <label className="grid gap-1 text-sm">
+                Deposit
+                <input name="amount" inputMode="decimal" className="h-10 rounded border border-black/10 px-2" />
+              </label>
+              <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Record deposit</button>
+            </form>
+            {money.value.payments.filter((payment) => !payment.voidedAt).map((payment) => (
+              <form key={payment.id} action={voidDeposit} className="flex flex-wrap items-end gap-3">
+                <input type="hidden" name="jobId" value={row.id} />
+                <input type="hidden" name="paymentId" value={payment.id} />
+                <label className="grid gap-1 text-sm">
+                  Void {words(payment.purpose)} ${dollars(payment.amountCents)}
+                  <input name="reason" className="h-10 rounded border border-black/10 px-2" />
+                </label>
+                <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Void</button>
+              </form>
+            ))}
+          </>
+        ) : <p role="alert">GeekAPI refused the balance ({money.status}): {money.detail}</p>}
+      </section>
+      <section className="flex flex-col gap-4">
+        <SheetHeading>Details</SheetHeading>
+        <p className="text-sm">Revision {row.revision}. A save sends the current row version.</p>
       <form action={saveJob} className="grid gap-3">
         <input type="hidden" name="id" value={row.id} />
         <input type="hidden" name="version" value={row.version} />
@@ -88,54 +150,24 @@ export async function JobDetail({
         />
         <button type="submit" className="btn btn-primary">Save job</button>
       </form>
-      {row.accountId ? <p className="text-sm">Account <Link href={`/accounts/${row.accountId}`} className="underline">terms and certificate</Link>.</p> : null}
-      {money.ok ? (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-lg font-semibold">Money</h2>
-          <p className="text-sm">Subtotal ${dollars(money.value.subtotalCents)}. Tax ${dollars(money.value.taxCents ?? 0)}. Delivery ${dollars(money.value.deliveryFeeCents ?? 0)}. Applied ${dollars(money.value.appliedCents)}. Balance due ${dollars(money.value.balanceDueCents)}.</p>
-          {row.deliveryZoneName ? <p className="text-sm">Zone {row.deliveryZoneName}.</p> : null}
-          {money.value.taxNote ? <p className="text-sm">{money.value.taxNote}</p> : null}
-          <ul className="text-sm">
-            {money.value.payments.map((payment) => (
-              <li key={payment.id}>
-                {payment.purpose} ${dollars(payment.amountCents)}{payment.voidedAt ? ` · void${payment.voidReason ? `: ${payment.voidReason}` : ""}` : ""}
-              </li>
-            ))}
-          </ul>
-          <form action={takeDeposit} className="flex items-end gap-2">
-            <input type="hidden" name="id" value={row.id} />
-            <label className="grid gap-1 text-sm">
-              Deposit
-              <input name="amount" inputMode="decimal" className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
-            </label>
-            <button type="submit" className="h-10 rounded-full border border-black/10 px-4 text-sm dark:border-white/15">Record deposit</button>
-          </form>
-          {money.value.payments.filter((payment) => !payment.voidedAt).map((payment) => (
-            <form key={payment.id} action={voidDeposit} className="flex items-end gap-2">
-              <input type="hidden" name="jobId" value={row.id} />
-              <input type="hidden" name="paymentId" value={payment.id} />
-              <label className="grid gap-1 text-sm">
-                Void {payment.purpose} ${dollars(payment.amountCents)}
-                <input name="reason" className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
-              </label>
-              <button type="submit" className="h-10 rounded-full border border-black/10 px-4 text-sm dark:border-white/15">Void</button>
-            </form>
-          ))}
-        </section>
-      ) : <p role="alert">GeekAPI refused the balance ({money.status}): {money.detail}</p>}
-      {documents.ok ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-semibold">Documents</h2>
-          <ul className="text-sm">
-            {documents.value.map((document) => (
-              <li key={document.id}>
-                <a className="underline" href={`/api/catering/documents/${document.id}`}>{document.kind} · revision {document.revision}</a>
-                {document.voidedAt ? " · void" : ""}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : <p role="alert">GeekAPI refused the documents ({documents.status}): {documents.detail}</p>}
+      </section>
+      <section className="flex flex-col gap-4">
+        <SheetHeading>Papers</SheetHeading>
+        {documents.ok ? (
+          documents.value.length === 0 ? <p>No papers for this revision.</p> : (
+            <ul className="border-t border-black/10">
+              {documents.value.map((document) => (
+                <li key={document.id} className="border-b border-black/10 py-3">
+                  <a className="font-semibold text-[#0B162A] no-underline" href={`/api/catering/documents/${document.id}`}>
+                    {words(document.kind)}, revision {document.revision}
+                  </a>
+                  {document.voidedAt ? <span className="mt-1 block text-sm">Voided</span> : null}
+                </li>
+              ))}
+            </ul>
+          )
+        ) : <p role="alert">GeekAPI refused the documents ({documents.status}): {documents.detail}</p>}
+      </section>
     </div>
   );
 }
