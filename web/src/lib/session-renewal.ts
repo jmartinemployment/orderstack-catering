@@ -16,6 +16,7 @@ export const DEFAULT_MIN_VALIDITY_SECONDS = 60;
 const inflight = new Map<string, Promise<Session>>();
 
 export async function renewSession(session: Session, minValiditySeconds: number): Promise<Renewal> {
+  if (session.demo) return { kind: "current", session };
   const remaining = session.accessTokenExpiresAt - Math.floor(Date.now() / 1000);
   if (remaining >= minValiditySeconds) return { kind: "current", session };
 

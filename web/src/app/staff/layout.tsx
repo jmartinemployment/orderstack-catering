@@ -3,11 +3,12 @@ import { SiteFooter } from "@/app/site-footer";
 import { SiteHeader } from "@/app/site-header";
 import { StaffNav } from "@/app/staff/staff-nav";
 import { StaffSession } from "@/app/staff/staff-session";
-import { sampleOn } from "@/lib/sample-mode";
+import { viewMode } from "@/lib/sample-mode";
 
 async function SampleSwitch() {
-  const sample = await sampleOn();
-  return sample ? (
+  const mode = await viewMode();
+  if (mode === "demo") return null;
+  return mode === "sample" ? (
     <a href="/api/sample?on=0" className="text-sm font-semibold text-white no-underline">Live book</a>
   ) : (
     <a href="/api/sample?on=1" className="text-sm font-semibold text-white no-underline">Sample book</a>
@@ -15,7 +16,15 @@ async function SampleSwitch() {
 }
 
 async function SampleBanner() {
-  if (!(await sampleOn())) return null;
+  const mode = await viewMode();
+  if (mode === "demo") {
+    return (
+      <p className="border-b border-black/10 bg-[#023059] px-6 py-3 text-sm text-white lg:px-10">
+        Demo. This is a realistic week, and nothing here is saved. Sign out to leave.
+      </p>
+    );
+  }
+  if (mode !== "sample") return null;
   return (
     <p className="border-b border-black/10 bg-[#023059] px-6 py-3 text-sm text-white lg:px-10">
       Sample book. These jobs, quotes, and balances are not saved.{" "}

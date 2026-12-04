@@ -81,6 +81,7 @@ export interface CateringDriverStop {
 }
 
 async function call<T>(path: string, accessToken: string, init?: RequestInit): Promise<CateringResult<T>> {
+  if (await sampleOn()) return { ok: false, status: 409, detail: "The demo book is not saved." };
   const response = await fetch(new URL(path, `${oauthConfig.geekApiUrl}/`), {
     ...init,
     headers: {

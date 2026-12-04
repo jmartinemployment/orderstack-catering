@@ -51,6 +51,7 @@ async function readDetail(response: Response): Promise<string> {
 }
 
 async function geekApi(path: string, accessToken: string, init?: RequestInit): Promise<Response> {
+  if (await sampleOn()) return new Response("The demo book is not saved.", { status: 409 });
   return fetch(new URL(path, `${oauthConfig.geekApiUrl}/`), {
     ...init,
     headers: {

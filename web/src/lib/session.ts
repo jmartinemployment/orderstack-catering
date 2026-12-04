@@ -35,6 +35,7 @@ export const sessionSchema = z.object({
     email: z.string().optional(),
     roles: z.array(z.string()),
   }),
+  demo: z.boolean().optional(),
 });
 export type Session = z.infer<typeof sessionSchema>;
 
