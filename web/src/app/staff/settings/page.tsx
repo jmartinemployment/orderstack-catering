@@ -10,7 +10,7 @@ export default function SettingsPage({
   return (
     <StaffPage
       title="Settings"
-      lede="The location this kitchen cooks for. An empty tax rate is not a rate. A zone is a name, a minimum, and a fee."
+      lede="Tax, the daily guest cap, and the delivery zones for each restaurant."
     >
       <Suspense fallback={<p className="text-base">Loading the location…</p>}>
         <SettingsFacts searchParams={searchParams} />

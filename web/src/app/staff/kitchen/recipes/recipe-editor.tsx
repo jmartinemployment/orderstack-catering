@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { saveRecipeForm, saveStationForm } from "@/app/staff/kitchen/recipes/actions";
 import { listItems, listLocations } from "@/lib/catering-api";
 import { listRecipes, listStations } from "@/lib/catering-production";
+import { sampleRecipes } from "@/lib/sample-book";
+import { sampleOn } from "@/lib/sample-mode";
 import { readSession } from "@/lib/session";
 
 const slots = [0, 1, 2, 3, 4, 5];
@@ -17,6 +19,31 @@ export async function RecipeEditor({
   if (!session) return <p>No staff session on this request.</p>;
   const locations = await listLocations(session.accessToken);
   if (!locations.ok) return <p role="alert">GeekAPI refused the locations ({locations.status}): {locations.detail}</p>;
+  if (await sampleOn()) {
+    return (
+      <div className="flex flex-col gap-10">
+        {locations.value.map((location) => (
+          <section key={location.id} className="flex flex-col gap-6">
+            <h2 className="font-[var(--font-sora)] text-2xl font-black leading-[0.95] text-[#0B162A]">{location.name}</h2>
+            {sampleRecipes(location.id).map((recipe) => (
+              <div key={recipe.id}>
+                <h3 className="font-semibold text-[#0B162A]">{recipe.name}</h3>
+                <ul className="border-t border-black/10">
+                  {recipe.prepItems.map((prep) => (
+                    <li key={prep.id} className="flex items-baseline justify-between gap-6 border-b border-black/10 py-3">
+                      <span className="font-semibold text-[#0B162A]">{prep.name}</span>
+                      <span className="shrink-0 text-sm">{prep.quantityPerUnit} {prep.unit}, {prep.stationName}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </section>
+        ))}
+      </div>
+    );
+  }
+
   if (locations.value.length !== 1) return <p role="alert">GeekAPI did not return exactly one catering location.</p>;
   const locationId = locations.value[0].id;
   const [stations, recipes, items] = await Promise.all([

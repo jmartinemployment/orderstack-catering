@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { createMenuItem, updateMenuItem } from "@/app/staff/menu/actions";
 import { dollars, listItems, listLocations, type CateringItem } from "@/lib/catering-api";
+import { sampleMenu } from "@/lib/sample-book";
+import { sampleOn } from "@/lib/sample-mode";
 import { readSession } from "@/lib/session";
 
 export async function MenuEditor({ searchParams }: { searchParams: Promise<{ notice?: string | string[] }> }) {
@@ -19,6 +21,35 @@ export async function MenuEditor({ searchParams }: { searchParams: Promise<{ not
   }
   if (locations.value.length === 0) {
     return <p role="alert">GeekAPI returned no catering locations. The menu cannot be edited until a location exists.</p>;
+  }
+
+  if (await sampleOn()) {
+    return (
+      <div className="flex flex-col gap-10">
+        {locations.value.map((location) => {
+          const cards = sampleMenu(location.id);
+          const categories = [...new Set(cards.map((card) => card.category))];
+          return (
+            <section key={location.id} className="flex flex-col gap-6">
+              <h2 className="font-[var(--font-sora)] text-2xl font-black leading-[0.95] text-[#0B162A]">{location.name}</h2>
+              {categories.map((category) => (
+                <div key={category}>
+                  <h3 className="font-semibold text-[#0B162A]">{category}</h3>
+                  <ul className="border-t border-black/10">
+                    {cards.filter((card) => card.category === category).map((card) => (
+                      <li key={card.id} className="flex items-baseline justify-between gap-6 border-b border-black/10 py-3">
+                        <span className="font-semibold text-[#0B162A]">{card.name}</span>
+                        <span className="shrink-0">${dollars(card.unitPriceCents)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          );
+        })}
+      </div>
+    );
   }
 
   const groups = await Promise.all(

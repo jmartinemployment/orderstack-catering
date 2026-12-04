@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { addZone, removeZone, saveLocation } from "@/app/staff/settings/actions";
 import { dollars, formatTaxPercent, listLocations, listZones } from "@/lib/catering-api";
+import { sampleOn } from "@/lib/sample-mode";
 import { readSession } from "@/lib/session";
 import { SheetHeading } from "@/app/staff/staff-ticket";
 
@@ -18,6 +19,7 @@ export async function SettingsFacts({
     return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
   }
   if (locations.value.length === 0) return <p role="alert">Catering has no location.</p>;
+  const demo = await sampleOn();
   const zones = await Promise.all(locations.value.map((location) => listZones(session.accessToken, location.id)));
   return (
     <div className="flex flex-col gap-8">
@@ -61,7 +63,7 @@ export async function SettingsFacts({
                   ))}
                 </ul>
               ) : null}
-              <form action={addZone} className="grid gap-3 sm:grid-cols-3">
+              {demo ? null : <form action={addZone} className="grid gap-3 sm:grid-cols-3">
                 <input type="hidden" name="locationId" value={location.id} />
                 <label className="grid gap-1 text-sm">
                   Name
@@ -76,7 +78,7 @@ export async function SettingsFacts({
                   <input name="fee" inputMode="decimal" defaultValue="0" className="h-10 rounded border border-black/10 px-2" />
                 </label>
                 <button type="submit" className="btn btn-primary w-fit">Add zone</button>
-              </form>
+              </form>}
             </div>
           </section>
         );

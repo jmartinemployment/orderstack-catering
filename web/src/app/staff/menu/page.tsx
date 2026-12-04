@@ -10,7 +10,7 @@ export default function MenuPage({
   return (
     <StaffPage
       title="Menu"
-      lede="A per-person item needs servings. A fixed item leaves servings blank. Saves send If-Match."
+      lede="Every dish has a name and a price."
     >
       <Suspense fallback={<p className="text-base">Loading the menu…</p>}>
         <MenuEditor searchParams={searchParams} />
