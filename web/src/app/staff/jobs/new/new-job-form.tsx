@@ -2,7 +2,15 @@ import { cookies } from "next/headers";
 import { EventFields } from "@/app/staff/event-form";
 import { createPhoneJob } from "@/app/staff/jobs/actions";
 import { formatTaxPercent, listItems, listLocations, listZones } from "@/lib/catering-api";
+import { stampInput, type CateringLine } from "@/lib/catering-jobs";
+import { sampleOn } from "@/lib/sample-mode";
 import { readSession } from "@/lib/session";
+
+function demoClock(offset: number, clock: string): string {
+  const now = new Date();
+  const [hour, minute] = clock.split(":").map(Number);
+  return stampInput(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset, hour, minute, 0)).toISOString());
+}
 
 export async function NewJobForm({ searchParams }: { searchParams: Promise<{ notice?: string | string[] }> }) {
   const params = await searchParams;
@@ -16,12 +24,44 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<{ not
   const items = await listItems(session.accessToken, location.id);
   if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
   const zones = await listZones(session.accessToken, location.id);
+  const demo = await sampleOn();
+  const zoneId = zones.ok ? zones.value[0]?.id : undefined;
+  const selected: CateringLine[] | undefined = demo
+    ? items.value.filter((item) => item.name === "Ceviche Clásico - Fish" || item.name === "Causa - Chicken").map((item, index) => ({
+        id: `draft-${index}`,
+        cateringItemId: item.id,
+        name: item.name,
+        pricingMode: item.pricingMode,
+        servings: item.servings,
+        quantity: 1,
+        unitPriceCents: item.unitPriceCents,
+      }))
+    : undefined;
   return (
     <form action={createPhoneJob} className="grid gap-3">
       {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
       <p className="text-sm">{location.taxRatePpm == null ? "No tax rate is set for this location." : `Location tax ${formatTaxPercent(location.taxRatePpm)}%.`}</p>
       {!zones.ok ? <p role="alert">GeekAPI refused the zones ({zones.status}): {zones.detail}</p> : null}
-      <EventFields items={items.value} zones={zones.ok ? zones.value : []} />
+      <EventFields
+        items={items.value}
+        zones={zones.ok ? zones.value : []}
+        selected={selected}
+        defaults={demo ? {
+          accountName: "Kendall dining room",
+          contactName: "Host stand",
+          contactEmail: "host@taipa.example",
+          contactPhone: "305-555-0148",
+          guestCount: 12,
+          serviceStyle: "drop_off",
+          venue: "Taipa Kendall, West Kendall",
+          dietaryNotes: "No raw onion.",
+          deliveryZoneId: zoneId,
+          kitchenReadyAt: demoClock(1, "11:30"),
+          driverPickupAt: demoClock(1, "11:45"),
+          deliverByAt: demoClock(1, "12:00"),
+          serveEndAt: demoClock(1, "13:30"),
+        } : undefined}
+      />
       <button type="submit" className="h-10 w-fit rounded-full bg-foreground px-4 text-sm text-background">Create job</button>
     </form>
   );

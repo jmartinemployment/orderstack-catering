@@ -65,15 +65,15 @@ export async function SettingsFacts({
                 <input type="hidden" name="locationId" value={location.id} />
                 <label className="grid gap-1 text-sm">
                   Name
-                  <input name="name" className="h-10 rounded border border-black/10 px-2" />
+                  <input name="name" defaultValue={session.demo ? "Pinecrest" : ""} className="h-10 rounded border border-black/10 px-2" />
                 </label>
                 <label className="grid gap-1 text-sm">
                   Minimum
-                  <input name="minimum" inputMode="decimal" defaultValue="0" className="h-10 rounded border border-black/10 px-2" />
+                  <input name="minimum" inputMode="decimal" defaultValue={session.demo ? "40.00" : "0"} className="h-10 rounded border border-black/10 px-2" />
                 </label>
                 <label className="grid gap-1 text-sm">
                   Fee
-                  <input name="fee" inputMode="decimal" defaultValue="0" className="h-10 rounded border border-black/10 px-2" />
+                  <input name="fee" inputMode="decimal" defaultValue={session.demo ? "8.00" : "0"} className="h-10 rounded border border-black/10 px-2" />
                 </label>
                 <button type="submit" className="btn btn-primary w-fit">Add zone</button>
               </form>

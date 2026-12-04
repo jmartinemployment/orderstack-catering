@@ -2,7 +2,15 @@ import { cookies } from "next/headers";
 import { EventFields } from "@/app/staff/event-form";
 import { createDraftQuote } from "@/app/staff/quotes/actions";
 import { listItems, listLocations } from "@/lib/catering-api";
+import { stampInput, type CateringLine } from "@/lib/catering-jobs";
+import { sampleOn } from "@/lib/sample-mode";
 import { readSession } from "@/lib/session";
+
+function demoClock(offset: number, clock: string): string {
+  const now = new Date();
+  const [hour, minute] = clock.split(":").map(Number);
+  return stampInput(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset, hour, minute, 0)).toISOString());
+}
 
 export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ notice?: string | string[] }> }) {
   const params = await searchParams;
@@ -15,10 +23,42 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
   if (!location) return <p role="alert">GeekAPI returned no catering location.</p>;
   const items = await listItems(session.accessToken, location.id);
   if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
+  const demo = await sampleOn();
+  const selected: CateringLine[] | undefined = demo
+    ? items.value.filter((item) => item.name === "Pollo Saltado" || item.name === "Papa a la Huancaina").map((item, index) => ({
+        id: `draft-${index}`,
+        cateringItemId: item.id,
+        name: item.name,
+        pricingMode: item.pricingMode,
+        servings: item.servings,
+        quantity: 1,
+        unitPriceCents: item.unitPriceCents,
+      }))
+    : undefined;
   return (
     <form action={createDraftQuote} className="grid gap-3">
       {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
-      <EventFields items={items.value} includeContactSource />
+      <EventFields
+        items={items.value}
+        includeContactSource
+        selected={selected}
+        defaults={demo ? {
+          accountName: "Kendall delivery",
+          contactName: "Dispatch",
+          contactEmail: "delivery@taipa.example",
+          contactPhone: "305-555-0194",
+          source: "phone",
+          notes: "12 guests. Prices are the menu prices.",
+          guestCount: 12,
+          serviceStyle: "drop_off",
+          venue: "Taipa Kendall, West Kendall",
+          dietaryNotes: "Gluten-free starch.",
+          kitchenReadyAt: demoClock(6, "17:00"),
+          driverPickupAt: demoClock(6, "17:15"),
+          deliverByAt: demoClock(6, "17:30"),
+          serveEndAt: demoClock(6, "19:00"),
+        } : undefined}
+      />
       <button type="submit" className="h-10 w-fit rounded-full bg-foreground px-4 text-sm text-background">Save draft</button>
     </form>
   );

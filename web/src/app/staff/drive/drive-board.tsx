@@ -61,7 +61,7 @@ export async function DriveBoard({
                 <input type="hidden" name="id" value={stop.proof.id} />
                 <label className="grid gap-1 text-sm">
                   Void reason
-                  <input name="reason" className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
+                  <input name="reason" defaultValue={session.demo ? "Guest refused the bag." : undefined} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
                 </label>
                 <button type="submit" className="h-10 rounded border border-black/15 px-3 text-sm dark:border-white/20">Void proof</button>
               </form>

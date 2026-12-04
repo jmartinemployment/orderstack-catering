@@ -99,7 +99,7 @@ export async function JobDetail({
               <input type="hidden" name="id" value={row.id} />
               <label className="grid gap-1 text-sm">
                 Deposit
-                <input name="amount" inputMode="decimal" className="h-10 rounded border border-black/10 px-2" />
+                <input name="amount" inputMode="decimal" defaultValue={session.demo ? "25.00" : undefined} className="h-10 rounded border border-black/10 px-2" />
               </label>
               <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Record deposit</button>
             </form>
@@ -109,7 +109,7 @@ export async function JobDetail({
                 <input type="hidden" name="paymentId" value={payment.id} />
                 <label className="grid gap-1 text-sm">
                   Void {words(payment.purpose)} ${dollars(payment.amountCents)}
-                  <input name="reason" className="h-10 rounded border border-black/10 px-2" />
+                  <input name="reason" defaultValue={session.demo ? "Charged the wrong card." : undefined} className="h-10 rounded border border-black/10 px-2" />
                 </label>
                 <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Void</button>
               </form>

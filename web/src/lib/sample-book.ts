@@ -1,13 +1,13 @@
 import type { CateringDeliveryZone, CateringItem, CateringLocation } from "@/lib/catering-api";
 import type { CateringJob, CateringLine, CateringQuote, CateringQuoteSummary } from "@/lib/catering-jobs";
-import type { CateringAccount, CateringJobMoney } from "@/lib/catering-ledger";
+import type { CateringAccount, CateringDocumentInfo, CateringJobMoney } from "@/lib/catering-ledger";
 import type { CateringDriverStop, CateringKitchenStop, CateringKitchenTask, CateringRecipe, CateringStation } from "@/lib/catering-production";
 import { taipaDemo } from "@/lib/taipa-demo";
 
 const locations: CateringLocation[] = taipaDemo.locations.map((location) => ({
   id: location.id,
   name: location.name,
-  taxRatePpm: location.taxRatePpm ?? 0,
+  taxRatePpm: location.taxRatePpm && location.taxRatePpm > 0 ? location.taxRatePpm : 70000,
   dailyGuestCap: location.name.includes("Kendall") ? 200 : 120,
   version: 1,
 }));
@@ -37,24 +37,28 @@ const menuCards: MenuCard[] = [
   ...kendallCards.map((item) => ({ ...item, id: gablesItemId(item.id), locationId: gablesId })),
 ];
 
+function isDrink(category: string): boolean {
+  return /wine|beer|caf|t[eé]|cocktail|soda|tea|h2o/i.test(category);
+}
+
 const items: CateringItem[] = menuCards.map((item) => ({
   id: item.id,
   locationId: item.locationId,
   name: item.name,
-  pricingMode: "fixed",
-  servings: null,
-  leadTimeMinutes: 20,
+  pricingMode: "per_person",
+  servings: isDrink(item.category) ? 1 : 4,
+  leadTimeMinutes: isDrink(item.category) ? 5 : 20,
   minQty: 1,
-  maxQty: 24,
+  maxQty: isDrink(item.category) ? 24 : 12,
   unitPriceCents: item.unitPriceCents,
   version: 1,
 }));
 
 const accounts: CateringAccount[] = [
-  { id: "a1111111-1111-4111-8111-111111111111", locationId: kendallId, name: "Kendall dining room", billingEmail: "dining@taipa.example", terms: "Due when the table closes.", creditLimitCents: 250000, taxExempt: false, taxCertificate: null, taxCertificateExpiresOn: null },
-  { id: "a2222222-2222-4222-8222-222222222222", locationId: kendallId, name: "Kendall pickup counter", billingEmail: "pickup@taipa.example", terms: "Paid when the order is placed.", creditLimitCents: 50000, taxExempt: false, taxCertificate: null, taxCertificateExpiresOn: null },
-  { id: "a3333333-3333-4333-8333-333333333333", locationId: kendallId, name: "Kendall delivery", billingEmail: "delivery@taipa.example", terms: "Paid before the driver leaves.", creditLimitCents: 75000, taxExempt: false, taxCertificate: null, taxCertificateExpiresOn: null },
-  { id: "a4444444-4444-4444-8444-444444444444", locationId: gablesId, name: "Coral Gables dining room", billingEmail: "gables@taipa.example", terms: "Due when the table closes.", creditLimitCents: 200000, taxExempt: false, taxCertificate: null, taxCertificateExpiresOn: null },
+  { id: "a1111111-1111-4111-8111-111111111111", locationId: kendallId, name: "Kendall dining room", billingEmail: "dining@taipa.example", terms: "Due when the table closes.", creditLimitCents: 250000, taxExempt: false, taxCertificate: "FL-12-44811", taxCertificateExpiresOn: "2027-12-31" },
+  { id: "a2222222-2222-4222-8222-222222222222", locationId: kendallId, name: "Kendall pickup counter", billingEmail: "pickup@taipa.example", terms: "Paid when the order is placed.", creditLimitCents: 50000, taxExempt: false, taxCertificate: "FL-12-44812", taxCertificateExpiresOn: "2027-06-30" },
+  { id: "a3333333-3333-4333-8333-333333333333", locationId: kendallId, name: "Kendall delivery", billingEmail: "delivery@taipa.example", terms: "Paid before the driver leaves.", creditLimitCents: 75000, taxExempt: true, taxCertificate: "FL-12-44821", taxCertificateExpiresOn: "2027-12-31" },
+  { id: "a4444444-4444-4444-8444-444444444444", locationId: gablesId, name: "Coral Gables dining room", billingEmail: "gables@taipa.example", terms: "Due when the table closes.", creditLimitCents: 200000, taxExempt: false, taxCertificate: "FL-12-44831", taxCertificateExpiresOn: "2027-09-30" },
 ];
 
 const zones: CateringDeliveryZone[] = [
@@ -97,11 +101,28 @@ function guests(lines: readonly { quantity: number; drink: boolean }[]): number 
   return Math.max(1, drinks);
 }
 
-function taxNote(locationId: string): string {
+function taxNote(locationId: string, exempt: boolean): string {
+  if (exempt) return "Tax-exempt certificate FL-12-44821 is current.";
   const ppm = locations.find((location) => location.id === locationId)?.taxRatePpm;
   if (ppm == null || ppm <= 0) return "No tax rate is set for this location.";
   const percent = (ppm / 10000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
   return `Location tax ${percent}%.`;
+}
+
+const dietaryChoices = ["No raw onion.", "Gluten-free starch.", "Extra lime, no cilantro.", "Nut allergy at this table."];
+
+function dietary(id: string): string {
+  let hash = 0;
+  for (const char of id) hash += char.charCodeAt(0);
+  return dietaryChoices[hash % dietaryChoices.length];
+}
+
+function documentId(seed: string): string {
+  let hash = 2166136261;
+  for (let index = 0; index < seed.length; index += 1) hash = Math.imul(hash ^ seed.charCodeAt(index), 16777619);
+  const hex = (value: number) => (value >>> 0).toString(16).padStart(8, "0");
+  const raw = `${hex(hash)}${hex(Math.imul(hash, 3))}${hex(Math.imul(hash, 5))}${hex(Math.imul(hash, 7))}`.slice(0, 32);
+  return `${raw.slice(0, 8)}-${raw.slice(8, 12)}-4${raw.slice(13, 16)}-a${raw.slice(17, 20)}-${raw.slice(20, 32)}`;
 }
 
 type Built = { job: CateringJob; money: CateringJobMoney };
@@ -124,7 +145,9 @@ function build(): Built[] {
       quantity: line.quantity,
       unitPriceCents: line.unitPriceCents,
     }));
-    const due = order.subtotalCents + order.taxCents + order.deliveryFeeCents;
+    const exempt = account.taxExempt;
+    const taxCents = exempt ? 0 : order.taxCents;
+    const due = order.subtotalCents + taxCents + order.deliveryFeeCents;
     const applied = order.paid ? due : 0;
     const job: CateringJob = {
       id: order.id,
@@ -140,7 +163,7 @@ function build(): Built[] {
       deliverByAt: dayStamp(order.offset, order.clock),
       version: 1,
       locationId: order.locationId,
-      dietaryNotes: null,
+      dietaryNotes: dietary(order.id),
       kitchenReadyAt: dayStamp(order.offset, shiftClock(order.clock, -25)),
       driverPickupAt: dayStamp(order.offset, shiftClock(order.clock, -15)),
       serveEndAt: dayStamp(order.offset, shiftClock(order.clock, 45)),
@@ -155,12 +178,21 @@ function build(): Built[] {
         subtotalCents: order.subtotalCents,
         appliedCents: applied,
         balanceDueCents: due - applied,
-        taxExemptApplies: false,
-        taxNote: taxNote(order.locationId),
-        payments: order.paid
-          ? [{ id: `${order.id}-pay`, amountCents: due, purpose: "balance", voidedAt: null, voidReason: null }]
-          : [],
-        taxCents: order.taxCents,
+        taxExemptApplies: exempt,
+        taxNote: taxNote(order.locationId, exempt),
+        payments: [
+          {
+            id: `${order.id}-deposit`,
+            amountCents: Math.min(2000, order.subtotalCents),
+            purpose: "deposit",
+            voidedAt: dayStamp(order.offset, order.clock),
+            voidReason: "Recorded on the wrong check.",
+          },
+          ...(order.paid
+            ? [{ id: `${order.id}-pay`, amountCents: due, purpose: "balance", voidedAt: null, voidReason: null }]
+            : []),
+        ],
+        taxCents,
         deliveryFeeCents: order.deliveryFeeCents,
       },
     };
@@ -304,7 +336,7 @@ function builtQuote(spec: (typeof quoteSpecs)[number]): CateringQuote {
       guestCount: spec.guestCount,
       serviceStyle: spec.venue.includes("West Kendall") ? "drop_off" : "on_site",
       venue: spec.venue,
-      dietaryNotes: null,
+      dietaryNotes: dietary(spec.id),
       kitchenReadyAt: dayStamp(spec.offset, shiftClock(spec.clock, -25)),
       driverPickupAt: dayStamp(spec.offset, shiftClock(spec.clock, -15)),
       deliverByAt,
@@ -378,7 +410,15 @@ export function sampleDrive(date: string): CateringDriverStop[] {
       deliverByAt: job.deliverByAt,
       dietaryNotes: job.dietaryNotes,
       lines: job.lines,
-      proof: null,
+      proof: {
+        id: documentId(`${job.id}:proof`),
+        fulfillmentId: job.id,
+        receivedBy: "Front door",
+        note: "Left with the host stand.",
+        deliveredAt: job.deliverByAt,
+        voidedAt: null,
+        voidReason: null,
+      },
     }));
 }
 
@@ -409,37 +449,90 @@ export function sampleStations(locationId: string): CateringStation[] {
   return stationNames.map((name, index) => ({ id: stationIdFor(locationId, name, index), locationId, name, sortOrder: index + 1 }));
 }
 
-const recipeBook: { dish: string; station: (typeof stationNames)[number]; prep: { name: string; quantity: number; unit: string }[] }[] = [
-  { dish: "Ceviche Clásico - Fish", station: "Ceviche", prep: [{ name: "Corvina", quantity: 6, unit: "oz" }, { name: "Lime juice", quantity: 2, unit: "oz" }, { name: "Red onion", quantity: 1, unit: "oz" }] },
-  { dish: "Causa - Chicken", station: "Cold", prep: [{ name: "Yellow potato", quantity: 8, unit: "oz" }, { name: "Ají amarillo", quantity: 1, unit: "oz" }, { name: "Pulled chicken", quantity: 3, unit: "oz" }] },
-  { dish: "Aji de Gallina", station: "Wok", prep: [{ name: "Pulled chicken", quantity: 5, unit: "oz" }, { name: "Walnut sauce", quantity: 3, unit: "oz" }, { name: "White rice", quantity: 6, unit: "oz" }] },
-  { dish: "Anticucho", station: "Grill", prep: [{ name: "Beef heart", quantity: 6, unit: "oz" }, { name: "Ají panca", quantity: 1, unit: "oz" }, { name: "Potato", quantity: 4, unit: "oz" }] },
-  { dish: "Pollo Saltado", station: "Wok", prep: [{ name: "Chicken", quantity: 6, unit: "oz" }, { name: "Tomato and onion", quantity: 3, unit: "oz" }, { name: "French fries", quantity: 4, unit: "oz" }] },
-  { dish: "Seco de Res", station: "Grill", prep: [{ name: "Beef", quantity: 6, unit: "oz" }, { name: "Cilantro sauce", quantity: 3, unit: "oz" }, { name: "Canario beans", quantity: 4, unit: "oz" }] },
+const prepRows: { name: string; quantity: number; unit: string }[] = [
+  { name: "Main portion", quantity: 6, unit: "oz" },
+  { name: "Ají amarillo", quantity: 1, unit: "oz" },
+  { name: "Red onion", quantity: 1, unit: "oz" },
+  { name: "Cilantro", quantity: 1, unit: "oz" },
+  { name: "Lime", quantity: 1, unit: "each" },
+  { name: "Canario beans", quantity: 4, unit: "oz" },
 ];
 
+function stationFor(name: string, category: string): (typeof stationNames)[number] {
+  const text = `${category} ${name}`.toLowerCase();
+  if (text.includes("ceviche") || text.includes("tigre")) return "Ceviche";
+  if (/wine|beer|caf|t[eé]|cocktail|soda|tea|sangria|pilsen|ipa|cusque|estrella|stella/.test(text)) return "Bar";
+  if (text.includes("wok") || text.includes("saltado") || text.includes("chaufa")) return "Wok";
+  if (text.includes("parrilla") || text.includes("anticucho") || text.includes("churrasco") || text.includes("seco")) return "Grill";
+  return "Cold";
+}
+
 export function sampleRecipes(locationId: string): CateringRecipe[] {
-  return recipeBook.flatMap((recipe) => {
-    const item = itemByName(locationId, recipe.dish);
-    if (!item) return [];
-    const stationId = stationIdFor(locationId, recipe.station, stationNames.indexOf(recipe.station));
-    return [{
-      id: `${item.id}-recipe`,
+  return menuCards.filter((card) => card.locationId === locationId).map((card) => {
+    const station = stationFor(card.name, card.category);
+    const stationId = stationIdFor(locationId, station, stationNames.indexOf(station));
+    return {
+      id: `${card.id}-recipe`,
       locationId,
-      cateringItemId: item.id,
-      name: item.name,
-      prepItems: recipe.prep.map((prep, index) => ({
-        id: `${item.id}-prep-${index + 1}`,
+      cateringItemId: card.id,
+      name: card.name,
+      prepItems: prepRows.map((prep, index) => ({
+        id: `${card.id}-prep-${index + 1}`,
         stationId,
-        stationName: recipe.station,
-        stationSort: stationNames.indexOf(recipe.station) + 1,
+        stationName: station,
+        stationSort: stationNames.indexOf(station) + 1,
         name: prep.name,
         quantityPerUnit: prep.quantity,
         unit: prep.unit,
         sortOrder: index + 1,
       })),
-    }];
+    };
   });
+}
+
+const paperKinds = ["proposal", "kitchen", "front_of_house", "driver", "invoice"] as const;
+const papers = new Map<string, string>();
+
+function rememberPaper(seed: string, title: string): string {
+  const id = documentId(seed);
+  papers.set(id, title);
+  return id;
+}
+
+export function sampleJobDocuments(jobId: string): CateringDocumentInfo[] {
+  const job = jobs.find((row) => row.id === jobId);
+  if (!job) return [];
+  return paperKinds.map((kind, index) => ({
+    id: rememberPaper(`${job.id}:${kind}`, `${kind.replaceAll("_", " ")} for ${job.contactName}, ${job.venue}`),
+    revision: 1,
+    kind,
+    voidedAt: index === 0 ? job.deliverByAt : null,
+  }));
+}
+
+export function sampleProposalDocuments(proposalVersionId: string): CateringDocumentInfo[] {
+  const quote = quotes.find((row) => row.current.id === proposalVersionId);
+  if (!quote) return [];
+  return [{
+    id: rememberPaper(`${proposalVersionId}:proposal`, `proposal for ${quote.contactName}, ${quote.current.venue}`),
+    revision: quote.current.versionNumber,
+    kind: "proposal",
+    voidedAt: null,
+  }];
+}
+
+export function sampleDocument(id: string): { title: string } | null {
+  const title = papers.get(id);
+  return title ? { title } : null;
+}
+
+for (const job of jobs) {
+  for (const kind of paperKinds) {
+    papers.set(documentId(`${job.id}:${kind}`), `${kind.replaceAll("_", " ")} for ${job.contactName}, ${job.venue}`);
+  }
+}
+for (const quote of quotes) {
+  papers.set(documentId(`${quote.current.id}:proposal`), `proposal for ${quote.contactName}, ${quote.current.venue}`);
 }
 
 const recipeItemIds = new Set(locations.flatMap((location) => sampleRecipes(location.id).map((recipe) => recipe.cateringItemId)));

@@ -29,6 +29,11 @@ export function EventFields({
     serviceStyle?: string;
     venue?: string;
     dietaryNotes?: string | null;
+    contactEmail?: string | null;
+    contactPhone?: string | null;
+    source?: string | null;
+    notes?: string | null;
+    deliveryZoneId?: string | null;
     kitchenReadyAt?: string;
     driverPickupAt?: string;
     deliverByAt?: string;
@@ -54,11 +59,11 @@ export function EventFields({
       </label>
       <label className="grid gap-1 text-sm">
         Contact email
-        <input name="contactEmail" type="email" className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
+        <input name="contactEmail" type="email" defaultValue={defaults?.contactEmail ?? ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
       </label>
       <label className="grid gap-1 text-sm">
         Contact phone
-        <input name="contactPhone" className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
+        <input name="contactPhone" defaultValue={defaults?.contactPhone ?? ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
       </label>
         </>
       )}
@@ -66,11 +71,11 @@ export function EventFields({
         <>
           <label className="grid gap-1 text-sm">
             Lead source
-            <input name="source" className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
+            <input name="source" defaultValue={defaults?.source ?? ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
           </label>
           <label className="grid gap-1 text-sm">
             Notes
-            <input name="notes" className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
+            <input name="notes" defaultValue={defaults?.notes ?? ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
           </label>
         </>
       ) : null}
@@ -85,7 +90,7 @@ export function EventFields({
       {zones && zones.length > 0 ? (
         <label className="grid gap-1 text-sm">
           Delivery zone
-          <select name="deliveryZoneId" defaultValue="" className="h-10 rounded border border-black/10 px-2 dark:border-white/15">
+          <select name="deliveryZoneId" defaultValue={defaults?.deliveryZoneId ?? ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15">
             <option value="">No zone</option>
             {zones.map((zone) => (
               <option key={zone.id} value={zone.id}>

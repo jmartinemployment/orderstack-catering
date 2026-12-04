@@ -30,19 +30,21 @@ export async function RecipeEditor({
     <div className="flex flex-col gap-10">
       {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
       {groups.map((group) => (
-        <LocationRecipes key={group.location.id} name={group.location.name} locationId={group.location.id} stations={group.stations} recipes={group.recipes} items={group.items} />
+        <LocationRecipes key={group.location.id} name={group.location.name} locationId={group.location.id} stations={group.stations} recipes={group.recipes} items={group.items} filled={session.demo === true} />
       ))}
     </div>
   );
 }
 
 function LocationRecipes({
+  filled = false,
   name,
   locationId,
   stations,
   recipes,
   items,
 }: {
+  filled?: boolean;
   name: string;
   locationId: string;
   stations: Awaited<ReturnType<typeof listStations>>;
@@ -52,16 +54,18 @@ function LocationRecipes({
   if (!stations.ok) return <p role="alert">GeekAPI refused the stations ({stations.status}): {stations.detail}</p>;
   if (!recipes.ok) return <p role="alert">GeekAPI refused the recipes ({recipes.status}): {recipes.detail}</p>;
   if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
-  return <LocationRecipeForms name={name} locationId={locationId} stations={stations.value} recipes={recipes.value} items={items.value} />;
+  return <LocationRecipeForms filled={filled} name={name} locationId={locationId} stations={stations.value} recipes={recipes.value} items={items.value} />;
 }
 
 function LocationRecipeForms({
+  filled = false,
   name,
   locationId,
   stations,
   recipes,
   items,
 }: {
+  filled?: boolean;
   name: string;
   locationId: string;
   stations: CateringStation[];
@@ -77,11 +81,11 @@ function LocationRecipeForms({
         <input type="hidden" name="locationId" value={locationId} />
         <label className="grid gap-1 text-sm">
           Name
-          <input name="name" required className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
+          <input name="name" required defaultValue={filled ? "Pastry" : ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
         </label>
         <label className="grid gap-1 text-sm">
           Order
-          <input name="sortOrder" defaultValue="0" inputMode="numeric" className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
+          <input name="sortOrder" defaultValue={filled ? "6" : "0"} inputMode="numeric" className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
         </label>
         <button type="submit" className="h-10 rounded bg-black px-3 text-sm text-white dark:bg-white dark:text-black">Save station</button>
       </form>

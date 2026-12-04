@@ -1,7 +1,7 @@
 import "server-only";
 import { oauthConfig } from "@/lib/env";
 import type { CateringResult } from "@/lib/catering-api";
-import { sampleAccount, sampleAccounts, sampleMoney } from "@/lib/sample-book";
+import { sampleAccount, sampleAccounts, sampleJobDocuments, sampleMoney, sampleProposalDocuments } from "@/lib/sample-book";
 import { sampleOn } from "@/lib/sample-mode";
 
 export interface CateringAccount {
@@ -107,12 +107,12 @@ export async function jobDocuments(accessToken: string, id: string) {
   if (await sampleOn()) {
     const money = sampleMoney(id);
     if (!money.ok) return { ok: false as const, status: money.status, detail: money.detail };
-    return { ok: true as const, value: [] as CateringDocumentInfo[] };
+    return { ok: true as const, value: sampleJobDocuments(id) };
   }
   return call<CateringDocumentInfo[]>(`/api/catering/jobs/${id}/documents`, accessToken);
 }
 
 export async function proposalDocuments(accessToken: string, proposalVersionId: string) {
-  if (await sampleOn()) return { ok: true as const, value: [] as CateringDocumentInfo[] };
+  if (await sampleOn()) return { ok: true as const, value: sampleProposalDocuments(proposalVersionId) };
   return call<CateringDocumentInfo[]>(`/api/catering/proposals/${proposalVersionId}/documents`, accessToken);
 }

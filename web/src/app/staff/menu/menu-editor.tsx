@@ -42,7 +42,7 @@ export async function MenuEditor({ searchParams }: { searchParams: Promise<{ not
           ) : (
             items.value.map((item) => <ItemForm key={`${item.id}-${item.version}`} item={item} />)
           )}
-          <CreateForm locationId={location.id} />
+          <CreateForm locationId={location.id} filled={session.demo === true} />
         </section>
       ))}
     </div>
@@ -71,12 +71,20 @@ function ItemForm({ item }: { item: CateringItem }) {
   );
 }
 
-function CreateForm({ locationId }: { locationId: string }) {
+function CreateForm({ locationId, filled }: { locationId: string; filled: boolean }) {
   return (
     <form action={createMenuItem} className="grid gap-3 rounded border border-dashed border-black/15 p-4 dark:border-white/20">
       <h3 className="font-medium">New item</h3>
       <input type="hidden" name="locationId" value={locationId} />
-      <Fields name="" pricingMode="per_person" servings={1} leadTimeMinutes={0} minQty={null} maxQty={null} unitPrice="" />
+      <Fields
+        name={filled ? "Lomo saltado tray" : ""}
+        pricingMode="per_person"
+        servings={filled ? 8 : 1}
+        leadTimeMinutes={filled ? 45 : 0}
+        minQty={filled ? 1 : null}
+        maxQty={filled ? 12 : null}
+        unitPrice={filled ? "18.00" : ""}
+      />
       <button type="submit" className="h-10 w-fit rounded-full border border-black/10 px-4 text-sm dark:border-white/15">
         Add item
       </button>
