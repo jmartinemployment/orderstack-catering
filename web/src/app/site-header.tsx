@@ -29,7 +29,6 @@ function Links({ pathname }: { pathname: string | null }) {
           {link.label}
         </Link>
       ))}
-      <a href="/api/auth/demo" className={linkClass(false)}>Demo</a>
     </>
   );
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import * as client from "openid-client";
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { isDemoAccount } from "@/lib/demo-account";
 import { oauthConfig } from "@/lib/env";
 import type { Session, Transaction } from "@/lib/session";
 
@@ -118,7 +119,7 @@ export async function completeAuthorization(callbackUrl: URL, transaction: Trans
     idToken: tokens.id_token,
     accessTokenExpiresAt: nowSeconds() + tokens.expires_in,
     user,
-    demo: transaction.flow === "demo",
+    demo: isDemoAccount(user),
   };
 }
 
@@ -134,7 +135,7 @@ export async function refreshSession(session: Session): Promise<Session> {
     idToken,
     accessTokenExpiresAt: nowSeconds() + tokens.expires_in,
     user,
-    demo: session.demo,
+    demo: isDemoAccount(user),
   };
 }
 
