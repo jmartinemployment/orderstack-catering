@@ -20,14 +20,14 @@ async function SampleBanner() {
   if (mode === "demo") {
     return (
       <p className="border-b border-black/10 bg-[#023059] px-6 py-3 text-sm text-white lg:px-10">
-        Demo. This is a realistic week, and nothing here is saved. Sign out to leave.
+        Demo. Taipa Kendall and Taipa Coral Gables, from the OrderStack book. These checks are not saved. Sign out to leave.
       </p>
     );
   }
   if (mode !== "sample") return null;
   return (
     <p className="border-b border-black/10 bg-[#023059] px-6 py-3 text-sm text-white lg:px-10">
-      Sample book. These jobs, quotes, and balances are not saved.{" "}
+      Sample book. Taipa Kendall and Taipa Coral Gables, from the OrderStack book. Nothing here is saved.{" "}
       <a href="/api/sample?on=0" className="font-semibold text-white">Open the live book.</a>
     </p>
   );
