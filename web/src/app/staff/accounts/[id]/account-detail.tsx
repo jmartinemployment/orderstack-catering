@@ -2,7 +2,6 @@ import { cookies } from "next/headers";
 import { saveAccount } from "@/app/staff/accounts/actions";
 import { dollars } from "@/lib/catering-api";
 import { getAccount } from "@/lib/catering-ledger";
-import { sampleOn } from "@/lib/sample-mode";
 import { readSession } from "@/lib/session";
 import { SheetHeading } from "@/app/staff/staff-ticket";
 
@@ -21,7 +20,6 @@ export async function AccountDetail({
   const account = await getAccount(session.accessToken, id);
   if (!account.ok) return <p role="alert">GeekAPI refused the account ({account.status}): {account.detail}</p>;
   const row = account.value;
-  const demo = await sampleOn();
   const limit = row.creditLimitCents === null ? "" : (row.creditLimitCents / 100).toFixed(2);
   return (
     <div className="flex flex-col gap-8">
@@ -50,18 +48,14 @@ export async function AccountDetail({
             <input type="checkbox" name="taxExempt" defaultChecked={row.taxExempt} />
             Tax-exempt
           </label>
-          {demo && !row.taxExempt ? null : (
-            <>
-              <label className="grid gap-1 text-sm">
-                Certificate
-                <input name="taxCertificate" defaultValue={row.taxCertificate ?? ""} className="h-10 rounded border border-black/10 px-2" />
-              </label>
-              <label className="grid gap-1 text-sm">
-                Certificate expiry
-                <input type="date" name="taxCertificateExpiresOn" defaultValue={row.taxCertificateExpiresOn ?? ""} className="h-10 rounded border border-black/10 px-2" />
-              </label>
-            </>
-          )}
+          <label className="grid gap-1 text-sm">
+            Certificate
+            <input name="taxCertificate" defaultValue={row.taxCertificate ?? ""} className="h-10 rounded border border-black/10 px-2" />
+          </label>
+          <label className="grid gap-1 text-sm">
+            Certificate expiry
+            <input type="date" name="taxCertificateExpiresOn" defaultValue={row.taxCertificateExpiresOn ?? ""} className="h-10 rounded border border-black/10 px-2" />
+          </label>
           <p className="text-sm">An expired certificate does not remove tax. An empty credit limit is not a limit.</p>
           <button type="submit" className="btn btn-primary w-fit">Save account</button>
         </form>

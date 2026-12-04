@@ -10,10 +10,12 @@ function back(message: string): never {
   redirect(`/kitchen/recipes?notice=${encodeURIComponent(message.slice(0, 300))}`);
 }
 
-async function locationId(accessToken: string): Promise<string> {
+async function locationId(accessToken: string, form: FormData): Promise<string> {
   const locations = await listLocations(accessToken);
   if (!locations.ok) back(`GeekAPI refused the locations (${locations.status}): ${locations.detail}`);
-  if (locations.value.length !== 1) back("GeekAPI did not return exactly one catering location.");
+  const chosen = String(form.get("locationId") ?? "").trim();
+  if (/^[0-9a-f-]{36}$/i.test(chosen) && locations.value.some((location) => location.id === chosen)) return chosen;
+  if (locations.value.length !== 1) back("Choose the restaurant this station belongs to.");
   return locations.value[0].id;
 }
 
@@ -26,7 +28,7 @@ export async function saveStationForm(form: FormData) {
   if (!/^-?\d+$/.test(sortRaw)) back("The station order is not a whole number.");
   const idRaw = String(form.get("id") ?? "").trim();
   if (idRaw !== "" && !/^[0-9a-f-]{36}$/i.test(idRaw)) back("That station is missing. Reload the page.");
-  const locationIdValue = await locationId(session.accessToken);
+  const locationIdValue = await locationId(session.accessToken, form);
   const saved = await saveStation(session.accessToken, {
     id: idRaw || undefined,
     locationId: locationIdValue,
@@ -71,7 +73,7 @@ export async function saveRecipeForm(form: FormData) {
     });
   }
   if (prepItems.length === 0) back("A recipe needs at least one prep item.");
-  const locationIdValue = await locationId(session.accessToken);
+  const locationIdValue = await locationId(session.accessToken, form);
   const saved = await saveRecipe(session.accessToken, {
     locationId: locationIdValue,
     cateringItemId: itemId,

@@ -5,7 +5,6 @@ import { confirmDraft, reviseDraft, sendDraft } from "@/app/staff/quotes/actions
 import { dollars, listItems, type CateringResult } from "@/lib/catering-api";
 import { proposalDocuments, type CateringDocumentInfo } from "@/lib/catering-ledger";
 import { getQuote, stampInput, type CateringLine } from "@/lib/catering-jobs";
-import { sampleOn } from "@/lib/sample-mode";
 import { readSession } from "@/lib/session";
 import { dayKey, dayLabel, quoteTone, when, who, words } from "@/app/staff/staff-format";
 import { MenuLines, SheetHeading } from "@/app/staff/staff-ticket";
@@ -20,8 +19,7 @@ function menuRows(lines: CateringLine[]) {
   }));
 }
 
-function Papers({ papers, hideEmpty }: { papers: CateringResult<CateringDocumentInfo[]>; hideEmpty?: boolean }) {
-  if (hideEmpty && papers.ok && papers.value.length === 0) return null;
+function Papers({ papers }: { papers: CateringResult<CateringDocumentInfo[]> }) {
   return (
     <section className="flex flex-col gap-4">
       <SheetHeading>Papers</SheetHeading>
@@ -59,7 +57,6 @@ export async function QuoteDetail({
   const quote = await getQuote(session.accessToken, id);
   if (!quote.ok) return <p role="alert">GeekAPI refused the quote ({quote.status}): {quote.detail}</p>;
   const row = quote.value;
-  const demo = await sampleOn();
   const papers = await proposalDocuments(session.accessToken, row.current.id);
   const menu = menuRows(row.current.lines);
   const face = (
@@ -89,7 +86,7 @@ export async function QuoteDetail({
         {row.fulfillmentId ? (
           <p><Link href={`/jobs/${row.fulfillmentId}`} className="font-semibold text-[#0B162A] no-underline">Open the job</Link></p>
         ) : null}
-        <Papers papers={papers} hideEmpty={demo} />
+        <Papers papers={papers} />
       </div>
     );
   }
@@ -100,7 +97,7 @@ export async function QuoteDetail({
       {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
       {link ? <p className="text-sm">The guest link is <span className="font-mono">/p/{link}</span> on the restaurant site. Sending again revokes it.</p> : null}
       {face}
-      <Papers papers={papers} hideEmpty={demo} />
+      <Papers papers={papers} />
       <section className="flex flex-col gap-4">
         <SheetHeading>Details</SheetHeading>
         <p className="text-sm">Version {row.current.versionNumber}. Saving writes the next version and keeps the prices already on these lines.</p>
@@ -108,7 +105,7 @@ export async function QuoteDetail({
         <input type="hidden" name="id" value={row.id} />
         <input type="hidden" name="version" value={row.current.version} />
         <EventFields
-          items={demo ? items.value.filter((item) => row.current.lines.some((line) => line.cateringItemId === item.id)) : items.value}
+          items={items.value}
           selected={row.current.lines}
           showPeople={false}
           defaults={{

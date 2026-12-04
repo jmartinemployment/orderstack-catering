@@ -9,7 +9,7 @@ async function SampleBanner() {
   if ((await viewMode()) !== "demo") return null;
   return (
     <p className="border-b border-black/10 bg-[#023059] px-6 py-3 text-sm text-white lg:px-10">
-      Demo. Taipa Kendall and Taipa Coral Gables, from the OrderStack book. These checks are not saved. Sign out to leave.
+      Demo account. Taipa Kendall and Taipa Coral Gables are populated on this login. Saves stay off the live kitchen. Sign out, then use Dashboard, to open a staff sign-in.
     </p>
   );
 }

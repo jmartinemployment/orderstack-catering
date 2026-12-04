@@ -384,8 +384,29 @@ export function sampleDrive(date: string): CateringDriverStop[] {
 
 const stationNames = ["Ceviche", "Cold", "Wok", "Grill", "Bar"] as const;
 
+const stationIds: Record<string, Record<(typeof stationNames)[number], string>> = {
+  [kendallId]: {
+    Ceviche: "c5111111-1111-4111-8111-111111111101",
+    Cold: "c5111111-1111-4111-8111-111111111102",
+    Wok: "c5111111-1111-4111-8111-111111111103",
+    Grill: "c5111111-1111-4111-8111-111111111104",
+    Bar: "c5111111-1111-4111-8111-111111111105",
+  },
+  [gablesId]: {
+    Ceviche: "c6111111-1111-4111-8111-111111111101",
+    Cold: "c6111111-1111-4111-8111-111111111102",
+    Wok: "c6111111-1111-4111-8111-111111111103",
+    Grill: "c6111111-1111-4111-8111-111111111104",
+    Bar: "c6111111-1111-4111-8111-111111111105",
+  },
+};
+
+function stationIdFor(locationId: string, name: (typeof stationNames)[number], index: number): string {
+  return stationIds[locationId]?.[name] ?? `c7111111-1111-4111-8111-11111111110${index + 1}`;
+}
+
 export function sampleStations(locationId: string): CateringStation[] {
-  return stationNames.map((name, index) => ({ id: `${locationId}-${name.toLowerCase()}`, locationId, name, sortOrder: index + 1 }));
+  return stationNames.map((name, index) => ({ id: stationIdFor(locationId, name, index), locationId, name, sortOrder: index + 1 }));
 }
 
 const recipeBook: { dish: string; station: (typeof stationNames)[number]; prep: { name: string; quantity: number; unit: string }[] }[] = [
@@ -401,7 +422,7 @@ export function sampleRecipes(locationId: string): CateringRecipe[] {
   return recipeBook.flatMap((recipe) => {
     const item = itemByName(locationId, recipe.dish);
     if (!item) return [];
-    const stationId = `${locationId}-${recipe.station.toLowerCase()}`;
+    const stationId = stationIdFor(locationId, recipe.station, stationNames.indexOf(recipe.station));
     return [{
       id: `${item.id}-recipe`,
       locationId,

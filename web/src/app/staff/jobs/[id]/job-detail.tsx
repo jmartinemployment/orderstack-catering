@@ -6,7 +6,6 @@ import { takeDeposit, voidDeposit } from "@/app/staff/jobs/money-actions";
 import { dollars } from "@/lib/catering-api";
 import { jobDocuments, jobMoney } from "@/lib/catering-ledger";
 import { getJob, stampInput } from "@/lib/catering-jobs";
-import { sampleOn } from "@/lib/sample-mode";
 import { readSession } from "@/lib/session";
 import { dayKey, dayLabel, statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
 import { LedgerRows, MenuLines, SheetHeading } from "@/app/staff/staff-ticket";
@@ -41,7 +40,6 @@ export async function JobDetail({
   const money = await jobMoney(session.accessToken, id);
   const documents = await jobDocuments(session.accessToken, id);
   const row = job.value;
-  const demo = await sampleOn();
   return (
     <div className="flex flex-col gap-6">
       {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
@@ -153,7 +151,7 @@ export async function JobDetail({
         <button type="submit" className="btn btn-primary">Save job</button>
       </form>
       </section>
-      {demo && documents.ok && documents.value.length === 0 ? null : <section className="flex flex-col gap-4">
+      <section className="flex flex-col gap-4">
         <SheetHeading>Papers</SheetHeading>
         {documents.ok ? (
           documents.value.length === 0 ? <p>No papers for this revision.</p> : (
@@ -169,7 +167,7 @@ export async function JobDetail({
             </ul>
           )
         ) : <p role="alert">GeekAPI refused the documents ({documents.status}): {documents.detail}</p>}
-      </section>}
+      </section>
     </div>
   );
 }
