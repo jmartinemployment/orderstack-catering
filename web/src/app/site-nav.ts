@@ -10,6 +10,7 @@ export const siteNav = [
     label: "Kitchen",
     links: [
       { href: "/dashboard", label: "Dashboard" },
+      { href: "/calendar", label: "Calendar" },
       { href: "/menu", label: "Menu" },
       { href: "/jobs", label: "Jobs" },
       { href: "/kitchen", label: "Kitchen" },
