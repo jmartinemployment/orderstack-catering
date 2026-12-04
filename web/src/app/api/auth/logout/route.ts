@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
 
   const session = await readSession(request.cookies);
   const signedOut = new URL("/signed-out", oauthConfig.appOrigin);
-  if (!session || session.demo) {
+  if (!session) {
     const response = NextResponse.redirect(signedOut, 303);
     clearSession(response.cookies, request.cookies);
     response.cookies.set(SAMPLE_COOKIE, "", { path: "/", maxAge: 0 });

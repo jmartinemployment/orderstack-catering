@@ -34,7 +34,7 @@ export function oidcConfiguration(): Promise<client.Configuration> {
   return discovered;
 }
 
-export async function startAuthorization(returnTo: string): Promise<AuthorizationStart> {
+export async function startAuthorization(returnTo: string, flow: Transaction["flow"] = "login"): Promise<AuthorizationStart> {
   const config = await oidcConfiguration();
   const codeVerifier = client.randomPKCECodeVerifier();
   const parameters: Record<string, string> = {
@@ -52,7 +52,7 @@ export async function startAuthorization(returnTo: string): Promise<Authorizatio
       codeVerifier,
       state: parameters.state,
       nonce: parameters.nonce,
-      flow: "login",
+      flow,
       returnTo,
     },
   };
@@ -118,6 +118,7 @@ export async function completeAuthorization(callbackUrl: URL, transaction: Trans
     idToken: tokens.id_token,
     accessTokenExpiresAt: nowSeconds() + tokens.expires_in,
     user,
+    demo: transaction.flow === "demo",
   };
 }
 
@@ -133,6 +134,7 @@ export async function refreshSession(session: Session): Promise<Session> {
     idToken,
     accessTokenExpiresAt: nowSeconds() + tokens.expires_in,
     user,
+    demo: session.demo,
   };
 }
 

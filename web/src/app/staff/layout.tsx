@@ -9,7 +9,7 @@ async function SampleBanner() {
   if ((await viewMode()) !== "demo") return null;
   return (
     <p className="border-b border-black/10 bg-[#023059] px-6 py-3 text-sm text-white lg:px-10">
-      Demo account. Taipa Kendall and Taipa Coral Gables are populated on this login. Saves stay off the live kitchen. Sign out, then use Dashboard, to open a staff sign-in.
+      Demo login. GeekOAuth signed this browser in. Taipa Kendall and Taipa Coral Gables are populated on this login. Saves stay off the live kitchen. Sign out, then use Dashboard, for a staff sign-in.
     </p>
   );
 }

@@ -43,7 +43,7 @@ export const transactionSchema = z.object({
   codeVerifier: z.string().min(1),
   state: z.string().min(1),
   nonce: z.string().min(1),
-  flow: z.enum(["login"]),
+  flow: z.enum(["login", "demo"]),
   returnTo: z.string().startsWith("/"),
 });
 export type Transaction = z.infer<typeof transactionSchema>;
