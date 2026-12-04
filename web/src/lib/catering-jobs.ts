@@ -1,6 +1,8 @@
 import "server-only";
 import { oauthConfig } from "@/lib/env";
 import type { CateringResult } from "@/lib/catering-api";
+import { sampleJob, sampleJobList, sampleQuote, sampleQuotes } from "@/lib/sample-book";
+import { sampleOn } from "@/lib/sample-mode";
 
 export interface CateringLine {
   id: string;
@@ -117,7 +119,8 @@ async function call<T>(accessToken: string, path: string, init?: RequestInit): P
   return { ok: true, value: (await response.json()) as T };
 }
 
-export function listJobs(accessToken: string, status?: string, channel?: string) {
+export async function listJobs(accessToken: string, status?: string, channel?: string) {
+  if (await sampleOn()) return { ok: true as const, value: sampleJobList(status, channel) };
   const query = new URLSearchParams();
   if (status) query.set("status", status);
   if (channel) query.set("channel", channel);
@@ -126,7 +129,8 @@ export function listJobs(accessToken: string, status?: string, channel?: string)
   return call<CateringJobSummary[]>(accessToken, path);
 }
 
-export function getJob(accessToken: string, id: string) {
+export async function getJob(accessToken: string, id: string) {
+  if (await sampleOn()) return sampleJob(id);
   return call<CateringJob>(accessToken, `/api/catering/jobs/${id}`);
 }
 
@@ -151,11 +155,13 @@ export function updateJob(
   });
 }
 
-export function listQuotes(accessToken: string) {
+export async function listQuotes(accessToken: string) {
+  if (await sampleOn()) return { ok: true as const, value: sampleQuotes() };
   return call<CateringQuoteSummary[]>(accessToken, "/api/catering/quotes");
 }
 
-export function getQuote(accessToken: string, id: string) {
+export async function getQuote(accessToken: string, id: string) {
+  if (await sampleOn()) return sampleQuote(id);
   return call<CateringQuote>(accessToken, `/api/catering/quotes/${id}`);
 }
 

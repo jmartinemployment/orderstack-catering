@@ -1,5 +1,7 @@
 import "server-only";
 import { oauthConfig } from "@/lib/env";
+import { sampleItems, sampleLocations, sampleZones } from "@/lib/sample-book";
+import { sampleOn } from "@/lib/sample-mode";
 
 export interface CateringLocation {
   id: string;
@@ -61,6 +63,7 @@ async function geekApi(path: string, accessToken: string, init?: RequestInit): P
 }
 
 export async function listLocations(accessToken: string): Promise<CateringResult<CateringLocation[]>> {
+  if (await sampleOn()) return { ok: true, value: sampleLocations() };
   const response = await geekApi("/api/catering/locations", accessToken);
   if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
   return { ok: true, value: (await response.json()) as CateringLocation[] };
@@ -85,6 +88,7 @@ export async function updateLocation(
 }
 
 export async function listZones(accessToken: string, locationId: string): Promise<CateringResult<CateringDeliveryZone[]>> {
+  if (await sampleOn()) return { ok: true, value: sampleZones(locationId) };
   const response = await geekApi(`/api/catering/zones?locationId=${encodeURIComponent(locationId)}`, accessToken);
   if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
   return { ok: true, value: (await response.json()) as CateringDeliveryZone[] };
@@ -139,6 +143,7 @@ function taxPpm(raw: string): number | null | string {
 }
 
 export async function listItems(accessToken: string, locationId: string): Promise<CateringResult<CateringItem[]>> {
+  if (await sampleOn()) return { ok: true, value: sampleItems(locationId) };
   const response = await geekApi(`/api/catering/items?locationId=${encodeURIComponent(locationId)}`, accessToken);
   if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
   return { ok: true, value: (await response.json()) as CateringItem[] };

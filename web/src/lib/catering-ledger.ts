@@ -1,6 +1,8 @@
 import "server-only";
 import { oauthConfig } from "@/lib/env";
 import type { CateringResult } from "@/lib/catering-api";
+import { sampleAccount, sampleAccounts, sampleMoney } from "@/lib/sample-book";
+import { sampleOn } from "@/lib/sample-mode";
 
 export interface CateringAccount {
   id: string;
@@ -55,11 +57,13 @@ async function call<T>(path: string, accessToken: string, init?: RequestInit): P
   return { ok: true, value: JSON.parse(text) as T };
 }
 
-export function listAccounts(accessToken: string) {
+export async function listAccounts(accessToken: string) {
+  if (await sampleOn()) return { ok: true as const, value: sampleAccounts() };
   return call<CateringAccount[]>("/api/catering/accounts", accessToken);
 }
 
-export function getAccount(accessToken: string, id: string) {
+export async function getAccount(accessToken: string, id: string) {
+  if (await sampleOn()) return sampleAccount(id);
   return call<CateringAccount>(`/api/catering/accounts/${id}`, accessToken);
 }
 
@@ -77,7 +81,8 @@ export function updateAccount(accessToken: string, id: string, body: {
   });
 }
 
-export function jobMoney(accessToken: string, id: string) {
+export async function jobMoney(accessToken: string, id: string) {
+  if (await sampleOn()) return sampleMoney(id);
   return call<CateringJobMoney>(`/api/catering/jobs/${id}/money`, accessToken);
 }
 
@@ -97,10 +102,16 @@ export function voidPayment(accessToken: string, id: string, reason: string) {
   });
 }
 
-export function jobDocuments(accessToken: string, id: string) {
+export async function jobDocuments(accessToken: string, id: string) {
+  if (await sampleOn()) {
+    const money = sampleMoney(id);
+    if (!money.ok) return { ok: false as const, status: money.status, detail: money.detail };
+    return { ok: true as const, value: [] as CateringDocumentInfo[] };
+  }
   return call<CateringDocumentInfo[]>(`/api/catering/jobs/${id}/documents`, accessToken);
 }
 
-export function proposalDocuments(accessToken: string, proposalVersionId: string) {
+export async function proposalDocuments(accessToken: string, proposalVersionId: string) {
+  if (await sampleOn()) return { ok: true as const, value: [] as CateringDocumentInfo[] };
   return call<CateringDocumentInfo[]>(`/api/catering/proposals/${proposalVersionId}/documents`, accessToken);
 }

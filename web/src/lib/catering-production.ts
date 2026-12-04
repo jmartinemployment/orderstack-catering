@@ -3,6 +3,8 @@ import { oauthConfig } from "@/lib/env";
 import type { CateringResult } from "@/lib/catering-api";
 import type { CateringDocumentInfo } from "@/lib/catering-ledger";
 import type { CateringLine } from "@/lib/catering-jobs";
+import { sampleDrive, sampleKitchen, sampleRecipes, sampleStations } from "@/lib/sample-book";
+import { sampleOn } from "@/lib/sample-mode";
 
 export interface CateringStation {
   id: string;
@@ -95,7 +97,8 @@ async function call<T>(path: string, accessToken: string, init?: RequestInit): P
   return { ok: true, value: (await response.json()) as T };
 }
 
-export function listStations(accessToken: string, locationId: string) {
+export async function listStations(accessToken: string, locationId: string) {
+  if (await sampleOn()) return { ok: true as const, value: sampleStations(locationId) };
   return call<CateringStation[]>(`/api/catering/stations?locationId=${encodeURIComponent(locationId)}`, accessToken);
 }
 
@@ -107,7 +110,8 @@ export function saveStation(accessToken: string, body: { id?: string; locationId
   });
 }
 
-export function listRecipes(accessToken: string, locationId: string) {
+export async function listRecipes(accessToken: string, locationId: string) {
+  if (await sampleOn()) return { ok: true as const, value: sampleRecipes(locationId) };
   return call<CateringRecipe[]>(`/api/catering/recipes?locationId=${encodeURIComponent(locationId)}`, accessToken);
 }
 
@@ -127,11 +131,13 @@ export function saveRecipe(
   });
 }
 
-export function kitchenDay(accessToken: string, date: string) {
+export async function kitchenDay(accessToken: string, date: string) {
+  if (await sampleOn()) return { ok: true as const, value: sampleKitchen(date) };
   return call<CateringKitchenStop[]>(`/api/catering/kitchen?date=${encodeURIComponent(date)}`, accessToken);
 }
 
-export function driverDay(accessToken: string, date: string) {
+export async function driverDay(accessToken: string, date: string) {
+  if (await sampleOn()) return { ok: true as const, value: sampleDrive(date) };
   return call<CateringDriverStop[]>(`/api/catering/drive?date=${encodeURIComponent(date)}`, accessToken);
 }
 
