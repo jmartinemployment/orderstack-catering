@@ -101,3 +101,55 @@ export const oauthConfig: OauthConfig = new Proxy({} as OauthConfig, {
     return currentOauth()[property as keyof OauthConfig];
   },
 });
+
+export type AccountGoConfig = {
+  apiUrl: string;
+  integrationKey: string;
+  actorEmail: string;
+  orgSlug: string;
+  webUrl: string;
+};
+
+const DEFAULT_ACCOUNTGO_ACTOR = "demo@geekatyourspot.com";
+const DEFAULT_ACCOUNTGO_SLUG = "ph-financials";
+const DEFAULT_ACCOUNTGO_WEB = "https://geek-accounting.geekatyourspot.com";
+
+export function parseAccountGoEnvironment(source: Record<string, string | undefined>): AccountGoConfig | null {
+  const apiUrl = source.ACCOUNTGO_API_URL?.trim();
+  const integrationKey = source.ACCOUNTGO_INTEGRATION_KEY;
+  const actorEmail = source.ACCOUNTGO_ACTOR_EMAIL?.trim();
+  const orgSlug = source.ACCOUNTGO_ORG_SLUG?.trim();
+  const webUrl = source.ACCOUNTGO_WEB_URL?.trim();
+  const any = Boolean(apiUrl || integrationKey || actorEmail || orgSlug || webUrl);
+  if (!any) return null;
+  if (!apiUrl || !integrationKey) {
+    throw new Error(
+      "The OrderStack Catering server environment is not valid:\n  ACCOUNTGO_API_URL and ACCOUNTGO_INTEGRATION_KEY must both be set to talk to geek-accounting.",
+    );
+  }
+  const parsedApi = httpsOrDevUrl.safeParse(apiUrl);
+  if (!parsedApi.success) {
+    throw new Error("The OrderStack Catering server environment is not valid:\n  ACCOUNTGO_API_URL: must be an https address (http is accepted only for localhost and staff.localhost)");
+  }
+  const parsedWeb = httpsOrDevUrl.safeParse(webUrl && webUrl.length > 0 ? webUrl : DEFAULT_ACCOUNTGO_WEB);
+  if (!parsedWeb.success) {
+    throw new Error("The OrderStack Catering server environment is not valid:\n  ACCOUNTGO_WEB_URL: must be an https address (http is accepted only for localhost and staff.localhost)");
+  }
+  if (integrationKey.length < 16) {
+    throw new Error("The OrderStack Catering server environment is not valid:\n  ACCOUNTGO_INTEGRATION_KEY: must be at least 16 characters");
+  }
+  return {
+    apiUrl: parsedApi.data.replace(/\/+$/, ""),
+    integrationKey,
+    actorEmail: (actorEmail && actorEmail.length > 0 ? actorEmail : DEFAULT_ACCOUNTGO_ACTOR).toLowerCase(),
+    orgSlug: orgSlug && orgSlug.length > 0 ? orgSlug : DEFAULT_ACCOUNTGO_SLUG,
+    webUrl: parsedWeb.data.replace(/\/+$/, ""),
+  };
+}
+
+let accountGo: AccountGoConfig | null | undefined;
+
+export function accountGoConfig(): AccountGoConfig | null {
+  if (accountGo === undefined) accountGo = parseAccountGoEnvironment(process.env);
+  return accountGo;
+}

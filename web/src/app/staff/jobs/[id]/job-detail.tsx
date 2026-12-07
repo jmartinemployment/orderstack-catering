@@ -2,9 +2,9 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { EventFields } from "@/app/staff/event-form";
 import { saveJob } from "@/app/staff/jobs/actions";
-import { takeDeposit, voidDeposit } from "@/app/staff/jobs/money-actions";
+import { sendInvoiceToBooks, takeDeposit, voidDeposit } from "@/app/staff/jobs/money-actions";
 import { dollars } from "@/lib/catering-api";
-import { jobDocuments, jobMoney } from "@/lib/catering-ledger";
+import { jobBooks, jobDocuments, jobMoney } from "@/lib/catering-ledger";
 import { getJob, stampInput } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 import { dayKey, dayLabel, statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
@@ -39,7 +39,11 @@ export async function JobDetail({
   if (!job.ok) return <p role="alert">GeekAPI refused the job ({job.status}): {job.detail}</p>;
   const money = await jobMoney(session.accessToken, id);
   const documents = await jobDocuments(session.accessToken, id);
+  const books = await jobBooks(session.accessToken, id);
   const row = job.value;
+  const sentThisRevision = books.ok
+    ? books.value.documents.find((document) => document.kind === "invoice" && document.revision === row.revision)
+    : undefined;
   return (
     <div className="flex flex-col gap-6">
       {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
@@ -116,6 +120,44 @@ export async function JobDetail({
             ))}
           </>
         ) : <p role="alert">GeekAPI refused the balance ({money.status}): {money.detail}</p>}
+      </section>
+      <section className="flex flex-col gap-4">
+        <SheetHeading>Geek Accounting</SheetHeading>
+        {!books.ok ? (
+          <p role="alert">GeekAPI refused the Geek Accounting record ({books.status}): {books.detail}</p>
+        ) : (
+          <>
+            {books.value.documents.length === 0 ? <p>No invoice has been sent to Geek Accounting.</p> : (
+              <ul className="border-t border-black/10">
+                {books.value.documents.map((document) => (
+                  <li key={document.id} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-3">
+                    <span className="font-semibold text-[#0B162A]">Draft invoice {document.accountGoNumber ?? document.accountGoId}</span>
+                    <span className="shrink-0 text-sm">Revision {document.revision}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {!books.value.connected ? (
+              <p className="text-sm">Geek Accounting is not connected to GeekAPI, so nothing can be sent yet.</p>
+            ) : !row.accountId ? (
+              <p className="text-sm">This job has no account to bill.</p>
+            ) : row.status === "cancelled" ? (
+              <p className="text-sm">A cancelled job is not invoiced.</p>
+            ) : sentThisRevision ? (
+              <p className="text-sm">Revision {row.revision} is already in Geek Accounting. A change that makes a new revision can be sent again.</p>
+            ) : (
+              <form action={sendInvoiceToBooks} className="flex flex-col gap-2">
+                <input type="hidden" name="id" value={row.id} />
+                <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A] w-fit">
+                  Send revision {row.revision} as a draft invoice
+                </button>
+                <p className="text-sm">
+                  The invoice is a draft in Geek Accounting. Staff issue it there. A tax-exempt account&apos;s lines carry no tax.
+                </p>
+              </form>
+            )}
+          </>
+        )}
       </section>
       <section className="flex flex-col gap-4">
         <SheetHeading>Details</SheetHeading>

@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { recordPayment, voidPayment } from "@/lib/catering-ledger";
+import { recordPayment, sendJobInvoiceToBooks, voidPayment } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 
 function notice(id: string, message: string): never {
@@ -38,4 +38,15 @@ export async function voidDeposit(form: FormData) {
   const saved = await voidPayment(session.accessToken, paymentId, reason);
   if (!saved.ok) notice(jobId, `GeekAPI refused the void (${saved.status}): ${saved.detail}`);
   notice(jobId, "The payment is void. It is still on the job.");
+}
+
+export async function sendInvoiceToBooks(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect("/jobs");
+  const session = await readSession(await cookies());
+  if (!session) notice(id, "The staff session is missing. Sign in again.");
+  const sent = await sendJobInvoiceToBooks(session.accessToken, id);
+  if (!sent.ok) notice(id, `Geek Accounting did not take the invoice (${sent.status}): ${sent.detail}`);
+  const label = sent.value.accountGoNumber ?? sent.value.accountGoId;
+  notice(id, `Draft invoice ${label} is in Geek Accounting for revision ${sent.value.revision}. Issue it there.`);
 }

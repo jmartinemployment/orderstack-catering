@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { saveAccount } from "@/app/staff/accounts/actions";
+import { linkToBooks, saveAccount } from "@/app/staff/accounts/actions";
 import { dollars } from "@/lib/catering-api";
 import { getAccount } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
@@ -59,6 +59,18 @@ export async function AccountDetail({
           <p className="text-sm">An expired certificate does not remove tax. An empty credit limit is not a limit.</p>
           <button type="submit" className="btn btn-primary w-fit">Save account</button>
         </form>
+      </section>
+      <section className="flex flex-col gap-4">
+        <SheetHeading>Geek Accounting</SheetHeading>
+        {row.accountGoCustomerId ? (
+          <p>This account bills to Geek Accounting customer <span className="font-semibold text-[#0B162A]">{row.accountGoCustomerId}</span>.</p>
+        ) : (
+          <form action={linkToBooks} className="flex flex-col gap-2">
+            <input type="hidden" name="id" value={row.id} />
+            <p className="text-sm">This account is not a Geek Accounting customer yet. Sending a job&apos;s invoice also creates it.</p>
+            <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A] w-fit">Create the customer in Geek Accounting</button>
+          </form>
+        )}
       </section>
     </div>
   );

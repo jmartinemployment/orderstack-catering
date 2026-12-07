@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { updateAccount } from "@/lib/catering-ledger";
+import { linkAccountToBooks, updateAccount } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 
 function notice(id: string, message: string): never {
@@ -34,4 +34,14 @@ export async function saveAccount(form: FormData) {
   });
   if (!saved.ok) notice(id, `GeekAPI refused the account (${saved.status}): ${saved.detail}`);
   notice(id, "The account terms are saved. A job revision was not changed.");
+}
+
+export async function linkToBooks(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect("/accounts?notice=That%20account%20is%20missing.");
+  const session = await readSession(await cookies());
+  if (!session) notice(id, "The staff session is missing. Sign in again.");
+  const linked = await linkAccountToBooks(session.accessToken, id);
+  if (!linked.ok) notice(id, `Geek Accounting did not take the customer (${linked.status}): ${linked.detail}`);
+  notice(id, `This account bills to Geek Accounting customer ${linked.value.accountGoCustomerId ?? ""}.`.trim());
 }

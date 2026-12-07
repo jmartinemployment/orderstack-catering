@@ -109,7 +109,7 @@ export async function TodayFigures() {
     return <p role="alert">GeekAPI refused the quotes ({quotes.status}): {quotes.detail}</p>;
   }
 
-  const now = Date.now();
+  const nowMs = new Date().getTime();
   const today = new Date().toISOString().slice(0, 10);
   const week = weekRange(today);
   const horizon = addDays(today, 30);
@@ -124,7 +124,7 @@ export async function TodayFigures() {
     const day = dayKey(job.deliverByAt);
     return job.status === "draft" && day >= today && day <= horizon;
   });
-  const overdue = byTime(open.filter((job) => new Date(job.deliverByAt).getTime() < now && dayKey(job.deliverByAt) !== today));
+  const overdue = byTime(open.filter((job) => new Date(job.deliverByAt).getTime() < nowMs && dayKey(job.deliverByAt) !== today));
   const waiting = byTime(quotes.value);
   const comingDays = new Map<string, CateringJobSummary[]>();
   for (const job of upcoming) {

@@ -23,6 +23,13 @@ flowchart LR
   books --> xero
 ```
 
+## Status, 2026-12-06
+
+- Geek-POS is not built. There is no Geek-POS repo. The pieces that exist are `GeekBackend/GeekAPI/Services/Voice/Billing/PayPalRest.cs`, the `PAYPAL_PLAN_*` settings it uses for Geek Receptionist, and the overage charge reference `GR-OVERAGE`. There is no Stripe client in the tree. The "stripe" hits in non-test C# are comments and an unrelated method name.
+- Geek-Accounting is the AccountGo application in `/Users/jeffmartin/development/geek-accounting`. The `CateringJob` work was removed from there on 2026-12-06. See `plans/accountgo-catering-job.md`.
+- Rule, 2026-12-06: no direct Supabase connections are allowed, for either application. Both are reached over HTTP through their own APIs.
+- Resolved 2026-12-06: catering owns the job. AccountGo owns the customer, contact and commercial documents. There is no `CateringJob` in AccountGo. See `plans/application.md`, decision 13.
+
 ## Geek-POS
 
 A charge names an amount, a reference, and the client account that receives the money. Every charge request also carries an idempotency key. The key is the charge reference. A repeat of that key returns the original charge.
@@ -41,27 +48,15 @@ ERPNext POS is not this application. A POS Invoice there posts stock and a gener
 
 ## Geek-Accounting
 
-Geek-Accounting is a standalone service in its own repository, licensed AGPL-3.0-only. One deployment holds many books. The service is adapted from AccountGo's .NET 10 API, which is AGPL-3.0-only. Copyleft covers this service and any code compiled or linked into it. OrderStack Catering, Geek Receptionist, and Geek-POS keep their own licenses: they call this service over HTTP and do not link it. The earlier GnuCash basis is replaced by this adaptation.
+Geek-Accounting is the full AccountGo application in its own repository, licensed AGPL-3.0-only. That application includes the .NET 10 API and the React UI: company onboarding, customer and supplier documents, tax filings, bank reconciliation, and sign-in. Copyleft covers this application and any code compiled or linked into it. OrderStack Catering, Geek Receptionist, and Geek-POS keep their own licenses. They integrate with this application over HTTP and do not link it. The earlier GnuCash basis is replaced by this application.
 
-The deployed process is the API. AccountGo's React UI, company onboarding, customer and supplier documents, tax filings, bank reconciliation, and email sign-in stay out of the deployment. "AccountGo", "AccountGo Cloud", and the AccountGo logos are trademarks of Marvin Perez and are omitted from the service.
+On 2026-12-04 Jeff corrected the direction. Geek products integrate with AccountGo. AccountGo is not reduced to a Book, Account, Transaction, and Split interface, and its React application stays in the project. "AccountGo", "AccountGo Cloud", and the AccountGo logos remain the upstream project's trademarks.
 
-The interface callers use is a Book, an Account, a Transaction, and a Split. One book is one client. A Book maps to one AccountGo company. A Transaction maps to a journal entry. A Split maps to a general-ledger line. A transaction's splits balance or the post fails. Catering keeps the invoice, the customer, the credit note, and the tax-exempt certificate. Callers do not create those records in this service.
+Callers do not reference this application's projects, domain types, or packages. Geek-Accounting has its own PostgreSQL database.
 
-Callers do not reference this service's projects, domain types, or packages. Geek-Accounting has its own PostgreSQL database and its own OpenIddict clients.
+QuickBooks and Xero stay inside AccountGo's own accounting features. Catering does not call them directly.
 
-QuickBooks and Xero are connectors on this interface, added after OrderStack Catering is working. Catering does not call them. An entry already in the book is what those connectors send on.
-
-### Books, money, and posting
-
-Amounts are integers in minor units, stored as `BIGINT`, with an ISO 4217 currency code on the book. AccountGo's decimal money columns are changed to `BIGINT` so the stored ledger matches the API.
-
-A split names the same `book_id` as its account and its transaction. Accounts and transactions are unique on `(book_id, id)`. Foreign keys use that pair, so the database rejects a split that crosses books. The zero-sum check runs inside the posting transaction. Before running balances are written, the post locks the affected accounts with `SELECT … FOR UPDATE`, or serializes writes for that `book_id`.
-
-A posted transaction stays as posted. A catering void and a Geek-POS refund each post a reversing transaction that stores the original transaction id. Each reversed line names its own amount. That amount may be the whole original line or a part of it, so refunding one tray on a larger invoice posts only that line. The reversal balances on the amounts it names. A full void reverses every original line for its original amount.
-
-Creating a book inserts the standard chart of accounts. Each account in that chart has a system role. Callers post to a role, and Geek-Accounting resolves the role to the account in that book. The first roles are `ACCOUNTS_RECEIVABLE`, `REVENUE_CATERING`, `SALES_TAX_PAYABLE`, `STRIPE_CLEARING`, `PAYPAL_CLEARING`, and `PROCESSOR_FEES_EXPENSE`.
-
-Every posted transaction has a sync status. The posting transaction also inserts `ledger_sync_outbox` in the same database transaction as the journal entry. Each outbox row carries `book_sequence`, a `BIGINT` that increases by one for that `book_id`. QuickBooks and Xero, when they are built, read that outbox in `book_sequence` order. A payment or a reversal is sent only after the parent entry, at the lower sequence, has succeeded.
+The earlier plan to replace AccountGo's ledger with integer minor units, a Book, Account, Transaction, and Split vocabulary, chart roles, and `ledger_sync_outbox` is withdrawn. Use the application's own books and journals.
 
 ## Credentials and callers
 
@@ -71,7 +66,7 @@ OrderStack Catering and Geek Receptionist authenticate to both applications with
 
 ## Order
 
-1. Geek-POS exists on its own. Stripe is the first connector, so webhook verification and the idempotency key are part of the charge interface from the start. PayPal is the second connector on that same interface. The HTTP in `PayPalRest.cs` is adapted to it. Live receptionist billing stays on its current PayPal path until Geek-POS can take the same charge.
-2. Geek-Accounting exists on its own, AGPL-3.0-only, adapted from AccountGo's .NET 10 API. The interface is Book, Account, Transaction, and Split, including the chart template, the same-book constraints, partial reversals, and `ledger_sync_outbox` with `book_sequence`.
+1. Geek-POS is not built yet (no repo as of 2026-12-06). Stripe is the first connector, so webhook verification and the idempotency key are part of the charge interface from the start. PayPal is the second connector on that same interface. The HTTP in `PayPalRest.cs` is adapted to it. Live receptionist billing stays on its current PayPal path until Geek-POS can take the same charge.
+2. Geek-Accounting is the full AccountGo application, API and React UI. OrderStack Catering integrates with that application. The application is not reshaped around a narrower ledger vocabulary.
 3. After OrderStack Catering is working, catering calls both. Geek Receptionist calls Geek-POS for the charges it already makes.
-4. QuickBooks and Xero follow, and they read the outbox.
+4. QuickBooks and Xero stay AccountGo's own connectors. Catering does not call them directly.
