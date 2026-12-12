@@ -51,7 +51,7 @@ export async function DriveBoard({
             <p className="mt-1 text-sm">
               Deliver {when(stop.deliverByAt, zoneOf(stop.locationId), date)}, {stop.guestCount} guests, {stop.serviceStyle.replaceAll("_", " ")}, {stop.status.replaceAll("_", " ")}
             </p>
-            {stop.dietaryNotes ? <p className="mt-2 text-sm">{stop.dietaryNotes}</p> : null}
+            {stop.driverNote ? <p className="mt-2 text-sm">Driver and setup: {stop.driverNote}</p> : null}
             <ul className="mt-3 flex flex-col gap-1">
               {stop.lines.map((line) => (
                 <li key={line.id}>{line.quantity} × {line.name}</li>

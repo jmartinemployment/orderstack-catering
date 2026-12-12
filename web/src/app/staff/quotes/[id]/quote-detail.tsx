@@ -2,8 +2,9 @@ import Link from "next/link";
 import { StaffNotice } from "@/app/staff/connect-books-notice";
 import { cookies } from "next/headers";
 import { EventFields } from "@/app/staff/event-form";
+import { NotesSummary } from "@/app/staff/notes-summary";
 import { confirmDraft, reviseDraft, sendDraft } from "@/app/staff/quotes/actions";
-import { listItems, listLocations, type CateringResult } from "@/lib/catering-api";
+import { getMenuLists, listItems, listLocations, type CateringResult } from "@/lib/catering-api";
 import { proposalDocuments, type CateringDocumentInfo } from "@/lib/catering-ledger";
 import { getQuote } from "@/lib/catering-jobs";
 import { locationZones, toLocalInput } from "@/lib/local-time";
@@ -50,6 +51,8 @@ export async function QuoteDetail({
   const quote = await getQuote(session.accessToken, id);
   if (!quote.ok) return <p role="alert">GeekAPI refused the quote ({quote.status}): {quote.detail}</p>;
   const row = quote.value;
+  // The allergen list a dietary need can be tagged with (Sprint 2.5).
+  const menuLists = await getMenuLists(session.accessToken);
   const placeLocations = await listLocations(session.accessToken);
   if (!placeLocations.ok) return <p role="alert">GeekAPI refused the location list ({placeLocations.status}): {placeLocations.detail}</p>;
   const placeZones = locationZones(placeLocations.value);
@@ -105,7 +108,7 @@ export async function QuoteDetail({
         <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{clock(row.current.deliverByAt)}</span><span className="mt-1 block text-sm">Deliver by</span></p>
         <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{clock(row.current.serveEndAt)}</span><span className="mt-1 block text-sm">Serve ends</span></p>
       </div>
-      {row.current.dietaryNotes ? <p>{row.current.dietaryNotes}</p> : null}
+      <NotesSummary kitchenNote={row.current.dietaryNotes} notes={row.current.eventNotes} />
       <section className="flex flex-col gap-4">
         <SheetHeading>Menu</SheetHeading>
         <MenuLines lines={menu} />
@@ -138,6 +141,7 @@ export async function QuoteDetail({
         <input type="hidden" name="id" value={row.id} />
         <input type="hidden" name="version" value={row.current.version} />
         <EventFields
+        allergens={menuLists.ok ? menuLists.value.allergens : undefined}
           taxRatePpm={placeLocations.value.find((l) => l.id === row.locationId)?.taxRatePpm ?? null}
           items={items.value}
           selected={row.current.lines}
@@ -149,6 +153,7 @@ export async function QuoteDetail({
             serviceStyle: row.current.serviceStyle ?? undefined,
             venue: row.current.venue ?? undefined,
             dietaryNotes: row.current.dietaryNotes,
+            eventNotes: row.current.eventNotes,
             kitchenReadyAt: row.current.kitchenReadyAt ? toLocalInput(row.current.kitchenReadyAt, zone) : "",
             driverPickupAt: row.current.driverPickupAt ? toLocalInput(row.current.driverPickupAt, zone) : "",
             deliverByAt: row.current.deliverByAt ? toLocalInput(row.current.deliverByAt, zone) : "",

@@ -1,6 +1,6 @@
 import "server-only";
 import type { CateringItem } from "@/lib/catering-api";
-import type { CateringEventWrite } from "@/lib/catering-jobs";
+import type { CateringEventWrite, DietaryNeed, EventNotes } from "@/lib/catering-jobs";
 import { fromLocalInput, TIME_ZONE_MISSING } from "@/lib/local-time";
 
 const STATUSES = new Set(["included", "optional", "internal"]);
@@ -99,6 +99,28 @@ export function parseEvent(
       serveEndAt,
       lines,
       deliveryZoneId: zoneRaw || null,
+      eventNotes: parseNotes(form),
     },
   };
+}
+
+/** Notes by destination (Sprint 2.5). GeekAPI checks lengths and allergens again. */
+function parseNotes(form: FormData): EventNotes {
+  const note = (name: string) => String(form.get(name) ?? "").trim().slice(0, 2000) || null;
+  let needs: DietaryNeed[] = [];
+  try {
+    const raw = JSON.parse(String(form.get("dietaryNeeds") ?? "[]")) as unknown;
+    if (Array.isArray(raw)) {
+      needs = raw.slice(0, 100).flatMap((entry: Record<string, unknown>) => {
+        const need = typeof entry?.need === "string" ? entry.need.trim().slice(0, 200) : "";
+        const guests = Number(entry?.guests);
+        if (!need || !Number.isInteger(guests) || guests < 1) return [];
+        const allergen = typeof entry.allergen === "string" && /^[a-z_]{2,30}$/.test(entry.allergen) ? entry.allergen : null;
+        return [{ guests, need, allergen }];
+      });
+    }
+  } catch {
+    needs = [];
+  }
+  return { client: note("clientNote"), driver: note("driverNote"), internal: note("internalNote"), dietaryNeeds: needs };
 }

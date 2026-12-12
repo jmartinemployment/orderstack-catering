@@ -64,7 +64,10 @@ export async function KitchenBoard({
             <p className="mt-1 text-sm">
               {job.guestCount} guests, {job.serviceStyle.replaceAll("_", " ")}, {job.status.replaceAll("_", " ")}, deliver {when(job.deliverByAt, zoneOf(job.locationId), date)}
             </p>
-            {job.dietaryNotes ? <p className="mt-2 text-sm">{job.dietaryNotes}</p> : null}
+            {job.dietaryNotes ? <p className="mt-2 text-sm">Kitchen: {job.dietaryNotes}</p> : null}
+            {(job.dietaryNeeds ?? []).map((need, i) => (
+              <p key={i} className="mt-1 text-sm font-semibold text-[#8a2702]">{need.guests} {need.guests === 1 ? "guest" : "guests"}: {need.need}</p>
+            ))}
             {groups(job.tasks).map((group) => (
               <div key={group.station} className="mt-3">
                 <p className="text-sm font-medium">{group.station}</p>

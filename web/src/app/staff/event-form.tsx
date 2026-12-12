@@ -1,10 +1,11 @@
 import type { CateringDeliveryZone, CateringItem } from "@/lib/catering-api";
 import { dollars, SERVICE_STYLES as styles } from "@/lib/catering-api";
-import type { CateringLine } from "@/lib/catering-jobs";
+import type { CateringLine, EventNotes } from "@/lib/catering-jobs";
 import type { ClockRules } from "@/lib/clock-rules";
 import { ClockStrip } from "@/app/staff/clock-strip";
 import { CustomerPicker } from "@/app/staff/customer-picker";
 import { LineEditor } from "@/app/staff/line-editor";
+import { NotesFields } from "@/app/staff/notes-fields";
 import type { CateringCustomer } from "@/lib/catering-ledger";
 
 export function EventFields({
@@ -19,6 +20,7 @@ export function EventFields({
   customers,
   defaultCustomerId,
   taxRatePpm,
+  allergens,
 }: {
   items: CateringItem[];
   selected?: CateringLine[];
@@ -29,6 +31,7 @@ export function EventFields({
     serviceStyle?: string;
     venue?: string;
     dietaryNotes?: string | null;
+    eventNotes?: EventNotes | null;
     contactEmail?: string | null;
     contactPhone?: string | null;
     source?: string | null;
@@ -50,6 +53,8 @@ export function EventFields({
   defaultCustomerId?: string | null;
   /** The location's tax rate, for the line editor's footer (Sprint 2.4). */
   taxRatePpm?: number | null;
+  /** The business's allergen list, to tag a dietary need (Sprint 2.5). */
+  allergens?: { key: string; label: string }[];
 }) {
   return (
     <>
@@ -115,10 +120,7 @@ export function EventFields({
         Venue
         <input name="venue" required defaultValue={defaults?.venue ?? ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
       </label>
-      <label className="grid gap-1 text-sm">
-        Dietary notes
-        <input name="dietaryNotes" defaultValue={defaults?.dietaryNotes ?? ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
-      </label>
+      <NotesFields kitchenNote={defaults?.dietaryNotes} notes={defaults?.eventNotes} allergens={allergens} />
       {clockRules ? (
         <ClockStrip
           rules={clockRules}

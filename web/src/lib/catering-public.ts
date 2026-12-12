@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { GUEST_HOST_HEADER } from "@/lib/guest-host";
 import { oauthConfig } from "@/lib/env";
 import type { CateringDeliveryZone, CateringItem, CateringResult } from "@/lib/catering-api";
-import type { CateringLine } from "@/lib/catering-jobs";
+import type { CateringLine, DietaryNeed } from "@/lib/catering-jobs";
 
 export interface PublicProposal {
   proposalVersionId: string;
@@ -23,6 +23,9 @@ export interface PublicProposal {
   /** Frozen on the version when it was sent (1.6). */
   money: ProposalMoney | null;
   terms: string | null;
+  /** Sprint 2.5: the client note and the dietary needs; never the kitchen, driver or internal note. */
+  clientNote?: string | null;
+  dietaryNeeds?: DietaryNeed[] | null;
 }
 
 /** A sent proposal's money (1.6): food, delivery, tax at the frozen rate (null: no tax), total, and total per guest, in cents. */

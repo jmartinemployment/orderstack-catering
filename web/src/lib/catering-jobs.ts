@@ -50,6 +50,21 @@ export interface CateringJobSummary {
   locationId: string;
 }
 
+/** One allergen or dietary need (Sprint 2.5): how many guests, what they need, and the allergen when it is one. */
+export interface DietaryNeed {
+  guests: number;
+  need: string;
+  allergen: string | null;
+}
+
+/** Notes by destination (Sprint 2.5). The kitchen note is dietaryNotes. Internal prints nowhere. */
+export interface EventNotes {
+  client: string | null;
+  driver: string | null;
+  internal: string | null;
+  dietaryNeeds: DietaryNeed[];
+}
+
 export interface CateringJob extends CateringJobSummary {
   /** The job's Geek-Accounting customer (cus_...) and contact (cont_...), P2.3. */
   customerId: string | null;
@@ -63,6 +78,7 @@ export interface CateringJob extends CateringJobSummary {
   deliveryZoneId: string | null;
   deliveryZoneName: string | null;
   deliveryFeeCents: number;
+  eventNotes?: EventNotes | null;
 }
 
 export interface CateringQuoteSummary {
@@ -119,6 +135,7 @@ export interface CateringQuote {
     status: string;
     version: number;
     lines: CateringLine[];
+    eventNotes?: EventNotes | null;
   };
 }
 
@@ -143,6 +160,7 @@ export interface CateringEventWrite {
   serveEndAt: string;
   lines: CateringLineWrite[];
   deliveryZoneId: string | null;
+  eventNotes: EventNotes;
 }
 
 async function readDetail(response: Response): Promise<string> {

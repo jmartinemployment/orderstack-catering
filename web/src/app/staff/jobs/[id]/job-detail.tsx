@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { EventFields } from "@/app/staff/event-form";
+import { NotesSummary } from "@/app/staff/notes-summary";
 import { saveJob } from "@/app/staff/jobs/actions";
 import { sendInvoiceToBooks, sendPaymentAgain, takeDeposit, voidDeposit } from "@/app/staff/jobs/money-actions";
-import { clockRulesFor, dollars, listLocations, listZones } from "@/lib/catering-api";
+import { clockRulesFor, dollars, getMenuLists, listLocations, listZones } from "@/lib/catering-api";
 import { jobBooks, jobDocuments, jobMoney, type CateringPayment } from "@/lib/catering-ledger";
 import { getJob } from "@/lib/catering-jobs";
 import { locationZones, toLocalInput } from "@/lib/local-time";
@@ -42,6 +43,8 @@ export async function JobDetail({
   if (!session) return <p>No staff session on this request.</p>;
   const job = await getJob(session.accessToken, id);
   if (!job.ok) return <p role="alert">GeekAPI refused the job ({job.status}): {job.detail}</p>;
+  // The allergen list a dietary need can be tagged with (Sprint 2.5).
+  const menuLists = await getMenuLists(session.accessToken);
   const money = await jobMoney(session.accessToken, id);
   const documents = await jobDocuments(session.accessToken, id);
   const books = await jobBooks(session.accessToken, id);
@@ -73,7 +76,7 @@ export async function JobDetail({
         <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.deliverByAt, zone, day)}</span><span className="mt-1 block text-sm">Deliver by</span></p>
         <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.serveEndAt, zone, day)}</span><span className="mt-1 block text-sm">Serve ends</span></p>
       </div>
-      {row.dietaryNotes ? <p>{row.dietaryNotes}</p> : null}
+      <NotesSummary kitchenNote={row.dietaryNotes} notes={row.eventNotes} />
       {row.customerId ? (
         <p>
           <Link href={`/accounts/${row.customerId}`} className="font-semibold text-[#0B162A] no-underline">
@@ -204,6 +207,7 @@ export async function JobDetail({
           </select>
         </label>
         <EventFields
+        allergens={menuLists.ok ? menuLists.value.allergens : undefined}
           items={[]}
           eventOnly
           clockRules={clockRules}
@@ -215,6 +219,7 @@ export async function JobDetail({
             serviceStyle: row.serviceStyle,
             venue: row.venue,
             dietaryNotes: row.dietaryNotes,
+            eventNotes: row.eventNotes,
             deliveryZoneId: row.deliveryZoneId,
             kitchenReadyAt: toLocalInput(row.kitchenReadyAt, zone),
             driverPickupAt: toLocalInput(row.driverPickupAt, zone),

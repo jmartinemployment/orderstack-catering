@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { LocationChoice } from "@/app/staff/location-choice";
 import { EventFields } from "@/app/staff/event-form";
 import { createPhoneJob } from "@/app/staff/jobs/actions";
-import { clockRulesFor, formatTaxPercent, listItems, listLocations, listZones, chooseLocation } from "@/lib/catering-api";
+import { clockRulesFor, formatTaxPercent, getMenuLists, listItems, listLocations, listZones, chooseLocation } from "@/lib/catering-api";
 import type { CateringLine } from "@/lib/catering-jobs";
 import { todayIn } from "@/lib/local-time";
 import { addDays } from "@/app/staff/staff-format";
@@ -24,6 +24,8 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<{ not
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   // Every order is for a customer in the business's Geek-Accounting workspace (P2.3).
+  // The allergen list a dietary need can be tagged with (Sprint 2.5).
+  const menuLists = await getMenuLists(session.accessToken);
   const connected = await customersConnected(session.accessToken);
   if (!connected.ok) return <p role="alert">GeekAPI refused the customer check ({connected.status}): {connected.detail}</p>;
   if (!connected.value) return <p role="status"><ConnectBooksLink /></p>;
@@ -58,6 +60,7 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<{ not
       <p className="text-sm">{location.taxRatePpm == null ? "No tax rate is set for this location." : `Location tax ${formatTaxPercent(location.taxRatePpm)}%.`}</p>
       {!zones.ok ? <p role="alert">GeekAPI refused the zones ({zones.status}): {zones.detail}</p> : null}
       <EventFields
+        allergens={menuLists.ok ? menuLists.value.allergens : undefined}
         taxRatePpm={location.taxRatePpm}
         items={items.value}
         zones={zones.ok ? zones.value : []}

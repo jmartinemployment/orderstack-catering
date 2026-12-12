@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { LocationChoice } from "@/app/staff/location-choice";
 import { EventFields } from "@/app/staff/event-form";
 import { createDraftQuote } from "@/app/staff/quotes/actions";
-import { listItems, listLocations, chooseLocation } from "@/lib/catering-api";
+import { getMenuLists, listItems, listLocations, chooseLocation } from "@/lib/catering-api";
 import type { CateringLine } from "@/lib/catering-jobs";
 import { todayIn } from "@/lib/local-time";
 import { addDays } from "@/app/staff/staff-format";
@@ -24,6 +24,8 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   // A quote for someone new is a lead and needs no Geek-Accounting; choosing an existing customer does (P2.3).
+  // The allergen list a dietary need can be tagged with (Sprint 2.5).
+  const menuLists = await getMenuLists(session.accessToken);
   const connected = await customersConnected(session.accessToken);
   const customers = connected.ok && connected.value ? await listCustomers(session.accessToken) : null;
   const locations = await listLocations(session.accessToken);
@@ -54,6 +56,7 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
         <p className="text-sm">This quote stays a lead. Sending or confirming it needs Geek-Accounting, where it becomes a customer.</p>
       )}
       <EventFields
+        allergens={menuLists.ok ? menuLists.value.allergens : undefined}
         taxRatePpm={location.taxRatePpm}
         items={items.value}
         includeContactSource

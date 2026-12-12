@@ -1,4 +1,5 @@
 import "server-only";
+import type { DietaryNeed } from "@/lib/catering-jobs";
 import { businessHeader } from "@/lib/active-business";
 import { oauthConfig } from "@/lib/env";
 import type { CateringResult } from "@/lib/catering-api";
@@ -55,6 +56,7 @@ export interface CateringKitchenStop {
   dietaryNotes: string | null;
   tasks: CateringKitchenTask[];
   locationId: string;
+  dietaryNeeds?: DietaryNeed[] | null;
 }
 
 export interface CateringDeliveryProof {
@@ -81,6 +83,8 @@ export interface CateringDriverStop {
   lines: CateringLine[];
   proof: CateringDeliveryProof | null;
   locationId: string;
+  /** The driver and setup note (Sprint 2.5). */
+  driverNote?: string | null;
 }
 
 async function call<T>(path: string, accessToken: string, init?: RequestInit): Promise<CateringResult<T>> {

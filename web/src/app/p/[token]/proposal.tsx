@@ -43,6 +43,18 @@ export async function Proposal({
         </div>
       </header>
 
+      {row.clientNote ? <p className="whitespace-pre-line">{row.clientNote}</p> : null}
+      {row.dietaryNeeds && row.dietaryNeeds.length > 0 ? (
+        <section>
+          <p className="text-sm opacity-80">Allergens and dietary needs</p>
+          <ul className="text-sm">
+            {row.dietaryNeeds.map((need, i) => (
+              <li key={i}>{need.guests} {need.guests === 1 ? "guest" : "guests"}: {need.need}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <table className="w-full text-left tabular-nums">
         <thead className="text-sm opacity-80">
           <tr>

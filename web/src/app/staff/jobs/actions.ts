@@ -50,6 +50,7 @@ export async function saveJob(form: FormData) {
     guestCount: parsed.value.guestCount,
     venue: parsed.value.venue,
     dietaryNotes: parsed.value.dietaryNotes,
+    eventNotes: parsed.value.eventNotes,
     kitchenReadyAt: parsed.value.kitchenReadyAt,
     driverPickupAt: parsed.value.driverPickupAt,
     deliverByAt: parsed.value.deliverByAt,
