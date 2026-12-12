@@ -100,6 +100,7 @@ export function parseEvent(
       lines,
       deliveryZoneId: zoneRaw || null,
       eventNotes: parseNotes(form),
+      overrideReason: blank("overrideReason")?.slice(0, 500) ?? null,
     },
   };
 }

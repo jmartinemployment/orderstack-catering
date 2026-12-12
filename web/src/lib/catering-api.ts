@@ -10,6 +10,8 @@ export interface CateringLocation {
   name: string;
   taxRatePpm: number | null;
   dailyGuestCap: number | null;
+  /** Jobs per local day before the capacity meter warns (Sprint 2.6); null is no cap. */
+  dailyJobCap?: number | null;
   version: number;
   /** IANA zone (1.1); null until set, and then no times are shown for the location. */
   timeZone: string | null;
@@ -118,7 +120,7 @@ export async function updateLocation(
   accessToken: string,
   id: string,
   version: number,
-  write: { taxRatePpm: number | null; dailyGuestCap: number | null; timeZone: string | null; quoteReplyTime: string },
+  write: { taxRatePpm: number | null; dailyGuestCap: number | null; dailyJobCap: number | null; timeZone: string | null; quoteReplyTime: string },
 ): Promise<CateringResult<CateringLocation>> {
   const response = await geekApi(`/api/catering/locations/${id}`, accessToken, {
     method: "PUT",
@@ -249,7 +251,7 @@ export async function deleteZone(accessToken: string, id: string): Promise<Cater
 
 export function parseLocationWrite(
   form: FormData,
-): { ok: true; value: { taxRatePpm: number | null; dailyGuestCap: number | null; timeZone: string | null; quoteReplyTime: string } } | { ok: false; detail: string } {
+): { ok: true; value: { taxRatePpm: number | null; dailyGuestCap: number | null; dailyJobCap: number | null; timeZone: string | null; quoteReplyTime: string } } | { ok: false; detail: string } {
   const tax = taxPpm(String(form.get("taxPercent") ?? ""));
   if (typeof tax === "string") return { ok: false, detail: tax };
   // 1.5: empty clears the promise, and /quote then promises no time.
@@ -259,9 +261,13 @@ export function parseLocationWrite(
   if (zoneRaw && !isTimeZone(zoneRaw)) return { ok: false, detail: "Choose a time zone from the list, such as America/New_York." };
   const timeZone = zoneRaw || null;
   const capRaw = String(form.get("dailyGuestCap") ?? "").trim();
-  if (!capRaw) return { ok: true, value: { taxRatePpm: tax, dailyGuestCap: null, timeZone, quoteReplyTime } };
-  if (!/^[1-9]\d*$/.test(capRaw)) return { ok: false, detail: "A daily guest cap is a positive whole number, or empty." };
-  return { ok: true, value: { taxRatePpm: tax, dailyGuestCap: Number(capRaw), timeZone, quoteReplyTime } };
+  if (capRaw && !/^[1-9]\d*$/.test(capRaw)) return { ok: false, detail: "A daily guest cap is a positive whole number, or empty." };
+  const jobCapRaw = String(form.get("dailyJobCap") ?? "").trim();
+  if (jobCapRaw && !/^[1-9]\d*$/.test(jobCapRaw)) return { ok: false, detail: "A daily job cap is a positive whole number, or empty." };
+  return {
+    ok: true,
+    value: { taxRatePpm: tax, dailyGuestCap: capRaw ? Number(capRaw) : null, dailyJobCap: jobCapRaw ? Number(jobCapRaw) : null, timeZone, quoteReplyTime },
+  };
 }
 
 export function parseZoneWrite(

@@ -161,6 +161,8 @@ export interface CateringEventWrite {
   lines: CateringLineWrite[];
   deliveryZoneId: string | null;
   eventNotes: EventNotes;
+  /** Sprint 2.6: why a phone order continues past its warnings; kept with revision 1. */
+  overrideReason?: string | null;
 }
 
 async function readDetail(response: Response): Promise<string> {
@@ -193,6 +195,37 @@ export async function listJobs(accessToken: string, status?: string, channel?: s
   const suffix = query.toString();
   const path = suffix ? `/api/catering/jobs?${suffix}` : "/api/catering/jobs";
   return call<CateringJobSummary[]>(accessToken, path);
+}
+
+/** A location's day against its caps (Sprint 2.6). */
+export interface CateringCapacity {
+  locationId: string;
+  date: string;
+  guests: number;
+  guestCap: number | null;
+  jobs: number;
+  jobCap: number | null;
+}
+
+/** Guests and jobs due on the location's local day (yyyy-mm-dd), against its caps. */
+export async function getCapacity(accessToken: string, locationId: string, date: string): Promise<CateringResult<CateringCapacity>> {
+  if (await sampleOn()) {
+    const due = sampleJobList().filter((job) => job.locationId === locationId && job.status !== "cancelled" && job.deliverByAt.slice(0, 10) === date);
+    return { ok: true, value: { locationId, date, guests: due.reduce((sum, job) => sum + job.guestCount, 0), guestCap: 250, jobs: due.length, jobCap: 12 } };
+  }
+  return call<CateringCapacity>(accessToken, `/api/catering/capacity?locationId=${encodeURIComponent(locationId)}&date=${encodeURIComponent(date)}`);
+}
+
+/** A customer's most recent order and their order count, for "Reorder" (Sprint 2.6). 404 when they have none. */
+export async function getLastOrder(accessToken: string, customerId: string): Promise<CateringResult<{ job: CateringJob; jobCount: number }>> {
+  if (await sampleOn()) {
+    const mine = sampleJobList()
+      .map((summary) => sampleJob(summary.id))
+      .flatMap((found) => (found.ok && found.value.customerId === customerId && found.value.status !== "cancelled" ? [found.value] : []))
+      .sort((a, b) => b.deliverByAt.localeCompare(a.deliverByAt));
+    return mine[0] ? { ok: true, value: { job: mine[0], jobCount: mine.length } } : { ok: false, status: 404, detail: "This customer has no earlier order." };
+  }
+  return call<{ job: CateringJob; jobCount: number }>(accessToken, `/api/catering/customers/${encodeURIComponent(customerId)}/last-order`);
 }
 
 export async function getJob(accessToken: string, id: string) {

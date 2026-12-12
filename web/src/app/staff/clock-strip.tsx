@@ -26,12 +26,16 @@ export function ClockStrip({
   initial,
   initialStyle,
   initialZoneId,
+  foldable = false,
 }: {
   rules: ClockRules;
   initial: ClockValues;
   initialStyle: string;
   initialZoneId: string | null;
+  /** The phone order (Sprint 2.6): staff type only deliver-by; the other three fold away until opened. */
+  foldable?: boolean;
 }) {
+  const [unfolded, setUnfolded] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const [context, setContext] = useState({ serviceStyle: initialStyle, deliveryZoneId: initialZoneId });
   const [handSet, setHandSet] = useState<Set<ClockName>>(
@@ -70,12 +74,28 @@ export function ClockStrip({
     setValues((current) => deriveClocks({ ...current, [name]: value }, next, { rules, ...context }));
   };
 
+  // A clock the rules could not derive (a rule not set yet) is never hidden: it has to be typed.
+  const missing = !!values.deliverByAt && order.some(({ name }) => !values[name]);
+  const open = !foldable || unfolded || missing;
+  const time = (value: string) => (value ? value.slice(11, 16) : "not set");
+
   return (
     <div ref={box} className="grid gap-3 sm:grid-cols-4" role="group" aria-label="Clocks">
+      {foldable ? (
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setUnfolded(!unfolded)}
+          className="text-left text-sm sm:col-span-4"
+        >
+          Clocks {open ? "▾" : "▸"} Kitchen ready {time(values.kitchenReadyAt)} · Driver pickup {time(values.driverPickupAt)} · Serve end {time(values.serveEndAt)}
+        </button>
+      ) : null}
       {order.map(({ name, label }) => {
         const byHand = name !== "deliverByAt" && handSet.has(name as ClockName);
+        const hidden = !open && name !== "deliverByAt";
         return (
-          <label key={name} className="grid gap-1 text-sm">
+          <label key={name} className={`grid gap-1 text-sm ${hidden ? "hidden" : ""}`}>
             <span className="flex items-center gap-2">
               {label}
               {byHand ? (
@@ -88,7 +108,7 @@ export function ClockStrip({
             <input
               name={name}
               type="datetime-local"
-              required
+              required={!hidden}
               value={values[name]}
               onChange={(event) => change(name, event.target.value)}
               className="h-10 rounded border border-black/10 px-2 dark:border-white/15"

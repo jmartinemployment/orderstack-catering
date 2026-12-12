@@ -190,6 +190,11 @@ export function LineEditor({
     })),
   );
 
+  // Tell the rest of the form the lines changed (the phone order's warnings follow them, Sprint 2.6).
+  useEffect(() => {
+    root.current?.dispatchEvent(new Event("change", { bubbles: true }));
+  }, [payload]);
+
   const searchKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Enter") return;
     event.preventDefault(); // Enter adds the top match; it never submits the form.

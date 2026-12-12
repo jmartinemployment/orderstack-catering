@@ -192,6 +192,10 @@ export async function SettingsFacts({
                 <input name="dailyGuestCap" defaultValue={location.dailyGuestCap ?? ""} inputMode="numeric" className="h-10 rounded border border-black/10 px-2" />
               </label>
               <label className="grid gap-1 text-sm">
+                Daily job cap
+                <input name="dailyJobCap" defaultValue={location.dailyJobCap ?? ""} inputMode="numeric" className="h-10 rounded border border-black/10 px-2" />
+              </label>
+              <label className="grid gap-1 text-sm">
                 Quote reply time
                 <input
                   name="quoteReplyTime"
