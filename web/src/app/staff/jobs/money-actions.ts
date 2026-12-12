@@ -2,7 +2,8 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { recordPayment, sendJobInvoiceToBooks, voidPayment } from "@/lib/catering-ledger";
+import { CONNECT_FIRST } from "@/lib/catering-api";
+import { recordPayment, sendJobInvoiceToBooks, sendPaymentToBooks, voidPayment } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 
 function notice(id: string, message: string): never {
@@ -38,6 +39,18 @@ export async function voidDeposit(form: FormData) {
   const saved = await voidPayment(session.accessToken, paymentId, reason);
   if (!saved.ok) notice(jobId, `GeekAPI refused the void (${saved.status}): ${saved.detail}`);
   notice(jobId, "The payment is void. It is still on the job.");
+}
+
+/** Sends a payment Geek-Accounting does not have yet (P2.4). */
+export async function sendPaymentAgain(form: FormData) {
+  const jobId = String(form.get("jobId") ?? "");
+  const paymentId = String(form.get("paymentId") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(jobId) || !/^[0-9a-f-]{36}$/i.test(paymentId)) redirect("/jobs");
+  const session = await readSession(await cookies());
+  if (!session) notice(jobId, "The staff session is missing. Sign in again.");
+  const sent = await sendPaymentToBooks(session.accessToken, jobId, paymentId);
+  if (!sent.ok) notice(jobId, sent.status === 412 ? CONNECT_FIRST : `Geek-Accounting did not take the payment (${sent.status}): ${sent.detail}`);
+  notice(jobId, sent.value.accountGoUnappliedCents ? "The payment is a customer advance in Geek-Accounting, applied once the invoice is issued." : "The payment is in Geek-Accounting and applied to the invoice.");
 }
 
 export async function sendInvoiceToBooks(form: FormData) {

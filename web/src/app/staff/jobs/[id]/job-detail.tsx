@@ -2,9 +2,9 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { EventFields } from "@/app/staff/event-form";
 import { saveJob } from "@/app/staff/jobs/actions";
-import { sendInvoiceToBooks, takeDeposit, voidDeposit } from "@/app/staff/jobs/money-actions";
+import { sendInvoiceToBooks, sendPaymentAgain, takeDeposit, voidDeposit } from "@/app/staff/jobs/money-actions";
 import { clockRulesFor, dollars, listLocations, listZones } from "@/lib/catering-api";
-import { jobBooks, jobDocuments, jobMoney } from "@/lib/catering-ledger";
+import { jobBooks, jobDocuments, jobMoney, type CateringPayment } from "@/lib/catering-ledger";
 import { getJob } from "@/lib/catering-jobs";
 import { locationZones, toLocalInput } from "@/lib/local-time";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
@@ -15,6 +15,19 @@ import type { CateringLine } from "@/lib/catering-jobs";
 
 // Delivered and Completed are set by the system (1.3), so they are not offered; a job already in one keeps it listed.
 const statuses = ["draft", "confirmed", "in_production", "out_for_delivery", "cancelled"];
+
+/**
+ * Where a payment stands (P2.4): a customer advance in Geek-Accounting until the job's invoice is issued, then applied to it. A
+ * payment in Geek-Accounting is reversed there, so only one catering alone holds offers Void.
+ */
+function paymentState(payment: CateringPayment, booksConnected: boolean): string {
+  if (payment.voidedAt) return `Voided${payment.voidReason ? `, ${payment.voidReason}` : ""}`;
+  if (!payment.accountGoReceiptId) return booksConnected ? "Not in Geek-Accounting yet" : "Recorded";
+  if (payment.accountGoUnappliedCents) {
+    return `Customer advance in Geek-Accounting; $${dollars(payment.accountGoUnappliedCents)} is applied once the invoice is issued`;
+  }
+  return "In Geek-Accounting, applied to the invoice";
+}
 
 function menuRows(lines: CateringLine[]) {
   return lines.map((line) => ({
@@ -43,6 +56,7 @@ export async function JobDetail({
   const money = await jobMoney(session.accessToken, id);
   const documents = await jobDocuments(session.accessToken, id);
   const books = await jobBooks(session.accessToken, id);
+  const booksConnected = books.ok && books.value.connected;
   const row = job.value;
   const placeLocations = await listLocations(session.accessToken);
   if (!placeLocations.ok) return <p role="alert">GeekAPI refused the location list ({placeLocations.status}): {placeLocations.detail}</p>;
@@ -103,9 +117,14 @@ export async function JobDetail({
                   <li key={payment.id} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-3">
                     <span>
                       <span className="block font-semibold text-[#0B162A]">{words(payment.purpose)}</span>
-                      <span className="mt-1 block text-sm">
-                        {payment.voidedAt ? `Voided${payment.voidReason ? `, ${payment.voidReason}` : ""}` : "Applied"}
-                      </span>
+                      <span className="mt-1 block text-sm">{paymentState(payment, booksConnected)}</span>
+                      {!payment.voidedAt && !payment.accountGoReceiptId && booksConnected ? (
+                        <form action={sendPaymentAgain} className="mt-1">
+                          <input type="hidden" name="jobId" value={row.id} />
+                          <input type="hidden" name="paymentId" value={payment.id} />
+                          <button type="submit" className="text-sm font-semibold text-[#0B162A]">Send to Geek-Accounting</button>
+                        </form>
+                      ) : null}
                     </span>
                     <span className="font-semibold text-[#0B162A]">${dollars(payment.amountCents)}</span>
                   </li>
@@ -120,7 +139,7 @@ export async function JobDetail({
               </label>
               <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Record deposit</button>
             </form>
-            {money.value.payments.filter((payment) => !payment.voidedAt).map((payment) => (
+            {money.value.payments.filter((payment) => !payment.voidedAt && !payment.accountGoReceiptId).map((payment) => (
               <form key={payment.id} action={voidDeposit} className="flex flex-wrap items-end gap-3">
                 <input type="hidden" name="jobId" value={row.id} />
                 <input type="hidden" name="paymentId" value={payment.id} />

@@ -71,6 +71,10 @@ export interface CateringPayment {
   purpose: string;
   voidedAt: string | null;
   voidReason: string | null;
+  /** The payment's receipt in Geek-Accounting, credited to the customer's advances (P2.4); null until it is sent. */
+  accountGoReceiptId?: string | null;
+  /** How much of that receipt is not applied to an invoice yet. */
+  accountGoUnappliedCents?: number | null;
 }
 
 export interface CateringJobMoney {
@@ -170,6 +174,11 @@ export function recordPayment(accessToken: string, id: string, amountCents: numb
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ amountCents, purpose }),
   });
+}
+
+/** Sends a payment that has not reached Geek-Accounting again, and applies it if the job's invoice is issued (P2.4). */
+export function sendPaymentToBooks(accessToken: string, jobId: string, paymentId: string) {
+  return call<CateringPayment>(`/api/catering/jobs/${jobId}/payments/${paymentId}/books`, accessToken, { method: "POST" });
 }
 
 export function voidPayment(accessToken: string, id: string, reason: string) {
