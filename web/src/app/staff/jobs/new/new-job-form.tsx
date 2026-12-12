@@ -54,13 +54,13 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<{ not
         clockRules={clockRulesFor(location, zones.ok ? zones.value : [])}
         selected={selected}
         defaults={demo ? {
-          accountName: "Kendall dining room",
+          accountName: "Westchester Dental Group",
           contactName: "Host stand",
-          contactEmail: "host@taipa.example",
+          contactEmail: "office@westchester-dental.example",
           contactPhone: "305-555-0148",
           guestCount: 12,
           serviceStyle: "drop_off",
-          venue: "Taipa Kendall, West Kendall",
+          venue: "West Kitchen, Westchester",
           dietaryNotes: "No raw onion.",
           deliveryZoneId: zoneId,
           kitchenReadyAt: demoClock(location.timeZone, 1, "11:30"),

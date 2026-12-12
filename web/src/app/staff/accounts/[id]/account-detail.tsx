@@ -61,14 +61,14 @@ export async function AccountDetail({
         </form>
       </section>
       <section className="flex flex-col gap-4">
-        <SheetHeading>Geek Accounting</SheetHeading>
+        <SheetHeading>Geek-Accounting</SheetHeading>
         {row.accountGoCustomerId ? (
-          <p>This account bills to Geek Accounting customer <span className="font-semibold text-[#0B162A]">{row.accountGoCustomerId}</span>.</p>
+          <p>This account bills to Geek-Accounting customer <span className="font-semibold text-[#0B162A]">{row.accountGoCustomerId}</span>.</p>
         ) : (
           <form action={linkToBooks} className="flex flex-col gap-2">
             <input type="hidden" name="id" value={row.id} />
-            <p className="text-sm">This account is not a Geek Accounting customer yet. Sending a job&apos;s invoice also creates it.</p>
-            <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A] w-fit">Create the customer in Geek Accounting</button>
+            <p className="text-sm">This account is not a Geek-Accounting customer yet. Sending a job&apos;s invoice also creates it.</p>
+            <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A] w-fit">Create the customer in Geek-Accounting</button>
           </form>
         )}
       </section>

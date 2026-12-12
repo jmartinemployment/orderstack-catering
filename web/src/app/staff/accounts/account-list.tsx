@@ -41,13 +41,13 @@ export async function AccountList() {
         </ul>
       )}
       {books.kind === "error" ? (
-        <p role="alert">Geek Accounting refused the books: {books.detail}</p>
+        <p role="alert">Geek-Accounting refused the books: {books.detail}</p>
       ) : null}
       {books.kind === "ok" ? (
         <section className="flex flex-col gap-6">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <SheetHeading>Geek Accounting</SheetHeading>
+              <SheetHeading>Geek-Accounting</SheetHeading>
               <p className="mt-1 text-sm">
                 Signed in as {books.value.email} on {books.value.companyName}.
               </p>

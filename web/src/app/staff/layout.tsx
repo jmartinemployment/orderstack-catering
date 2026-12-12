@@ -10,7 +10,7 @@ async function SampleBanner() {
   if ((await viewMode()) !== "demo") return null;
   return (
     <p className="border-b border-black/10 bg-[#023059] px-6 py-3 text-sm text-white lg:px-10">
-      Signed in as Demo. Taipa Kendall and Taipa Coral Gables are populated on this login. Saves stay off the live kitchen.
+      Signed in as Demo. Brickell Table Catering, a made-up caterer, is populated on this login with its West Kitchen and Downtown Kitchen. Saves stay off the live kitchen.
     </p>
   );
 }

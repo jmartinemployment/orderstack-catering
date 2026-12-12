@@ -46,7 +46,7 @@ export async function sendInvoiceToBooks(form: FormData) {
   const session = await readSession(await cookies());
   if (!session) notice(id, "The staff session is missing. Sign in again.");
   const sent = await sendJobInvoiceToBooks(session.accessToken, id);
-  if (!sent.ok) notice(id, `Geek Accounting did not take the invoice (${sent.status}): ${sent.detail}`);
+  if (!sent.ok) notice(id, `Geek-Accounting did not take the invoice (${sent.status}): ${sent.detail}`);
   const label = sent.value.accountGoNumber ?? sent.value.accountGoId;
-  notice(id, `Draft invoice ${label} is in Geek Accounting for revision ${sent.value.revision}. Issue it there.`);
+  notice(id, `Draft invoice ${label} is in Geek-Accounting for revision ${sent.value.revision}. Issue it there.`);
 }

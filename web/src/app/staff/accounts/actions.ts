@@ -42,6 +42,6 @@ export async function linkToBooks(form: FormData) {
   const session = await readSession(await cookies());
   if (!session) notice(id, "The staff session is missing. Sign in again.");
   const linked = await linkAccountToBooks(session.accessToken, id);
-  if (!linked.ok) notice(id, `Geek Accounting did not take the customer (${linked.status}): ${linked.detail}`);
-  notice(id, `This account bills to Geek Accounting customer ${linked.value.accountGoCustomerId ?? ""}.`.trim());
+  if (!linked.ok) notice(id, `Geek-Accounting did not take the customer (${linked.status}): ${linked.detail}`);
+  notice(id, `This account bills to Geek-Accounting customer ${linked.value.accountGoCustomerId ?? ""}.`.trim());
 }

@@ -11,7 +11,7 @@ const locations: CateringLocation[] = taipaDemo.locations.map((location) => ({
   id: location.id,
   name: location.name,
   taxRatePpm: location.taxRatePpm && location.taxRatePpm > 0 ? location.taxRatePpm : 70000,
-  dailyGuestCap: location.name.includes("Kendall") ? 200 : 120,
+  dailyGuestCap: location.name.includes("West") ? 200 : 120,
   version: 1,
   timeZone: DEMO_ZONE,
   loadingBufferMinutes: 15,
@@ -20,16 +20,16 @@ const locations: CateringLocation[] = taipaDemo.locations.map((location) => ({
 }));
 
 const locationName = new Map(locations.map((location) => [location.id, location.name]));
-const kendallId = taipaDemo.locations.find((location) => location.name.includes("Kendall"))?.id ?? taipaDemo.locations[0].id;
-const gablesId = taipaDemo.locations.find((location) => location.name.includes("Coral"))?.id ?? kendallId;
+const westId = taipaDemo.locations.find((location) => location.name.includes("West"))?.id ?? taipaDemo.locations[0].id;
+const downtownId = taipaDemo.locations.find((location) => location.name.includes("Downtown"))?.id ?? westId;
 
-function gablesItemId(id: string): string {
+function downtownItemId(id: string): string {
   return `${id.slice(0, 14)}a${id.slice(15)}`;
 }
 
 type MenuCard = { id: string; locationId: string; name: string; category: string; unitPriceCents: number };
 
-const kendallCards: MenuCard[] = taipaDemo.items
+const westCards: MenuCard[] = taipaDemo.items
   .filter((item) => item.name.trim().length > 0 && item.unitPriceCents > 0)
   .map((item) => ({
     id: item.id,
@@ -40,8 +40,8 @@ const kendallCards: MenuCard[] = taipaDemo.items
   }));
 
 const menuCards: MenuCard[] = [
-  ...kendallCards,
-  ...kendallCards.map((item) => ({ ...item, id: gablesItemId(item.id), locationId: gablesId })),
+  ...westCards,
+  ...westCards.map((item) => ({ ...item, id: downtownItemId(item.id), locationId: downtownId })),
 ];
 
 function isDrink(category: string): boolean {
@@ -62,17 +62,17 @@ const items: CateringItem[] = menuCards.map((item) => ({
 }));
 
 const accounts: CateringAccount[] = [
-  { id: "a1111111-1111-4111-8111-111111111111", locationId: kendallId, name: "Kendall dining room", billingEmail: "dining@taipa.example", terms: "Due when the table closes.", creditLimitCents: 250000, taxExempt: false, taxCertificate: "FL-12-44811", taxCertificateExpiresOn: "2027-12-31" },
-  { id: "a2222222-2222-4222-8222-222222222222", locationId: kendallId, name: "Kendall pickup counter", billingEmail: "pickup@taipa.example", terms: "Paid when the order is placed.", creditLimitCents: 50000, taxExempt: false, taxCertificate: "FL-12-44812", taxCertificateExpiresOn: "2027-06-30" },
-  { id: "a3333333-3333-4333-8333-333333333333", locationId: kendallId, name: "Kendall delivery", billingEmail: "delivery@taipa.example", terms: "Paid before the driver leaves.", creditLimitCents: 75000, taxExempt: true, taxCertificate: "FL-12-44821", taxCertificateExpiresOn: "2027-12-31" },
-  { id: "a4444444-4444-4444-8444-444444444444", locationId: gablesId, name: "Coral Gables dining room", billingEmail: "gables@taipa.example", terms: "Due when the table closes.", creditLimitCents: 200000, taxExempt: false, taxCertificate: "FL-12-44831", taxCertificateExpiresOn: "2027-09-30" },
+  { id: "a1111111-1111-4111-8111-111111111111", locationId: westId, name: "Westchester Dental Group", billingEmail: "office@westchester-dental.example", terms: "Due when the table closes.", creditLimitCents: 250000, taxExempt: false, taxCertificate: "FL-12-44811", taxCertificateExpiresOn: "2027-12-31" },
+  { id: "a2222222-2222-4222-8222-222222222222", locationId: westId, name: "Hammocks Youth Soccer", billingEmail: "team@hammocks-soccer.example", terms: "Paid when the order is placed.", creditLimitCents: 50000, taxExempt: false, taxCertificate: "FL-12-44812", taxCertificateExpiresOn: "2027-06-30" },
+  { id: "a3333333-3333-4333-8333-333333333333", locationId: westId, name: "Bird Road Realty", billingEmail: "events@birdroad-realty.example", terms: "Paid before the driver leaves.", creditLimitCents: 75000, taxExempt: true, taxCertificate: "FL-12-44821", taxCertificateExpiresOn: "2027-12-31" },
+  { id: "a4444444-4444-4444-8444-444444444444", locationId: downtownId, name: "Brickell Law Partners", billingEmail: "events@brickell-law.example", terms: "Due when the table closes.", creditLimitCents: 200000, taxExempt: false, taxCertificate: "FL-12-44831", taxCertificateExpiresOn: "2027-09-30" },
 ];
 
 const zones: CateringDeliveryZone[] = [
-  { id: "b1111111-1111-4111-8111-111111111111", locationId: kendallId, name: "West Kendall", minimumSubtotalCents: 2500, feeCents: 500, travelMinutes: 20, postalCodes: ["33183", "33186", "33193"] },
-  { id: "b2222222-2222-4222-8222-222222222222", locationId: kendallId, name: "The Hammocks", minimumSubtotalCents: 4000, feeCents: 800, travelMinutes: 30, postalCodes: ["33196"] },
-  { id: "b3333333-3333-4333-8333-333333333333", locationId: gablesId, name: "Coral Gables", minimumSubtotalCents: 2500, feeCents: 500, travelMinutes: 15, postalCodes: ["33134", "33146"] },
-  { id: "b4444444-4444-4444-8444-444444444444", locationId: gablesId, name: "Coconut Grove", minimumSubtotalCents: 4000, feeCents: 800, travelMinutes: 25, postalCodes: ["33133"] },
+  { id: "b1111111-1111-4111-8111-111111111111", locationId: westId, name: "Westchester", minimumSubtotalCents: 2500, feeCents: 500, travelMinutes: 20, postalCodes: ["33155", "33165", "33174"] },
+  { id: "b2222222-2222-4222-8222-222222222222", locationId: westId, name: "The Hammocks", minimumSubtotalCents: 4000, feeCents: 800, travelMinutes: 30, postalCodes: ["33196"] },
+  { id: "b3333333-3333-4333-8333-333333333333", locationId: downtownId, name: "Brickell", minimumSubtotalCents: 2500, feeCents: 500, travelMinutes: 15, postalCodes: ["33129", "33130", "33131"] },
+  { id: "b4444444-4444-4444-8444-444444444444", locationId: downtownId, name: "Coconut Grove", minimumSubtotalCents: 4000, feeCents: 800, travelMinutes: 25, postalCodes: ["33133"] },
 ];
 
 /** A demo clock: <paramref name="offset"/> days from today in Miami, at <paramref name="clock"/> Miami time. */
@@ -133,17 +133,38 @@ function documentId(seed: string): string {
   return `${raw.slice(0, 8)}-${raw.slice(8, 12)}-4${raw.slice(13, 16)}-a${raw.slice(17, 20)}-${raw.slice(20, 32)}`;
 }
 
+// Made-up people and places for the demo caterer (1.7). The streets are invented; none is a real client or address.
+const demoContacts = ["Marisol Vega", "Daniel Okafor", "Priya Raman", "Tomás Herrera", "Lena Fischer", "Andre Baptiste", "Sofia Castillo", "Kevin Tran"];
+const demoVenues = ["Harbor Room", "Palm Court Hall", "Sunset Terrace", "Bayfront Studio", "Orchid Pavilion"];
+const demoAddresses: Record<string, string[]> = {
+  Westchester: ["4410 Mango Leaf Way, 33155", "8702 Cypress Hollow Ct, 33165", "2219 Sabal Grove Ln, 33174"],
+  "The Hammocks": ["15120 Heron Bend Dr, 33196", "14388 Pelican Reach Ave, 33196"],
+  Brickell: ["1180 Coral Lantern St, 33131", "930 Tidewater Plaza, 33130", "1555 Bayglass Ave, 33129"],
+  "Coconut Grove": ["3301 Banyan Mist Rd, 33133", "2875 Seagrape Row, 33133"],
+};
+
+function madeUp(id: string, choices: string[]): string {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return choices[hash % choices.length];
+}
+
 type Built = { job: CateringJob; money: CateringJobMoney };
 
 function build(): Built[] {
   return taipaDemo.orders.map((order) => {
     const style = serviceStyle(order.type);
     const status = jobStatus(order.status);
-    const name = locationName.get(order.locationId) ?? "Taipa";
+    const name = locationName.get(order.locationId) ?? "Brickell Table Catering";
     const account = style === "drop_off" ? accounts[2] : style === "pickup" ? accounts[1] : accounts[0];
     const zone = style === "drop_off" ? zones.find((row) => row.locationId === order.locationId && row.feeCents === 500) ?? null : null;
-    const lead = order.lines.find((line) => !line.drink)?.name ?? order.lines[0]?.name ?? name;
-    const venue = style === "drop_off" ? `${name}, ${zone?.name ?? "delivery"}` : style === "pickup" ? `${name}, pickup` : name;
+    const lead = madeUp(order.id, demoContacts);
+    const venue =
+      style === "drop_off"
+        ? madeUp(order.id, demoAddresses[zone?.name ?? ""] ?? [`${name}, delivery`])
+        : style === "pickup"
+          ? `Pickup at ${name}`
+          : `${madeUp(order.id, demoVenues)}, served by ${name}`;
     const lines: CateringLine[] = order.lines.map((line, index) => ({
       id: `${order.id}-${index + 1}`,
       cateringItemId: line.itemId,
@@ -282,11 +303,11 @@ function quoteLines(locationId: string, picks: { name: string; quantity: number 
 const quoteSpecs: { id: string; locationId: string; accountName: string; contactName: string; guestCount: number; venue: string; offset: number; clock: string; picks: { name: string; quantity: number }[] }[] = [
   {
     id: "c1111111-1111-4111-8111-111111111111",
-    locationId: kendallId,
-    accountName: "Kendall dining room",
+    locationId: westId,
+    accountName: "Westchester Dental Group",
     contactName: "Friday lunch",
     guestCount: 18,
-    venue: "Taipa Kendall",
+    venue: "West Kitchen",
     offset: 4,
     clock: "12:00",
     picks: [
@@ -298,11 +319,11 @@ const quoteSpecs: { id: string; locationId: string; accountName: string; contact
   },
   {
     id: "c2222222-2222-4222-8222-222222222222",
-    locationId: kendallId,
-    accountName: "Kendall delivery",
+    locationId: westId,
+    accountName: "Bird Road Realty",
     contactName: "Sunday family table",
     guestCount: 12,
-    venue: "Taipa Kendall, West Kendall",
+    venue: "West Kitchen, Westchester",
     offset: 6,
     clock: "17:30",
     picks: [
@@ -313,11 +334,11 @@ const quoteSpecs: { id: string; locationId: string; accountName: string; contact
   },
   {
     id: "c3333333-3333-4333-8333-333333333333",
-    locationId: gablesId,
-    accountName: "Coral Gables dining room",
+    locationId: downtownId,
+    accountName: "Brickell Law Partners",
     contactName: "Saturday dinner",
     guestCount: 24,
-    venue: "Taipa Coral Gables",
+    venue: "Downtown Kitchen",
     offset: 5,
     clock: "19:00",
     picks: [
@@ -343,7 +364,7 @@ function builtQuote(spec: (typeof quoteSpecs)[number]): CateringQuote {
       id: `${spec.id}-v1`,
       versionNumber: 1,
       guestCount: spec.guestCount,
-      serviceStyle: spec.venue.includes("West Kendall") ? "drop_off" : "on_site",
+      serviceStyle: spec.venue.includes("Westchester") ? "drop_off" : "on_site",
       venue: spec.venue,
       dietaryNotes: dietary(spec.id),
       kitchenReadyAt: dayStamp(spec.offset, shiftClock(spec.clock, -25)),
@@ -437,14 +458,14 @@ export function sampleDrive(date: string): CateringDriverStop[] {
 const stationNames = ["Ceviche", "Cold", "Wok", "Grill", "Bar"] as const;
 
 const stationIds: Record<string, Record<(typeof stationNames)[number], string>> = {
-  [kendallId]: {
+  [westId]: {
     Ceviche: "c5111111-1111-4111-8111-111111111101",
     Cold: "c5111111-1111-4111-8111-111111111102",
     Wok: "c5111111-1111-4111-8111-111111111103",
     Grill: "c5111111-1111-4111-8111-111111111104",
     Bar: "c5111111-1111-4111-8111-111111111105",
   },
-  [gablesId]: {
+  [downtownId]: {
     Ceviche: "c6111111-1111-4111-8111-111111111101",
     Cold: "c6111111-1111-4111-8111-111111111102",
     Wok: "c6111111-1111-4111-8111-111111111103",

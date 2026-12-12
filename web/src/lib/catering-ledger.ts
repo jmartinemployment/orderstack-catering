@@ -15,11 +15,11 @@ export interface CateringAccount {
   taxExempt: boolean;
   taxCertificate: string | null;
   taxCertificateExpiresOn: string | null;
-  /** The Geek Accounting customer this account bills to (cus_...). Absent until it is created there. */
+  /** The Geek-Accounting customer this account bills to (cus_...). Absent until it is created there. */
   accountGoCustomerId?: string | null;
 }
 
-/** An invoice GeekAPI created in Geek Accounting for one job revision. */
+/** An invoice GeekAPI created in Geek-Accounting for one job revision. */
 export interface CateringBooksDocument {
   id: string;
   revision: number;
@@ -132,7 +132,7 @@ export async function jobDocuments(accessToken: string, id: string) {
   return call<CateringDocumentInfo[]>(`/api/catering/jobs/${id}/documents`, accessToken);
 }
 
-/** Creates the account's customer in Geek Accounting, or answers the one it already has. */
+/** Creates the account's customer in Geek-Accounting, or answers the one it already has. */
 export function linkAccountToBooks(accessToken: string, id: string) {
   return call<CateringAccount>(`/api/catering/accounts/${id}/books`, accessToken, { method: "POST" });
 }
@@ -142,7 +142,7 @@ export async function jobBooks(accessToken: string, id: string) {
   return call<CateringJobBooks>(`/api/catering/jobs/${id}/books`, accessToken);
 }
 
-/** Creates a draft invoice in Geek Accounting for the job's current revision. A revision is sent once. */
+/** Creates a draft invoice in Geek-Accounting for the job's current revision. A revision is sent once. */
 export function sendJobInvoiceToBooks(accessToken: string, id: string) {
   return call<CateringBooksDocument>(`/api/catering/jobs/${id}/books/invoice`, accessToken, { method: "POST" });
 }

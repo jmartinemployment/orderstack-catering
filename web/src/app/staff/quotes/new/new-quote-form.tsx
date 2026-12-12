@@ -49,15 +49,15 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
         includeContactSource
         selected={selected}
         defaults={demo ? {
-          accountName: "Kendall delivery",
+          accountName: "Bird Road Realty",
           contactName: "Dispatch",
-          contactEmail: "delivery@taipa.example",
+          contactEmail: "events@birdroad-realty.example",
           contactPhone: "305-555-0194",
           source: "phone",
           notes: "12 guests. Prices are the menu prices.",
           guestCount: 12,
           serviceStyle: "drop_off",
-          venue: "Taipa Kendall, West Kendall",
+          venue: "West Kitchen, Westchester",
           dietaryNotes: "Gluten-free starch.",
           kitchenReadyAt: demoClock(location.timeZone, 6, "17:00"),
           driverPickupAt: demoClock(location.timeZone, 6, "17:15"),

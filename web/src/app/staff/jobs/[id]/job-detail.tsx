@@ -134,12 +134,12 @@ export async function JobDetail({
         ) : <p role="alert">GeekAPI refused the balance ({money.status}): {money.detail}</p>}
       </section>
       <section className="flex flex-col gap-4">
-        <SheetHeading>Geek Accounting</SheetHeading>
+        <SheetHeading>Geek-Accounting</SheetHeading>
         {!books.ok ? (
-          <p role="alert">GeekAPI refused the Geek Accounting record ({books.status}): {books.detail}</p>
+          <p role="alert">GeekAPI refused the Geek-Accounting record ({books.status}): {books.detail}</p>
         ) : (
           <>
-            {books.value.documents.length === 0 ? <p>No invoice has been sent to Geek Accounting.</p> : (
+            {books.value.documents.length === 0 ? <p>No invoice has been sent to Geek-Accounting.</p> : (
               <ul className="border-t border-black/10">
                 {books.value.documents.map((document) => (
                   <li key={document.id} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-3">
@@ -150,13 +150,13 @@ export async function JobDetail({
               </ul>
             )}
             {!books.value.connected ? (
-              <p className="text-sm">Geek Accounting is not connected to GeekAPI, so nothing can be sent yet.</p>
+              <p className="text-sm">Geek-Accounting is not connected to GeekAPI, so nothing can be sent yet.</p>
             ) : !row.accountId ? (
               <p className="text-sm">This job has no account to bill.</p>
             ) : row.status === "cancelled" ? (
               <p className="text-sm">A cancelled job is not invoiced.</p>
             ) : sentThisRevision ? (
-              <p className="text-sm">Revision {row.revision} is already in Geek Accounting. A change that makes a new revision can be sent again.</p>
+              <p className="text-sm">Revision {row.revision} is already in Geek-Accounting. A change that makes a new revision can be sent again.</p>
             ) : (
               <form action={sendInvoiceToBooks} className="flex flex-col gap-2">
                 <input type="hidden" name="id" value={row.id} />
@@ -164,7 +164,7 @@ export async function JobDetail({
                   Send revision {row.revision} as a draft invoice
                 </button>
                 <p className="text-sm">
-                  The invoice is a draft in Geek Accounting. Staff issue it there. A tax-exempt account&apos;s lines carry no tax.
+                  The invoice is a draft in Geek-Accounting. Staff issue it there. A tax-exempt account&apos;s lines carry no tax.
                 </p>
               </form>
             )}

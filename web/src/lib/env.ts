@@ -103,9 +103,9 @@ export const oauthConfig: OauthConfig = new Proxy({} as OauthConfig, {
 });
 
 /**
- * Geek Accounting. All four settings, or none. There are no built-in values: a setting that is
+ * Geek-Accounting. All four settings, or none. There are no built-in values: a setting that is
  * missing is named, never filled in. The one address serves both the API calls and the links to
- * the books, because the Geek Accounting site passes /api/ through to its API.
+ * the books, because the Geek-Accounting site passes /api/ through to its API.
  */
 export type AccountGoConfig = {
   url: string;
@@ -117,8 +117,8 @@ export type AccountGoConfig = {
 const accountGoSchema = z.object({
   GEEK_ACCOUNTING_URL: httpsOrDevUrl.transform((value) => value.replace(/\/+$/, "")),
   GEEK_ACCOUNTING_KEY: z.string().min(16, "must be at least 16 characters"),
-  GEEK_ACCOUNTING_ACTOR_EMAIL: z.email("must be the email of the Geek Accounting user that catering acts as").transform((value) => value.toLowerCase()),
-  GEEK_ACCOUNTING_ORG_SLUG: z.string().trim().min(1, "must name the Geek Accounting workspace (its slug)"),
+  GEEK_ACCOUNTING_ACTOR_EMAIL: z.email("must be the email of the Geek-Accounting user that catering acts as").transform((value) => value.toLowerCase()),
+  GEEK_ACCOUNTING_ORG_SLUG: z.string().trim().min(1, "must name the Geek-Accounting workspace (its slug)"),
 });
 
 export function parseAccountGoEnvironment(source: Record<string, string | undefined>): AccountGoConfig | null {
@@ -134,7 +134,7 @@ export function parseAccountGoEnvironment(source: Record<string, string | undefi
     const problems = result.error.issues
       .map((issue) => `  ${issue.path.join(".")}: ${values[issue.path[0] as keyof typeof values] === undefined ? "is not set" : issue.message}`)
       .join("\n");
-    throw new Error(`Geek Accounting is not set up on OrderStack Catering:\n${problems}`);
+    throw new Error(`Geek-Accounting is not set up on OrderStack Catering:\n${problems}`);
   }
   return {
     url: result.data.GEEK_ACCOUNTING_URL,
