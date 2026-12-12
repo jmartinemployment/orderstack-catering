@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
-import { addZone, removeZone, saveLocation } from "@/app/staff/settings/actions";
-import { dollars, formatTaxPercent, listLocations, listZones } from "@/lib/catering-api";
+import { addZone, removeZone, saveFileRetention, saveLocation } from "@/app/staff/settings/actions";
+import { dollars, formatTaxPercent, getFileRetention, listLocations, listZones } from "@/lib/catering-api";
 import { readSession } from "@/lib/session";
 import { SheetHeading } from "@/app/staff/staff-ticket";
 
@@ -18,7 +18,10 @@ export async function SettingsFacts({
     return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
   }
   if (locations.value.length === 0) return <p role="alert">Catering has no location.</p>;
-  const zones = await Promise.all(locations.value.map((location) => listZones(session.accessToken, location.id)));
+  const [zones, retention] = await Promise.all([
+    Promise.all(locations.value.map((location) => listZones(session.accessToken, location.id))),
+    getFileRetention(session.accessToken),
+  ]);
   return (
     <div className="flex flex-col gap-8">
       {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
@@ -81,6 +84,28 @@ export async function SettingsFacts({
           </section>
         );
       })}
+      <section className="flex flex-col gap-4">
+        <SheetHeading>Files</SheetHeading>
+        {!retention.ok ? <p role="alert">GeekAPI refused the file retention ({retention.status}): {retention.detail}</p> : null}
+        {retention.ok ? (
+          <form action={saveFileRetention} className="grid gap-3">
+            <label className="grid gap-1 text-sm">
+              Delete delivery photos and signatures after, in days
+              <input
+                name="retentionDays"
+                defaultValue={retention.value.days ?? ""}
+                inputMode="numeric"
+                className="h-10 w-40 rounded border border-black/10 px-2"
+              />
+            </label>
+            <p className="text-sm">
+              Leave it empty to keep them forever. Menu photos and logos are never deleted by this; they go only when you replace or
+              remove them.
+            </p>
+            <button type="submit" className="btn btn-primary w-fit">Save file retention</button>
+          </form>
+        ) : null}
+      </section>
     </div>
   );
 }

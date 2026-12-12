@@ -1,6 +1,8 @@
+import { businessHeader } from "@/lib/active-business";
 import { cookies } from "next/headers";
 import { oauthConfig } from "@/lib/env";
 import { sampleDocument } from "@/lib/sample-book";
+import { sampleOn } from "@/lib/sample-mode";
 import { readSession } from "@/lib/session";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
@@ -8,7 +10,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("That document does not exist.", { status: 404 });
   const session = await readSession(await cookies());
   if (!session) return new Response("Sign in.", { status: 401 });
-  if (session.demo) {
+  if (await sampleOn()) {
     const paper = sampleDocument(id);
     if (!paper) return new Response("That document does not exist.", { status: 404 });
     return new Response(demoPdf(paper.title), {
@@ -19,7 +21,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     });
   }
   const response = await fetch(new URL(`/api/catering/documents/${id}`, `${oauthConfig.geekApiUrl}/`), {
-    headers: { Authorization: `Bearer ${session.accessToken}`, Accept: "application/pdf" },
+    headers: { Authorization: `Bearer ${session.accessToken}`, Accept: "application/pdf", ...(await businessHeader(session.accessToken)) },
     cache: "no-store",
   });
   if (!response.ok) return new Response((await response.text()).slice(0, 300), { status: response.status });

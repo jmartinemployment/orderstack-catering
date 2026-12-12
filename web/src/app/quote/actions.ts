@@ -2,18 +2,20 @@
 
 import { redirect } from "next/navigation";
 import { parseEvent } from "@/app/staff/event-parse";
-import { publicMenu, requestQuote } from "@/lib/catering-public";
+import { publicBusiness, publicMenu, guestLocation, requestQuote } from "@/lib/catering-public";
 
 function notice(message: string): never {
   redirect(`/quote?notice=${encodeURIComponent(message.slice(0, 300))}`);
 }
 
 export async function requestGuestQuote(form: FormData) {
-  const menu = await publicMenu();
+  const business = await publicBusiness();
+  if (!business.ok) notice(`GeekAPI refused the business (${business.status}): ${business.detail}`);
+  const chosen = guestLocation(business.value, String(form.get("locationId") ?? ""));
+  if (!chosen) notice("Choose a location.");
+  const menu = await publicMenu(chosen);
   if (!menu.ok) notice(`GeekAPI refused the menu (${menu.status}): ${menu.detail}`);
-  const locationId = menu.value[0]?.locationId;
-  if (!locationId) notice("GeekAPI returned no catering menu.");
-  const parsed = parseEvent(form, menu.value, locationId);
+  const parsed = parseEvent(form, menu.value, chosen);
   if (!parsed.ok) notice(parsed.detail);
   if (!parsed.value.contactName) notice("A contact name is required.");
   const saved = await requestQuote(parsed.value);

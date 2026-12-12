@@ -7,7 +7,7 @@ import { SiteHero } from "@/app/site-hero";
 export default function OrderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ notice?: string | string[] }>;
+  searchParams: Promise<{ notice?: string | string[]; location?: string | string[] }>;
 }) {
   return (
     <>

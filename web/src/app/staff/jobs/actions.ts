@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { listItems, listLocations } from "@/lib/catering-api";
+import { listItems, listLocations, chooseLocation } from "@/lib/catering-api";
 import { createJob, getJob, updateJob } from "@/lib/catering-jobs";
 import { parseEvent } from "@/app/staff/event-parse";
 import { readSession } from "@/lib/session";
@@ -21,8 +21,8 @@ export async function createPhoneJob(form: FormData) {
   const accessToken = await token();
   const locations = await listLocations(accessToken);
   if (!locations.ok) notice("/jobs/new", `GeekAPI refused the locations (${locations.status}): ${locations.detail}`);
-  const location = locations.value[0];
-  if (!location) notice("/jobs/new", "GeekAPI returned no catering location.");
+  const location = chooseLocation(locations.value, String(form.get("locationId") ?? ""));
+  if (!location) notice("/jobs/new", "Choose the location this is for.");
   const items = await listItems(accessToken, location.id);
   if (!items.ok) notice("/jobs/new", `GeekAPI refused the menu (${items.status}): ${items.detail}`);
   const parsed = parseEvent(form, items.value, location.id);

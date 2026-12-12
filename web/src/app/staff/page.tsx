@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { LiveUpdates } from "@/app/staff/live-updates";
 import { StaffPage } from "@/app/staff/staff-page";
 import { TodayFigures } from "@/app/staff/today-figures";
 
@@ -14,6 +15,7 @@ export default function TodayPage() {
         </>
       }
     >
+      <LiveUpdates />
       <Suspense fallback={<p className="text-base">Loading today’s book…</p>}>
         <TodayFigures />
       </Suspense>

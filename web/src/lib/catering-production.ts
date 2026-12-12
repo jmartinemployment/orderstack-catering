@@ -1,4 +1,5 @@
 import "server-only";
+import { businessHeader } from "@/lib/active-business";
 import { oauthConfig } from "@/lib/env";
 import type { CateringResult } from "@/lib/catering-api";
 import type { CateringDocumentInfo } from "@/lib/catering-ledger";
@@ -87,6 +88,7 @@ async function call<T>(path: string, accessToken: string, init?: RequestInit): P
     headers: {
       Accept: "application/json",
       Authorization: `Bearer ${accessToken}`,
+      ...(await businessHeader(accessToken)),
       ...init?.headers,
     },
     cache: "no-store",

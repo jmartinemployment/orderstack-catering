@@ -66,7 +66,7 @@ async function callJson(url: URL, init: RequestInit): Promise<{ ok: true; value:
 async function mintSession(config: AccountGoConfig): Promise<CachedSession> {
   const now = Date.now();
   if (cachedSession && cachedSession.expiresAt > now + 30_000) return cachedSession;
-  const minted = await callJson(new URL("/api/integrations/catering/session", `${config.apiUrl}/`), {
+  const minted = await callJson(new URL("/api/integrations/catering/session", `${config.url}/`), {
     method: "POST",
     headers: {
       Accept: "application/json",
@@ -91,7 +91,7 @@ async function mintSession(config: AccountGoConfig): Promise<CachedSession> {
 }
 
 async function authed(config: AccountGoConfig, session: CachedSession, path: string): Promise<unknown> {
-  const result = await callJson(new URL(path, `${config.apiUrl}/`), {
+  const result = await callJson(new URL(path, `${config.url}/`), {
     headers: {
       Accept: "application/json",
       Authorization: `Bearer ${session.token}`,
@@ -148,8 +148,8 @@ export async function loadDemoBooks(user: { email?: string; name?: string }): Pr
         email: config.actorEmail,
         companyName: session.companyName,
         companySlug: session.orgSlug,
-        booksUrl: `${config.webUrl}/org/${session.orgSlug}/sales`,
-        clientsUrl: `${config.webUrl}/org/${session.orgSlug}/sales/clients`,
+        booksUrl: `${config.url}/org/${session.orgSlug}/sales`,
+        clientsUrl: `${config.url}/org/${session.orgSlug}/sales/clients`,
         customers: readCustomers(customers),
         invoices: readInvoices(invoices),
       },

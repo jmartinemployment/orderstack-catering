@@ -1,4 +1,5 @@
 import "server-only";
+import { businessHeader } from "@/lib/active-business";
 import { oauthConfig } from "@/lib/env";
 import { sampleItems, sampleLocations, sampleZones } from "@/lib/sample-book";
 import { sampleOn } from "@/lib/sample-mode";
@@ -57,6 +58,7 @@ async function geekApi(path: string, accessToken: string, init?: RequestInit): P
     headers: {
       Accept: "application/json",
       Authorization: `Bearer ${accessToken}`,
+      ...(await businessHeader(accessToken)),
       ...(init?.headers ?? {}),
     },
     cache: "no-store",
@@ -86,6 +88,35 @@ export async function updateLocation(
   });
   if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
   return { ok: true, value: (await response.json()) as CateringLocation };
+}
+
+/** How long delivery proof photos and signatures are kept, in days. Null keeps them forever. Admin only. */
+export async function getFileRetention(accessToken: string): Promise<CateringResult<{ days: number | null }>> {
+  if (await sampleOn()) return { ok: true, value: { days: null } };
+  const response = await geekApi("/api/catering/files/retention", accessToken);
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as { days: number | null } };
+}
+
+/** Sets the retention in days, or clears it with null. Menu photos and logos are never deleted by it. */
+export async function setFileRetention(accessToken: string, days: number | null): Promise<CateringResult<{ days: number | null }>> {
+  const response = await geekApi("/api/catering/files/retention", accessToken, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ days }),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as { days: number | null } };
+}
+
+/** The retention field: empty keeps files forever, otherwise whole days from 1 to 36500. */
+export function parseFileRetention(form: FormData): { ok: true; value: number | null } | { ok: false; detail: string } {
+  const raw = String(form.get("retentionDays") ?? "").trim();
+  if (raw === "") return { ok: true, value: null };
+  if (!/^\d+$/.test(raw)) return { ok: false, detail: "Enter a whole number of days, or leave it empty to keep files forever." };
+  const days = Number(raw);
+  if (days < 1 || days > 36500) return { ok: false, detail: "Keep files for 1 to 36500 days, or leave it empty to keep them forever." };
+  return { ok: true, value: days };
 }
 
 export async function listZones(accessToken: string, locationId: string): Promise<CateringResult<CateringDeliveryZone[]>> {
@@ -259,4 +290,13 @@ export async function updateItem(
 
 export function dollars(cents: number): string {
   return (cents / 100).toFixed(2);
+}
+
+/**
+ * The location a new job or quote is for (P1.1): the business's only location, or the one the person chose. Never the first of
+ * several. Null with several and no choice, so the page asks instead of guessing. The location switcher (2.1) will supply the choice.
+ */
+export function chooseLocation(locations: CateringLocation[], chosen: string | null | undefined): CateringLocation | null {
+  if (locations.length === 1) return locations[0];
+  return locations.find((l) => l.id === chosen) ?? null;
 }

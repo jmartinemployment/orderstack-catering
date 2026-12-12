@@ -2,7 +2,15 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { createZone, deleteZone, parseLocationWrite, parseZoneWrite, updateLocation } from "@/lib/catering-api";
+import {
+  createZone,
+  deleteZone,
+  parseFileRetention,
+  parseLocationWrite,
+  parseZoneWrite,
+  setFileRetention,
+  updateLocation,
+} from "@/lib/catering-api";
 import { readSession } from "@/lib/session";
 
 function notice(message: string): never {
@@ -42,4 +50,16 @@ export async function removeZone(form: FormData) {
   const removed = await deleteZone(await accessToken(), id);
   if (!removed.ok) notice(`GeekAPI refused the zone removal (${removed.status}): ${removed.detail}`);
   notice(`Removed zone ${removed.value.name}.`);
+}
+
+export async function saveFileRetention(form: FormData) {
+  const parsed = parseFileRetention(form);
+  if (!parsed.ok) notice(parsed.detail);
+  const saved = await setFileRetention(await accessToken(), parsed.value);
+  if (!saved.ok) notice(`GeekAPI refused the file retention (${saved.status}): ${saved.detail}`);
+  notice(
+    saved.value.days === null
+      ? "Delivery photos and signatures are kept until you set a period."
+      : `Delivery photos and signatures are now deleted ${saved.value.days} days after upload.`,
+  );
 }

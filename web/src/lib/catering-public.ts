@@ -1,4 +1,6 @@
 import "server-only";
+import { headers } from "next/headers";
+import { GUEST_HOST_HEADER } from "@/lib/guest-host";
 import { oauthConfig } from "@/lib/env";
 import type { CateringDeliveryZone, CateringItem, CateringResult } from "@/lib/catering-api";
 import type { CateringEventWrite, CateringLine } from "@/lib/catering-jobs";
@@ -20,10 +22,32 @@ export interface PublicProposal {
   lines: CateringLine[];
 }
 
+export interface TenantBrand {
+  displayName: string;
+  logoUrl: string | null;
+  accent: string | null;
+  replyToEmail: string | null;
+  footerText: string | null;
+}
+
+export interface GuestBusiness {
+  businessId: string;
+  brand: TenantBrand;
+  locations: { id: string; name: string }[];
+}
+
+/**
+ * The guest host the proxy verified and set (P1.3). GeekAPI resolves the business from it alone; a page opened on the staff host or an
+ * unknown host has none, or one GeekAPI does not know, and answers 404.
+ */
+async function guestHost(): Promise<string> {
+  return (await headers()).get(GUEST_HOST_HEADER) ?? "";
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<CateringResult<T>> {
   const response = await fetch(new URL(path, `${oauthConfig.geekApiUrl}/`), {
     ...init,
-    headers: { Accept: "application/json", ...(init?.headers ?? {}) },
+    headers: { Accept: "application/json", ...(init?.headers ?? {}), "X-Catering-Host": await guestHost() },
     cache: "no-store",
   });
   const text = (await response.text()).trim();
@@ -31,12 +55,26 @@ async function call<T>(path: string, init?: RequestInit): Promise<CateringResult
   return { ok: true, value: JSON.parse(text) as T };
 }
 
-export function publicMenu() {
-  return call<CateringItem[]>("/api/catering/public/menu");
+function at(path: string, locationId: string | null | undefined): string {
+  return locationId ? `${path}?locationId=${encodeURIComponent(locationId)}` : path;
 }
 
-export function publicZones() {
-  return call<CateringDeliveryZone[]>("/api/catering/public/zones");
+export function publicBusiness() {
+  return call<GuestBusiness>("/api/catering/public/business");
+}
+
+export function publicMenu(locationId?: string | null) {
+  return call<CateringItem[]>(at("/api/catering/public/menu", locationId));
+}
+
+export function publicZones(locationId?: string | null) {
+  return call<CateringDeliveryZone[]>(at("/api/catering/public/zones", locationId));
+}
+
+/** The guest's location: the business's only one, or the one chosen. Null with several and no valid choice. */
+export function guestLocation(business: GuestBusiness, chosen: string | null | undefined): string | null {
+  if (business.locations.length === 1) return business.locations[0].id;
+  return business.locations.find((l) => l.id === chosen)?.id ?? null;
 }
 
 export function placeOrder(body: CateringEventWrite) {

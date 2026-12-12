@@ -273,8 +273,15 @@ Calling Geek-POS and Geek-Accounting waits until this application is working. Qu
 
 13. **Customers and billing live in Geek Accounting (AccountGo). The event lives in catering.** Example: Acme Corp orders lunch for 40. Acme is a customer in Geek Accounting, with its payment terms. The invoice is created there and payments are recorded there. Catering keeps the event: 40 box lunches, ready at 11:00, delivered by noon, the kitchen and driver details, and the revisions. Catering also keeps a note of which Geek Accounting customer and invoice belong to the job. A tax-exempt customer's invoice goes to Geek Accounting with no sales tax; catering keeps the exemption certificate and its expiry.
 
-    Built 2026-12-06, not deployed: on an account, "Create the customer in Geek Accounting". On a job, "Send revision N as a draft invoice", once per revision; staff issue the draft in Geek Accounting. GeekAPI makes the calls (`/api/catering/accounts/{id}/books`, `/api/catering/jobs/{id}/books`, `/api/catering/jobs/{id}/books/invoice`). GeekRepository stores the ids (`0120_geek_catering_account_go_links.sql`). To switch it on: run 0120 against the database, and set `ACCOUNTGO_API_URL`, `ACCOUNTGO_INTEGRATION_KEY`, and optionally `ACCOUNTGO_ORG_SLUG` and `ACCOUNTGO_TAX_ID` on GeekAPI. A taxed job is refused until `ACCOUNTGO_TAX_ID` names the Geek Accounting tax to use.
+    Built 2026-12-06: on an account, "Create the customer in Geek Accounting". On a job, "Send revision N as a draft invoice", once per revision; staff issue the draft in Geek Accounting. GeekAPI makes the calls (`/api/catering/accounts/{id}/books`, `/api/catering/jobs/{id}/books`, `/api/catering/jobs/{id}/books/invoice`). GeekRepository stores the ids (`0120_geek_catering_account_go_links.sql`). GeekAPI and GeekRepository deployed on Railway on 2026-12-07, and GeekRepository applied 0120 at startup then.
+
+    To switch it on:
+    1. Deploy geek-accounting with its catering session route, `POST /api/integrations/catering/session` (`CateringIntegrationController.cs`). That file is untracked in geek-accounting and was written after the live Railway deploy of 2026-12-05, so the live API does not have it. Set `CATERING_INTEGRATION_KEY` on that service.
+    2. Set `GEEK_ACCOUNTING_URL` to `https://geek-accounting.geekatyourspot.com` and `GEEK_ACCOUNTING_KEY` (the same key) on GeekAPI, together. One without the other stops GeekAPI at start. `GEEK_ACCOUNTING_ORG_SLUG` and `GEEK_ACCOUNTING_TAX_ID` are optional. A taxed job is refused until `GEEK_ACCOUNTING_TAX_ID` names the Geek Accounting tax to use.
+    3. For the demo books on `/accounts`, set the same two on the Vercel project.
 
     Not built yet: deposits and payments still stay on the catering job. Catering's own accounts and contacts tables are still in use. Not tested against a live Geek Accounting.
+
+14. **Locked 2026-12-11: Backend runtime is `.NET 10 LTS`.** All backend repositories (`orderstack-catering/api`, GeekBackend, GeekOAuth, `geek-accounting`, and Geek-POS) target `net10.0` with `global.json` locked to `10.0.x` (`rollForward: latestFeature`) and `10.x` EF Core / Npgsql / `Microsoft.*` packages. Do not upgrade to `.NET 11` (STS).
 
 Stage 1 is the operator shell, GeekOAuth sign-in, the host proxy, and `/menu` on the existing Next.js app, with the menu stored by GeekAPI and GeekRepository.

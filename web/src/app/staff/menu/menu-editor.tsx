@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { createMenuItem, updateMenuItem } from "@/app/staff/menu/actions";
 import { dollars, listItems, listLocations, type CateringItem } from "@/lib/catering-api";
+import { activeScopes } from "@/lib/active-business";
 import { readSession } from "@/lib/session";
 
 export async function MenuEditor({ searchParams }: { searchParams: Promise<{ notice?: string | string[] }> }) {
@@ -21,6 +22,8 @@ export async function MenuEditor({ searchParams }: { searchParams: Promise<{ not
     return <p role="alert">GeekAPI returned no catering locations. The menu cannot be edited until a location exists.</p>;
   }
 
+  // Sales and kitchen read the menu; only catering.admin edits it (GeekAPI refuses their writes either way).
+  const canEdit = (await activeScopes(session.accessToken)).has("catering.admin");
   const groups = await Promise.all(
     locations.value.map(async (location) => ({ location, items: await listItems(session.accessToken, location.id) })),
   );
@@ -40,11 +43,25 @@ export async function MenuEditor({ searchParams }: { searchParams: Promise<{ not
               GeekAPI refused the menu ({items.status}): {items.detail}
             </p>
           ) : (
-            items.value.map((item) => <ItemForm key={`${item.id}-${item.version}`} item={item} />)
+            items.value.map((item) =>
+              canEdit ? <ItemForm key={`${item.id}-${item.version}`} item={item} /> : <ItemRow key={item.id} item={item} />,
+            )
           )}
-          <CreateForm locationId={location.id} filled={session.demo === true} />
+          {canEdit ? <CreateForm locationId={location.id} filled={session.demo === true} /> : null}
         </section>
       ))}
+    </div>
+  );
+}
+
+function ItemRow({ item }: { item: CateringItem }) {
+  const serves = item.pricingMode === "per_person" ? `serves ${item.servings ?? 1} per unit` : "fixed price";
+  return (
+    <div className="grid gap-1 rounded border border-black/10 p-4 dark:border-white/15">
+      <p className="font-semibold">{item.name}</p>
+      <p className="text-sm">
+        ${dollars(item.unitPriceCents)} · {serves} · {Math.round(item.leadTimeMinutes / 60)} h lead time
+      </p>
     </div>
   );
 }

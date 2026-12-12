@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { acceptLink } from "@/app/p/[token]/actions";
 import { openProposal } from "@/lib/catering-public";
 import { dollars } from "@/lib/catering-api";
@@ -14,6 +15,8 @@ export async function Proposal({
   const notice = typeof query.notice === "string" ? query.notice : null;
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return <p role="alert">That link does not exist.</p>;
   const proposal = await openProposal(token);
+  // A host that serves no business, or a link that belongs to another business's host, is simply not found.
+  if (!proposal.ok && proposal.status === 404) notFound();
   if (!proposal.ok) return <p role="alert">{proposal.detail}</p>;
   const row = proposal.value;
   return (

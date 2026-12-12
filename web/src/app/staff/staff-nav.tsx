@@ -42,10 +42,13 @@ function selected(pathname: string | null, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function NavLinks({ pathname }: { pathname: string | null }) {
+function NavLinks({ pathname, allowed }: { pathname: string | null; allowed: ReadonlySet<string> }) {
   return (
     <nav className="flex flex-wrap gap-x-4 gap-y-2 text-sm lg:flex-col lg:gap-5" aria-label="Staff">
-      {groups.map((group) => (
+      {groups
+        .map((group) => ({ ...group, links: group.links.filter((link) => allowed.has(link.href)) }))
+        .filter((group) => group.links.length > 0)
+        .map((group) => (
         <div key={group.label ?? "today"} className="contents lg:flex lg:flex-col lg:gap-1">
           {group.label ? <p className="hidden text-white/60 lg:block">{group.label}</p> : null}
           {group.links.map((link) => {
@@ -71,14 +74,16 @@ function NavLinks({ pathname }: { pathname: string | null }) {
   );
 }
 
-function StaffNavInner() {
-  return <NavLinks pathname={usePathname()} />;
+function StaffNavInner({ allowed }: { allowed: ReadonlySet<string> }) {
+  return <NavLinks pathname={usePathname()} allowed={allowed} />;
 }
 
-export function StaffNav() {
+/** Shows only the links in <paramref name="allowed"/>, which the server works out from the person's scopes in the active business. */
+export function StaffNav({ allowed }: { allowed: string[] }) {
+  const set = new Set(allowed);
   return (
-    <Suspense fallback={<NavLinks pathname={null} />}>
-      <StaffNavInner />
+    <Suspense fallback={<NavLinks pathname={null} allowed={set} />}>
+      <StaffNavInner allowed={set} />
     </Suspense>
   );
 }

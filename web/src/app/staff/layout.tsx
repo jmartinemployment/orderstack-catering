@@ -1,7 +1,8 @@
 import { Suspense, type ReactNode } from "react";
 import { SiteFooter } from "@/app/site-footer";
 import { SiteHeader } from "@/app/site-header";
-import { StaffNav } from "@/app/staff/staff-nav";
+import { StaffBusiness } from "@/app/staff/staff-business";
+import { StaffNavScoped } from "@/app/staff/staff-nav-scoped";
 import { StaffSession } from "@/app/staff/staff-session";
 import { viewMode } from "@/lib/sample-mode";
 
@@ -20,7 +21,12 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
       <SiteHeader />
       <div className="flex flex-1 flex-col bg-white text-black lg:flex-row">
         <aside className="flex w-full shrink-0 flex-col gap-6 bg-[#0B162A] px-4 py-6 text-white lg:w-56">
-          <StaffNav />
+          <Suspense fallback={null}>
+            <StaffBusiness />
+          </Suspense>
+          <Suspense fallback={null}>
+            <StaffNavScoped />
+          </Suspense>
           <Suspense fallback={<p className="text-sm text-white/70">Checking sign-in…</p>}>
             <StaffSession />
           </Suspense>

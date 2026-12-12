@@ -81,7 +81,7 @@ function currentOauth(): OauthConfig {
     redirectUri: current.OAUTH_REDIRECT_URI,
     appOrigin: redirectUri.origin,
     postLogoutRedirectUri: `${redirectUri.origin}/signed-out`,
-    scope: "openid profile email offline_access catering.manage",
+    scope: "openid profile email offline_access catering.admin catering.sales catering.kitchen catering.driver",
     cookieSecure: redirectUri.protocol === "https:",
     allowInsecureIssuer: new URL(current.OAUTH_ISSUER_URL).protocol === "http:",
     geekApiUrl: current.GEEK_API_URL,
@@ -102,48 +102,45 @@ export const oauthConfig: OauthConfig = new Proxy({} as OauthConfig, {
   },
 });
 
+/**
+ * Geek Accounting. All four settings, or none. There are no built-in values: a setting that is
+ * missing is named, never filled in. The one address serves both the API calls and the links to
+ * the books, because the Geek Accounting site passes /api/ through to its API.
+ */
 export type AccountGoConfig = {
-  apiUrl: string;
+  url: string;
   integrationKey: string;
   actorEmail: string;
   orgSlug: string;
-  webUrl: string;
 };
 
-const DEFAULT_ACCOUNTGO_ACTOR = "demo@geekatyourspot.com";
-const DEFAULT_ACCOUNTGO_SLUG = "ph-financials";
-const DEFAULT_ACCOUNTGO_WEB = "https://geek-accounting.geekatyourspot.com";
+const accountGoSchema = z.object({
+  GEEK_ACCOUNTING_URL: httpsOrDevUrl.transform((value) => value.replace(/\/+$/, "")),
+  GEEK_ACCOUNTING_KEY: z.string().min(16, "must be at least 16 characters"),
+  GEEK_ACCOUNTING_ACTOR_EMAIL: z.email("must be the email of the Geek Accounting user that catering acts as").transform((value) => value.toLowerCase()),
+  GEEK_ACCOUNTING_ORG_SLUG: z.string().trim().min(1, "must name the Geek Accounting workspace (its slug)"),
+});
 
 export function parseAccountGoEnvironment(source: Record<string, string | undefined>): AccountGoConfig | null {
-  const apiUrl = source.ACCOUNTGO_API_URL?.trim();
-  const integrationKey = source.ACCOUNTGO_INTEGRATION_KEY;
-  const actorEmail = source.ACCOUNTGO_ACTOR_EMAIL?.trim();
-  const orgSlug = source.ACCOUNTGO_ORG_SLUG?.trim();
-  const webUrl = source.ACCOUNTGO_WEB_URL?.trim();
-  const any = Boolean(apiUrl || integrationKey || actorEmail || orgSlug || webUrl);
-  if (!any) return null;
-  if (!apiUrl || !integrationKey) {
-    throw new Error(
-      "The OrderStack Catering server environment is not valid:\n  ACCOUNTGO_API_URL and ACCOUNTGO_INTEGRATION_KEY must both be set to talk to geek-accounting.",
-    );
-  }
-  const parsedApi = httpsOrDevUrl.safeParse(apiUrl);
-  if (!parsedApi.success) {
-    throw new Error("The OrderStack Catering server environment is not valid:\n  ACCOUNTGO_API_URL: must be an https address (http is accepted only for localhost and staff.localhost)");
-  }
-  const parsedWeb = httpsOrDevUrl.safeParse(webUrl && webUrl.length > 0 ? webUrl : DEFAULT_ACCOUNTGO_WEB);
-  if (!parsedWeb.success) {
-    throw new Error("The OrderStack Catering server environment is not valid:\n  ACCOUNTGO_WEB_URL: must be an https address (http is accepted only for localhost and staff.localhost)");
-  }
-  if (integrationKey.length < 16) {
-    throw new Error("The OrderStack Catering server environment is not valid:\n  ACCOUNTGO_INTEGRATION_KEY: must be at least 16 characters");
+  const values = {
+    GEEK_ACCOUNTING_URL: source.GEEK_ACCOUNTING_URL?.trim() || undefined,
+    GEEK_ACCOUNTING_KEY: source.GEEK_ACCOUNTING_KEY || undefined,
+    GEEK_ACCOUNTING_ACTOR_EMAIL: source.GEEK_ACCOUNTING_ACTOR_EMAIL?.trim() || undefined,
+    GEEK_ACCOUNTING_ORG_SLUG: source.GEEK_ACCOUNTING_ORG_SLUG?.trim() || undefined,
+  };
+  if (Object.values(values).every((value) => value === undefined)) return null;
+  const result = accountGoSchema.safeParse(values);
+  if (!result.success) {
+    const problems = result.error.issues
+      .map((issue) => `  ${issue.path.join(".")}: ${values[issue.path[0] as keyof typeof values] === undefined ? "is not set" : issue.message}`)
+      .join("\n");
+    throw new Error(`Geek Accounting is not set up on OrderStack Catering:\n${problems}`);
   }
   return {
-    apiUrl: parsedApi.data.replace(/\/+$/, ""),
-    integrationKey,
-    actorEmail: (actorEmail && actorEmail.length > 0 ? actorEmail : DEFAULT_ACCOUNTGO_ACTOR).toLowerCase(),
-    orgSlug: orgSlug && orgSlug.length > 0 ? orgSlug : DEFAULT_ACCOUNTGO_SLUG,
-    webUrl: parsedWeb.data.replace(/\/+$/, ""),
+    url: result.data.GEEK_ACCOUNTING_URL,
+    integrationKey: result.data.GEEK_ACCOUNTING_KEY,
+    actorEmail: result.data.GEEK_ACCOUNTING_ACTOR_EMAIL,
+    orgSlug: result.data.GEEK_ACCOUNTING_ORG_SLUG,
   };
 }
 
