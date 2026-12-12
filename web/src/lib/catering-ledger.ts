@@ -23,6 +23,8 @@ export interface CateringCustomerContact {
   phone: string | null;
   isPrimary: boolean;
   isBillTo: boolean;
+  /** What the person does for this customer; one person can belong to several customers (Sprint 2.2). */
+  role?: string | null;
 }
 
 /** A Geek-Accounting customer (cus_...): name, terms and contacts from Geek-Accounting, settings from catering. */
@@ -155,11 +157,28 @@ export function saveCustomerContact(accessToken: string, customerId: string, con
   phone: string | null;
   isPrimary: boolean;
   isBillTo: boolean;
+  role: string | null;
 }) {
   return call<CateringCustomer>(`/api/catering/customers/${encodeURIComponent(customerId)}/contacts`, accessToken, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(contact),
+  });
+}
+
+/** Adds a contact another customer already has to this customer, with its role here (Sprint 2.2). */
+export function linkCustomerContact(accessToken: string, customerId: string, contactId: string, role: string | null) {
+  return call<CateringCustomer>(`/api/catering/customers/${encodeURIComponent(customerId)}/contacts/link`, accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contactId, role }),
+  });
+}
+
+/** Removes the contact from this customer only; it stays on any other customer. */
+export function removeCustomerContact(accessToken: string, customerId: string, contactId: string) {
+  return call<CateringCustomer>(`/api/catering/customers/${encodeURIComponent(customerId)}/contacts/${encodeURIComponent(contactId)}`, accessToken, {
+    method: "DELETE",
   });
 }
 

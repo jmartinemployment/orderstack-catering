@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
-import { saveContact, saveCustomerDetails, saveSettings } from "@/app/staff/accounts/actions";
+import { linkContact, removeContact, saveContact, saveCustomerDetails, saveSettings } from "@/app/staff/accounts/actions";
 import { StaffNotice } from "@/app/staff/connect-books-notice";
 import { dollars } from "@/lib/catering-api";
 import type { CateringCustomerContact } from "@/lib/catering-ledger";
-import { getCustomer } from "@/lib/catering-ledger";
+import { getCustomer, listCustomers } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 import { SheetHeading } from "@/app/staff/staff-ticket";
 
@@ -29,6 +29,15 @@ export async function AccountDetail({
   if (!customer.ok) return <p role="alert">GeekAPI refused the customer ({customer.status}): {customer.detail}</p>;
   const row = customer.value;
   const settings = row.settings;
+  // People other customers have, to add here too (Sprint 2.2: one person, several customers).
+  const all = await listCustomers(session.accessToken);
+  const mine = new Set(row.contacts.map((contact) => contact.id));
+  const others = all.ok
+    ? [...new Map(all.value
+        .filter((c) => c.id !== row.id)
+        .flatMap((c) => c.contacts.filter((k) => !mine.has(k.id)).map((k) => [k.id, { id: k.id, label: `${k.name} · ${c.name}${k.phone ? ` · ${k.phone}` : ""}` }] as const))
+      ).values()].sort((a, b) => a.label.localeCompare(b.label))
+    : [];
   return (
     <div className="flex flex-col gap-8">
       <StaffNotice notice={notice} />
@@ -66,15 +75,71 @@ export async function AccountDetail({
       <section className="flex flex-col gap-4">
         <SheetHeading>Contacts</SheetHeading>
         {row.contacts.length === 0 ? <p>No contacts yet.</p> : null}
-        {row.contacts.map((contact) => (
-          <ContactForm key={contact.id} customerId={row.id} contact={contact} />
-        ))}
+        <ul className="border-t border-black/10">
+          {row.contacts.map((contact) => (
+            <li key={contact.id} className="border-b border-black/10 py-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-3">
+                <p>
+                  <span className="font-semibold text-[#0B162A]">{contact.name}</span>
+                  {contact.role ? <span className="ml-2 text-sm">{contact.role}</span> : null}
+                  {contact.isPrimary ? <span className="ml-2 rounded bg-black/5 px-1.5 text-xs font-semibold">Primary</span> : null}
+                  {contact.isBillTo ? <span className="ml-2 rounded bg-black/5 px-1.5 text-xs font-semibold">Bill to</span> : null}
+                  <span className="block text-sm">{[contact.phone, contact.email].filter(Boolean).join(" · ") || "No phone or email"}</span>
+                </p>
+                <div className="flex flex-wrap items-center gap-3 text-sm">
+                  {contact.isPrimary ? null : (
+                    <form action={saveContact}>
+                      <ContactFields customerId={row.id} contact={contact} />
+                      <input type="hidden" name="isPrimary" value="on" />
+                      <button type="submit" className="font-semibold text-[#0B162A]">Make primary</button>
+                    </form>
+                  )}
+                  {contact.isPrimary ? null : (
+                    <form action={removeContact}>
+                      <input type="hidden" name="id" value={row.id} />
+                      <input type="hidden" name="contactId" value={contact.id} />
+                      <button type="submit" className="font-semibold text-[#0B162A]">Remove</button>
+                    </form>
+                  )}
+                </div>
+              </div>
+              <details className="mt-2">
+                <summary className="cursor-pointer text-sm font-semibold text-[#0B162A]">Edit</summary>
+                <div className="pt-3">
+                  <ContactForm customerId={row.id} contact={contact} />
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
         <details className="rounded border border-black/10 px-3 py-2">
           <summary className="cursor-pointer text-sm font-semibold text-[#0B162A]">Add a contact</summary>
           <div className="pt-3">
             <ContactForm customerId={row.id} contact={null} />
           </div>
         </details>
+        {others.length > 0 ? (
+          <details className="rounded border border-black/10 px-3 py-2">
+            <summary className="cursor-pointer text-sm font-semibold text-[#0B162A]">Add someone another customer has</summary>
+            <form action={linkContact} className="grid gap-2 pt-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
+              <input type="hidden" name="id" value={row.id} />
+              <label className="grid gap-1 text-sm">
+                Contact
+                <select name="contactId" required className={field}>
+                  {others.map((other) => (
+                    <option key={other.id} value={other.id}>{other.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">
+                Role here
+                <input name="role" maxLength={100} className={field} />
+              </label>
+              <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Add</button>
+            </form>
+            <p className="pt-2 text-sm">The same person, on both customers. A change to their phone or email shows on both.</p>
+          </details>
+        ) : null}
       </section>
 
       <section className="flex flex-col gap-4">
@@ -117,14 +182,33 @@ export async function AccountDetail({
   );
 }
 
+/** A contact's saved values as hidden fields, so a one-button form ("Make primary") sends them unchanged. */
+function ContactFields({ customerId, contact }: { customerId: string; contact: CateringCustomerContact }) {
+  return (
+    <>
+      <input type="hidden" name="id" value={customerId} />
+      <input type="hidden" name="contactId" value={contact.id} />
+      <input type="hidden" name="name" value={contact.name} />
+      <input type="hidden" name="email" value={contact.email ?? ""} />
+      <input type="hidden" name="phone" value={contact.phone ?? ""} />
+      <input type="hidden" name="role" value={contact.role ?? ""} />
+      {contact.isBillTo ? <input type="hidden" name="isBillTo" value="on" /> : null}
+    </>
+  );
+}
+
 function ContactForm({ customerId, contact }: { customerId: string; contact: CateringCustomerContact | null }) {
   return (
-    <form action={saveContact} className="grid gap-2 border-b border-black/10 pb-4 sm:grid-cols-[1fr_1fr_1fr] sm:items-end">
+    <form action={saveContact} className="grid gap-2 border-b border-black/10 pb-4 sm:grid-cols-[1fr_1fr_1fr_1fr] sm:items-end">
       <input type="hidden" name="id" value={customerId} />
       {contact ? <input type="hidden" name="contactId" value={contact.id} /> : null}
       <label className="grid gap-1 text-sm">
         Name
         <input name="name" required defaultValue={contact?.name ?? ""} className={field} />
+      </label>
+      <label className="grid gap-1 text-sm">
+        Role
+        <input name="role" maxLength={100} defaultValue={contact?.role ?? ""} placeholder="Office manager" className={field} />
       </label>
       <label className="grid gap-1 text-sm">
         Email
@@ -134,7 +218,7 @@ function ContactForm({ customerId, contact }: { customerId: string; contact: Cat
         Phone
         <input name="phone" defaultValue={contact?.phone ?? ""} className={field} />
       </label>
-      <div className="flex flex-wrap items-center gap-4 text-sm sm:col-span-3">
+      <div className="flex flex-wrap items-center gap-4 text-sm sm:col-span-4">
         <label className="flex items-center gap-2">
           <input type="checkbox" name="isPrimary" defaultChecked={contact?.isPrimary ?? false} />
           Primary

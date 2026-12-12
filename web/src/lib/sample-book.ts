@@ -67,7 +67,7 @@ function customer(
   name: string,
   email: string,
   terms: string,
-  contact: { name: string; phone: string },
+  contact: { name: string; phone: string; role?: string },
   settings: Partial<CateringCustomer["settings"]>,
 ): CateringCustomer {
   return {
@@ -88,21 +88,23 @@ function customer(
       defaultDeliveryNotes: null,
       ...settings,
     },
-    contacts: [{ id: `${id.replace("cus_", "cont_")}_1`, name: contact.name, email, phone: contact.phone, isPrimary: true, isBillTo: true }],
+    contacts: [{ id: `${id.replace("cus_", "cont_")}_1`, name: contact.name, email, phone: contact.phone, isPrimary: true, isBillTo: true, role: contact.role ?? null }],
   };
 }
 
 const accounts: CateringCustomer[] = [
   customer("cus_demo_westchester", "Westchester Dental Group", "office@westchester-dental.example", "Due when the table closes.",
-    { name: "Host stand", phone: "305-555-0148" }, { payLater: true, defaultDeliveryNotes: "Front desk, suite 200." }),
+    { name: "Marisol Vega", phone: "305-555-0148", role: "Office manager" }, { payLater: true, defaultDeliveryNotes: "Front desk, suite 200." }),
   customer("cus_demo_hammocks", "Hammocks Youth Soccer", "team@hammocks-soccer.example", "Paid when the order is placed.",
-    { name: "Team parent", phone: "305-555-0171" }, {}),
+    { name: "Daniel Okafor", phone: "305-555-0171", role: "Team parent" }, {}),
   customer("cus_demo_birdroad", "Bird Road Realty", "events@birdroad-realty.example", "Paid before the driver leaves.",
-    { name: "Dispatch", phone: "305-555-0194" },
+    { name: "Priya Raman", phone: "305-555-0194", role: "Events coordinator" },
     { taxExempt: true, taxCertificate: "FL-12-44821", taxCertificateExpiresOn: "2027-12-31", poRequired: true }),
   customer("cus_demo_brickell_law", "Brickell Law Partners", "events@brickell-law.example", "Due when the table closes.",
-    { name: "Office manager", phone: "305-555-0133" }, { costCenterRequired: true }),
+    { name: "Tomás Herrera", phone: "305-555-0133", role: "Office manager" }, { costCenterRequired: true }),
 ];
+// One person, two customers (Sprint 2.2): Westchester's office manager also orders for the youth soccer club she coaches.
+accounts[1].contacts.push({ ...accounts[0].contacts[0], isPrimary: false, isBillTo: false, role: "Coach" });
 
 const zones: CateringDeliveryZone[] = [
   { id: "b1111111-1111-4111-8111-111111111111", locationId: westId, name: "Westchester", minimumSubtotalCents: 2500, feeCents: 500, travelMinutes: 20, postalCodes: ["33155", "33165", "33174"] },

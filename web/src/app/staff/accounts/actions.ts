@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { CONNECT_FIRST } from "@/lib/catering-api";
-import { saveCustomer, saveCustomerContact, saveCustomerSettings } from "@/lib/catering-ledger";
+import { linkCustomerContact, removeCustomerContact, saveCustomer, saveCustomerContact, saveCustomerSettings } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 
 /** A Geek-Accounting customer id (cus_...). Customers live there (P2.3); catering never makes up an id. */
@@ -89,7 +89,31 @@ export async function saveContact(form: FormData) {
     phone: text(form, "phone"),
     isPrimary: form.get("isPrimary") === "on",
     isBillTo: form.get("isBillTo") === "on",
+    // "" clears the role; the field is always on the form.
+    role: String(form.get("role") ?? "").trim(),
   });
   if (!saved.ok) refused(path, "the contact", saved.status, saved.detail);
   notice(path, contactId ? "The contact is saved in Geek-Accounting." : `${name} is added in Geek-Accounting.`);
+}
+
+/** Adds a contact another customer has (Sprint 2.2): the same person, a role here. */
+export async function linkContact(form: FormData) {
+  const { id, path } = customerPath(form);
+  const contactId = text(form, "contactId");
+  if (!contactId || !CONTACT_ID.test(contactId)) notice(path, "Choose the contact to add.");
+  const token = await accessToken(path);
+  const linked = await linkCustomerContact(token, id, contactId, text(form, "role"));
+  if (!linked.ok) refused(path, "the contact", linked.status, linked.detail);
+  notice(path, "The contact is on this customer too, in Geek-Accounting.");
+}
+
+/** Removes the contact from this customer only. */
+export async function removeContact(form: FormData) {
+  const { id, path } = customerPath(form);
+  const contactId = text(form, "contactId");
+  if (!contactId || !CONTACT_ID.test(contactId)) notice(path, "That contact is missing.");
+  const token = await accessToken(path);
+  const removed = await removeCustomerContact(token, id, contactId);
+  if (!removed.ok) refused(path, "the contact", removed.status, removed.detail);
+  notice(path, "The contact is no longer on this customer. Other customers keep them.");
 }
