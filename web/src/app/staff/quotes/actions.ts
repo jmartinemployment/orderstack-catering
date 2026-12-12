@@ -1,5 +1,7 @@
 "use server";
 
+import type { TabSaveState } from "@/app/staff/save-state";
+
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { parseEvent } from "@/app/staff/event-parse";
@@ -33,24 +35,38 @@ export async function createDraftQuote(form: FormData) {
   redirect(`/quotes/${saved.value.id}`);
 }
 
-export async function reviseDraft(form: FormData) {
+/**
+ * The quote draft's save (Sprint 3.6), through the save bar: every save writes the next version. A stale save answers a conflict so
+ * the person's edits stay; any other refusal is shown in the bar.
+ */
+export async function reviseDraftTab(_previous: TabSaveState, form: FormData): Promise<TabSaveState> {
   const id = String(form.get("id") ?? "");
   const versionRaw = String(form.get("version") ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^\d+$/.test(versionRaw)) notice("/quotes", "The quote version is missing. Reload it.");
-  const accessToken = await token();
-  const current = await getQuote(accessToken, id);
-  if (!current.ok) notice(`/quotes/${id}`, `GeekAPI refused the quote (${current.status}): ${current.detail}`);
-  const items = await listItems(accessToken, current.value.locationId);
-  if (!items.ok) notice(`/quotes/${id}`, `GeekAPI refused the menu (${items.status}): ${items.detail}`);
-  const places = await listLocations(accessToken);
-  if (!places.ok) notice(`/quotes/${id}`, `GeekAPI refused the locations (${places.status}): ${places.detail}`);
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^\d+$/.test(versionRaw)) return { status: "error", message: "The quote version is missing. Reload it." };
+  const session = await readSession(await cookies());
+  if (!session) return { status: "error", message: "The staff session is missing. Sign in again." };
+  const current = await getQuote(session.accessToken, id);
+  if (!current.ok) return { status: "error", message: `GeekAPI refused the quote (${current.status}): ${current.detail}` };
+  const [items, places] = await Promise.all([listItems(session.accessToken, current.value.locationId), listLocations(session.accessToken)]);
+  if (!items.ok) return { status: "error", message: `GeekAPI refused the menu (${items.status}): ${items.detail}` };
+  if (!places.ok) return { status: "error", message: `GeekAPI refused the locations (${places.status}): ${places.detail}` };
   const zone = places.value.find((place) => place.id === current.value.locationId)?.timeZone ?? null;
   const parsed = parseEvent(form, items.value, current.value.locationId, zone);
-  if (!parsed.ok) notice(`/quotes/${id}`, parsed.detail);
-  const saved = await reviseQuote(accessToken, id, Number(versionRaw), parsed.value);
-  if (!saved.ok && saved.status === 409) notice(`/quotes/${id}`, "That revision was refused because the quote changed. The form now shows the current draft.");
-  if (!saved.ok) notice(`/quotes/${id}`, `GeekAPI refused the revision (${saved.status}): ${saved.detail}`);
-  notice(`/quotes/${id}`, `Saved proposal version ${saved.value.current.versionNumber}.`);
+  if (!parsed.ok) return { status: "error", message: parsed.detail };
+  const saved = await reviseQuote(session.accessToken, id, Number(versionRaw), parsed.value);
+  if (!saved.ok && saved.status === 409) {
+    const fresh = await getQuote(session.accessToken, id);
+    return {
+      status: "conflict",
+      version: fresh.ok ? fresh.value.current.version : Number(versionRaw),
+      revision: fresh.ok ? fresh.value.current.versionNumber : current.value.current.versionNumber,
+      by: null,
+      at: null,
+      changes: [],
+    };
+  }
+  if (!saved.ok) return { status: "error", message: `GeekAPI refused the version (${saved.status}): ${saved.detail}` };
+  notice(`/quotes/${id}`, `Saved as version ${saved.value.current.versionNumber}.`);
 }
 
 export async function sendDraft(form: FormData) {

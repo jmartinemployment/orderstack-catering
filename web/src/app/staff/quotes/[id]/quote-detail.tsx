@@ -2,8 +2,9 @@ import Link from "next/link";
 import { StaffNotice } from "@/app/staff/connect-books-notice";
 import { cookies } from "next/headers";
 import { EventFields } from "@/app/staff/event-form";
+import { SaveBar } from "@/app/staff/save-bar";
 import { NotesSummary } from "@/app/staff/notes-summary";
-import { confirmDraft, reviseDraft, sendDraft } from "@/app/staff/quotes/actions";
+import { confirmDraft, reviseDraftTab, sendDraft } from "@/app/staff/quotes/actions";
 import { getMenuLists, listItems, listLocations, type CateringResult } from "@/lib/catering-api";
 import { proposalDocuments, type CateringDocumentInfo } from "@/lib/catering-ledger";
 import { getQuote } from "@/lib/catering-jobs";
@@ -136,10 +137,24 @@ export async function QuoteDetail({
       <Papers papers={papers} />
       <section className="flex flex-col gap-4">
         <SheetHeading>Details</SheetHeading>
-        <p className="text-sm">Version {row.current.versionNumber}. Saving writes the next version and keeps the prices already on these lines.</p>
-      <form action={reviseDraft} className="grid gap-3">
-        <input type="hidden" name="id" value={row.id} />
-        <input type="hidden" name="version" value={row.current.version} />
+        <p className="text-sm">Version {row.current.versionNumber}. Saving writes the next version and keeps the prices already on these lines. An optional line is offered and left out of the total.</p>
+      <SaveBar
+        key={`quote-${row.current.version}`}
+        action={reviseDraftTab}
+        hidden={{ id: row.id }}
+        labels={{
+          guestCount: "Guest count", serviceStyle: "Service style", venue: "Venue", deliveryZoneId: "Delivery zone",
+          kitchenReadyAt: "Kitchen ready", driverPickupAt: "Driver pickup", deliverByAt: "Deliver by", serveEndAt: "Serve end",
+          lines: "Menu", dietaryNeeds: "Allergens and dietary needs", clientNote: "Client note", dietaryNotes: "Kitchen note",
+          driverNote: "Driver and setup note", internalNote: "Internal note",
+        }}
+        lineNames={Object.fromEntries([...items.value.map((i) => [i.id, i.name]), ...row.current.lines.map((l) => [l.cateringItemId, l.name])])}
+        revision={row.current.versionNumber}
+        version={row.current.version}
+        timeZone={zone}
+        unit="version"
+        everySaveBumps
+      >
         <EventFields
         allergens={menuLists.ok ? menuLists.value.allergens : undefined}
           taxRatePpm={placeLocations.value.find((l) => l.id === row.locationId)?.taxRatePpm ?? null}
@@ -160,8 +175,7 @@ export async function QuoteDetail({
             serveEndAt: row.current.serveEndAt ? toLocalInput(row.current.serveEndAt, zone) : "",
           }}
         />
-        <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Save new version</button>
-      </form>
+      </SaveBar>
       </section>
       <div className="flex flex-wrap items-center gap-4">
         <form action={confirmDraft}>

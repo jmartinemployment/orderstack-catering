@@ -8,7 +8,7 @@ import { HistoryList } from "@/app/staff/jobs/[id]/history-list";
 import { JobHeader } from "@/app/staff/jobs/[id]/job-header";
 import { JobRail } from "@/app/staff/jobs/[id]/job-rail";
 import { saveJobContact, saveJobTab } from "@/app/staff/jobs/[id]/job-actions";
-import { SaveBar } from "@/app/staff/jobs/[id]/save-bar";
+import { SaveBar } from "@/app/staff/save-bar";
 import { AddPartForm, BookingMoney, PartsStrip, partLabel } from "@/app/staff/jobs/[id]/parts";
 import { sendPaymentAgain, takeDeposit, voidDeposit } from "@/app/staff/jobs/money-actions";
 import { clockRulesFor, dollars, getMenuLists, listItems, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";

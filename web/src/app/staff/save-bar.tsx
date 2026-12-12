@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import type { TabSaveState } from "@/app/staff/jobs/[id]/job-actions";
+import type { TabSaveState } from "@/app/staff/save-state";
 
 /** Fields that never bump a revision (plans/application.md, "What bumps a revision"). */
 const NO_BUMP = new Set(["internalNote", "contactName", "contactEmail", "contactPhone"]);
@@ -51,7 +51,7 @@ function lineChanges(before: string, after: string, names: Record<string, string
 }
 
 /**
- * The revision save bar (Sprint 3.3), around one edited tab's form. It lists the pending changes, reads "Save" or "Save as revision N"
+ * The revision save bar (Sprint 3.3; a quote's version save bar, 3.6), around one edited tab's form. It lists the pending changes, reads "Save" or "Save as revision N"
  * by the revision rule, and "Discard" restores the saved values. A stale save (409) shows the conflict banner: who saved first, when,
  * as which revision and what they changed. "Reload" takes the current version and keeps the person's edits, so saving again applies
  * them on top.
@@ -64,6 +64,8 @@ export function SaveBar({
   revision,
   version,
   timeZone,
+  unit = "revision",
+  everySaveBumps = false,
   children,
 }: {
   action: (state: TabSaveState, form: FormData) => Promise<TabSaveState>;
@@ -74,6 +76,10 @@ export function SaveBar({
   revision: number;
   version: number;
   timeZone: string;
+  /** A quote saves versions (Sprint 3.6); a job, revisions. */
+  unit?: "revision" | "version";
+  /** Every quote save writes the next version, so the button always reads "Save as version N". */
+  everySaveBumps?: boolean;
   children: ReactNode;
 }) {
   const form = useRef<HTMLFormElement>(null);
@@ -124,7 +130,7 @@ export function SaveBar({
     };
   }, [compute, generation]);
 
-  const bumps = pending.some((p) => p.bumps);
+  const bumps = everySaveBumps || pending.some((p) => p.bumps);
   const conflict = state.status === "conflict" ? state : null;
   const currentVersion = reloaded ?? version;
   const nextRevision = (conflict && reloaded !== null ? conflict.revision : revision) + 1;
@@ -138,7 +144,7 @@ export function SaveBar({
       {conflict ? (
         <div role="alert" className="grid gap-2 rounded border border-[#C83803]/50 bg-[#C83803]/5 p-3 text-sm">
           <p className="font-semibold">
-            Saved by {conflict.by ?? "someone else"} at {when(conflict.at)} as revision {conflict.revision}.
+            Saved by {conflict.by ?? "someone else"} at {when(conflict.at)} as {unit} {conflict.revision}.
           </p>
           {conflict.changes.length > 0 ? (
             <ul className="list-disc pl-5">
@@ -150,7 +156,7 @@ export function SaveBar({
               Reload
             </button>
           ) : (
-            <p>Your edits are kept below on top of revision {conflict.revision}. Save to apply them.</p>
+            <p>Your edits are kept below on top of {unit} {conflict.revision}. Save to apply them.</p>
           )}
         </div>
       ) : null}
@@ -179,7 +185,7 @@ export function SaveBar({
             Discard
           </button>
           <button type="submit" disabled={pending.length === 0 || saving} className="btn btn-primary">
-            {saving ? "Saving…" : bumps ? `Save as revision ${nextRevision}` : "Save"}
+            {saving ? "Saving…" : bumps ? `Save as ${unit} ${nextRevision}` : "Save"}
           </button>
         </div>
       </div>

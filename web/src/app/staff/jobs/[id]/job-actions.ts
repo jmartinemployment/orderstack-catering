@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { CONNECT_FIRST, listItems, listLocations } from "@/lib/catering-api";
-import { addPart, cancelJob, getJob, getJobHistory, moveJobTo, updateBooking, updateJob, type FieldChange } from "@/lib/catering-jobs";
+import { addPart, cancelJob, getJob, getJobHistory, moveJobTo, updateBooking, updateJob } from "@/lib/catering-jobs";
 import { fromLocalInput } from "@/lib/local-time";
 import { getCustomer, saveCustomerContact } from "@/lib/catering-ledger";
 import { parseEvent } from "@/app/staff/event-parse";
@@ -12,14 +12,7 @@ import { readSession } from "@/lib/session";
 const ID = /^[0-9a-f-]{36}$/i;
 const TABS = new Set(["overview", "menu", "money", "papers", "history"]);
 
-/**
- * What a tab save tells its save bar (Sprint 3.3). A stale save names who saved first, when, as which revision and what they changed;
- * the form keeps the person's edits and takes the current version, so saving again applies them on top.
- */
-export type TabSaveState =
-  | { status: "idle" }
-  | { status: "error"; message: string }
-  | { status: "conflict"; version: number; revision: number; by: string | null; at: string | null; changes: FieldChange[] };
+import type { TabSaveState } from "@/app/staff/save-state";
 
 function back(id: string, tab: string, message: string): never {
   redirect(`/jobs/${id}?tab=${encodeURIComponent(tab)}&notice=${encodeURIComponent(message.slice(0, 300))}`);
