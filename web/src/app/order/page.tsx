@@ -7,7 +7,7 @@ import { SiteHero } from "@/app/site-hero";
 export default function OrderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ notice?: string | string[]; location?: string | string[] }>;
+  searchParams: Promise<{ location?: string | string[] }>;
 }) {
   return (
     <>
@@ -16,11 +16,11 @@ export default function OrderPage({
         <SiteHero
           path="/order"
           title="Order now"
-          summary="No account. This becomes a job immediately."
+          summary="No account needed. Choose pickup or delivery, your time, and your menu."
         />
         <section className="min-h-screen bg-[#023059] py-10 text-white [&_input]:bg-white [&_input]:text-black [&_p]:text-white [&_select]:bg-white [&_select]:text-black">
           <div className="container">
-          <Suspense fallback={<p>Loading the menu.</p>}>
+          <Suspense fallback={<p>Loading the menu…</p>}>
             <OrderForm searchParams={searchParams} />
           </Suspense>
           </div>

@@ -77,7 +77,22 @@ export function guestLocation(business: GuestBusiness, chosen: string | null | u
   return business.locations.find((l) => l.id === chosen)?.id ?? null;
 }
 
-export function placeOrder(body: CateringEventWrite) {
+/** A guest order (1.4): no clocks and no zone; GeekAPI finds the zone from the ZIP and sets the clocks from the location's rules. */
+export interface GuestOrderWrite {
+  locationId: string;
+  delivery: boolean;
+  address: string | null;
+  postalCode: string | null;
+  deliverByAt: string;
+  guestCount: number;
+  lines: { cateringItemId: string; quantity: number | null }[];
+  contactName: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  dietaryNotes: string | null;
+}
+
+export function placeOrder(body: GuestOrderWrite) {
   return call<{ id: string }>("/api/catering/public/orders", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
