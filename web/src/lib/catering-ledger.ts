@@ -33,6 +33,17 @@ export interface CateringJobBooks {
   connected: boolean;
   accountGoCustomerId: string | null;
   documents: CateringBooksDocument[];
+  /** The event-fed copy of each invoice's status and balance in Geek-Accounting (P2.2), newest revision first. */
+  invoices?: CateringBooksInvoice[] | null;
+}
+
+export interface CateringBooksInvoice {
+  invoiceId: string;
+  number: string | null;
+  status: string;
+  totalCents: number;
+  balanceCents: number;
+  updatedAt: string;
 }
 
 export interface CateringPayment {

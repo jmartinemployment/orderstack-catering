@@ -16,6 +16,7 @@ import {
   disconnectAccounting,
   setAccountingTax,
   startAccountingConnect,
+  subscribeAccountingEvents,
   startLogoUpload,
   updateBusinessSettings,
   updateLocation,
@@ -167,4 +168,11 @@ export async function saveAccountingTax(form: FormData) {
   const saved = await setAccountingTax(await accessToken(), taxId);
   if (!saved.ok) notice(`Geek-Accounting refused the tax (${saved.status}): ${saved.detail}`);
   notice(taxId ? "Saved the Geek-Accounting tax for taxed jobs." : "Cleared the Geek-Accounting tax. Taxed jobs cannot be invoiced until one is chosen.");
+}
+
+/** Turns on Geek-Accounting's events for a business connected before events were set up (P2.2). */
+export async function subscribeAccountingEventsAction() {
+  const done = await subscribeAccountingEvents(await accessToken());
+  if (!done.ok) notice(`Geek-Accounting events could not be turned on (${done.status}): ${done.detail}`);
+  notice("Geek-Accounting now sends this business its changes as they happen.");
 }

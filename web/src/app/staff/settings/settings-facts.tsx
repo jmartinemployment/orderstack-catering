@@ -5,6 +5,7 @@ import {
   disconnectAccountingAction,
   removeZone,
   saveAccountingTax,
+  subscribeAccountingEventsAction,
   saveBusinessName,
   saveClocks,
   saveFileRetention,
@@ -81,6 +82,14 @@ export async function SettingsFacts({
               <form action={disconnectAccountingAction}>
                 <button type="submit" className="font-semibold text-[#0B162A]">Disconnect</button>
               </form>
+              {accounting.value.eventsOn ? (
+                <p className="w-full text-sm">Changes made in Geek-Accounting show here as they happen.</p>
+              ) : (
+                <form action={subscribeAccountingEventsAction} className="flex w-full flex-wrap items-center gap-3">
+                  <p className="text-sm">Geek-Accounting is not sending this business its changes yet.</p>
+                  <button type="submit" className="font-semibold text-[#0B162A]">Turn on updates</button>
+                </form>
+              )}
               {taxes && !taxes.ok ? <p role="alert" className="w-full">Geek-Accounting refused the tax list ({taxes.status}): {taxes.detail}</p> : null}
               {taxes && taxes.ok ? (
                 <form action={saveAccountingTax} className="flex w-full flex-wrap items-end gap-3">

@@ -141,16 +141,25 @@ export async function JobDetail({
           <>
             {books.value.documents.length === 0 ? <p>No invoice has been sent to Geek-Accounting.</p> : (
               <ul className="border-t border-black/10">
-                {books.value.documents.map((document) => (
-                  <li key={document.id} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-3">
-                    <span className="font-semibold text-[#0B162A]">Draft invoice {document.accountGoNumber ?? document.accountGoId}</span>
-                    <span className="shrink-0 text-sm">Revision {document.revision}</span>
-                  </li>
-                ))}
+                {books.value.documents.map((document) => {
+                  // What Geek-Accounting last said about this invoice (P2.2); it updates here as Geek-Accounting changes it.
+                  const known = books.value.invoices?.find((invoice) => invoice.invoiceId === document.accountGoId);
+                  return (
+                    <li key={document.id} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-3">
+                      <span className="font-semibold text-[#0B162A]">
+                        {known ? "Invoice" : "Draft invoice"} {known?.number ?? document.accountGoNumber ?? document.accountGoId}
+                      </span>
+                      <span className="shrink-0 text-sm">
+                        Revision {document.revision}
+                        {known ? `, ${known.status}, $${dollars(known.balanceCents)} due of $${dollars(known.totalCents)}` : ""}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {!books.value.connected ? (
-              <p className="text-sm">Geek-Accounting is not connected to GeekAPI, so nothing can be sent yet.</p>
+              <p className="text-sm">Geek-Accounting is not set up yet, so nothing can be sent.</p>
             ) : !row.accountId ? (
               <p className="text-sm">This job has no account to bill.</p>
             ) : row.status === "cancelled" ? (

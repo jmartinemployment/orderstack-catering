@@ -440,6 +440,14 @@ export interface AccountingStatus {
   connectedAt: string | null;
   /** The workspace tax a taxed job's lines carry (until per-category tax mapping); null until an admin chooses one. */
   defaultTaxId: string | null;
+  /** Geek-Accounting sends this business its changes as they happen (P2.2). */
+  eventsOn: boolean;
+}
+
+export async function subscribeAccountingEvents(accessToken: string): Promise<CateringResult<AccountingStatus>> {
+  const response = await geekApi("/api/catering/business/accounting/events", accessToken, { method: "POST" });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as AccountingStatus };
 }
 
 export interface AccountGoTax {
