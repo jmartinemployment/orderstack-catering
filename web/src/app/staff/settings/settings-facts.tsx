@@ -13,14 +13,21 @@ import {
   saveLocation,
   saveProposalTerms,
   saveZone,
+  saveDefaultCharges,
+  saveTaxCategory,
 } from "@/app/staff/settings/actions";
 import { LogoUpload } from "@/app/staff/settings/logo-upload";
+import { DepositRules } from "@/app/staff/settings/deposit-rules";
+import { SetupChecklist } from "@/app/staff/setup-checklist";
+import { ChargesEditor } from "@/app/staff/jobs/[id]/charges-editor";
 import { saveAllergenList } from "@/app/staff/menu/actions";
 import {
   dollars,
   formatTaxPercent,
   getAccountingStatus,
   getBusinessSettings,
+  getSetup,
+  getTaxSettings,
   listAccountingTaxes,
   getFileRetention,
   listLocations,
@@ -45,16 +52,21 @@ export async function SettingsFacts({
     return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
   }
   if (locations.value.length === 0) return <p role="alert">Catering has no location.</p>;
-  const [zones, retention, business, accounting] = await Promise.all([
+  const [zones, retention, business, accounting, setup] = await Promise.all([
     Promise.all(locations.value.map((location) => listZones(session.accessToken, location.id))),
     getFileRetention(session.accessToken),
     getBusinessSettings(session.accessToken),
     getAccountingStatus(session.accessToken),
+    getSetup(session.accessToken),
   ]);
+  // Sprint 4.2: Settings › Tax maps each category to a Geek-Accounting tax (opening it refreshes the tax copy).
+  const taxSettings = accounting.ok && accounting.value.connected ? await getTaxSettings(session.accessToken) : null;
   const taxes = accounting.ok && accounting.value.connected ? await listAccountingTaxes(session.accessToken) : null;
   return (
     <div className="flex flex-col gap-8">
       {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
+      {/* Sprint 4.6: Settings opens on the checklist until setup is done. */}
+      {setup.ok && !setup.value.complete ? <SetupChecklist steps={setup.value.steps} /> : null}
       <section className="flex flex-col gap-4">
         <SheetHeading>Business</SheetHeading>
         {!business.ok ? <p role="alert">GeekAPI refused the business ({business.status}): {business.detail}</p> : (
@@ -131,6 +143,47 @@ export async function SettingsFacts({
           )
         )}
       </section>
+      <section id="tax" className="flex flex-col gap-4">
+        <SheetHeading>Tax</SheetHeading>
+        {!taxSettings ? (
+          <p className="text-sm">Connect Geek-Accounting first: each tax category maps to one of its taxes. Catering keeps no rates of its own.</p>
+        ) : !taxSettings.ok ? (
+          <p role="alert">GeekAPI refused the tax settings ({taxSettings.status}): {taxSettings.detail}</p>
+        ) : (
+          <>
+            <p className="text-sm">
+              Each category maps to a Geek-Accounting tax. A rate change is a new tax there: new lines take it from its date, and lines already
+              saved keep the tax they have.
+            </p>
+            <ul className="border-t border-black/10">
+              {taxSettings.value.categories.map((category) => (
+                <li key={category.category} className="border-b border-black/10 py-2">
+                  <form action={saveTaxCategory} className="flex flex-wrap items-center gap-3 text-sm">
+                    <input type="hidden" name="category" value={category.category} />
+                    <span className="w-56 font-semibold">{category.label}</span>
+                    <select name="taxId" defaultValue={!category.mapped ? "" : category.taxId ?? "none"} className="h-10 rounded border border-black/10 px-2">
+                      <option value="" disabled>Choose a tax</option>
+                      <option value="none">No tax</option>
+                      {taxSettings.value.taxes.filter((t) => t.isActive && !t.retiredFrom).map((t) => (
+                        <option key={t.id} value={t.id}>{t.name} · {t.rate}%</option>
+                      ))}
+                    </select>
+                    <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Save</button>
+                    {category.mapped ? null : <span className="text-xs text-[#8a2702]">Not mapped</span>}
+                  </form>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+      <section id="charges" className="flex flex-col gap-4">
+        <SheetHeading>Charges</SheetHeading>
+        <p className="text-sm">New jobs and quotes start with these charges; each job can change its own on its Money tab.</p>
+        {business.ok ? (
+          <ChargesEditor action={saveDefaultCharges} hidden={{}} charges={business.value.defaultCharges ?? null} closed={false} submitLabel="Save default charges" />
+        ) : null}
+      </section>
       <section id="lists" className="flex flex-col gap-4">
         <SheetHeading>Lists</SheetHeading>
         {business.ok ? (
@@ -147,7 +200,7 @@ export async function SettingsFacts({
           </form>
         ) : null}
       </section>
-      <section className="flex flex-col gap-4">
+      <section id="terms" className="flex flex-col gap-4">
         <SheetHeading>Papers</SheetHeading>
         {business.ok ? (
           <form action={saveProposalTerms} className="grid gap-3">
@@ -171,7 +224,7 @@ export async function SettingsFacts({
       {locations.value.map((location, index) => {
         const zoneList = zones[index];
         return (
-          <section key={location.id} className="flex flex-col gap-6">
+          <section key={location.id} id={index === 0 ? "locations" : undefined} className="flex flex-col gap-6">
             <SheetHeading>{location.name}</SheetHeading>
             <form action={saveLocation} className="grid gap-3">
               <input type="hidden" name="id" value={location.id} />
@@ -183,10 +236,8 @@ export async function SettingsFacts({
               {location.timeZone ? null : (
                 <p role="alert" className="text-sm text-[#8C2703]">No time zone is set, so no times show for {location.name} until you choose one.</p>
               )}
-              <label className="grid gap-1 text-sm">
-                Tax rate, percent
-                <input name="taxPercent" defaultValue={formatTaxPercent(location.taxRatePpm)} inputMode="decimal" className="h-10 rounded border border-black/10 px-2" />
-              </label>
+              {/* Sprint 4.2: the location's own tax rate is retired; taxes come from Geek-Accounting (Settings › Tax). */}
+              <input type="hidden" name="taxPercent" value={formatTaxPercent(location.taxRatePpm)} />
               <label className="grid gap-1 text-sm">
                 Daily guest cap
                 <input name="dailyGuestCap" defaultValue={location.dailyGuestCap ?? ""} inputMode="numeric" className="h-10 rounded border border-black/10 px-2" />
@@ -206,11 +257,14 @@ export async function SettingsFacts({
                 />
               </label>
               <p className="text-sm">
-                Leave any field empty. An empty tax rate is not a rate, an empty cap is not a cap, and with no reply time the quote page promises
-                no time.
+                Leave any field empty. An empty cap is not a cap, and with no reply time the quote page promises no time.
               </p>
               <button type="submit" className="btn btn-primary w-fit">Save location</button>
             </form>
+            <div className="grid gap-3">
+              <h3 className="font-semibold text-[#0B162A]">Deposits</h3>
+              <DepositRules locationId={location.id} version={location.version} rules={location.depositRules ?? []} styles={SERVICE_STYLES} />
+            </div>
             <form action={saveClocks} className="grid gap-3">
               <h3 className="font-semibold text-[#0B162A]">Clocks</h3>
               <p className="text-sm">
@@ -235,7 +289,7 @@ export async function SettingsFacts({
               <button type="submit" className="btn btn-primary w-fit">Save clocks</button>
             </form>
             <div className="flex flex-col gap-4">
-              <h3 className="font-semibold text-[#0B162A]">Delivery zones</h3>
+              <h3 id={index === 0 ? "zones" : undefined} className="font-semibold text-[#0B162A]">Delivery zones</h3>
               {!zoneList.ok ? <p role="alert">GeekAPI refused the zones ({zoneList.status}): {zoneList.detail}</p> : null}
               {zoneList.ok && zoneList.value.length === 0 ? <p>No delivery zones are stored.</p> : null}
               {zoneList.ok && zoneList.value.length > 0 ? (

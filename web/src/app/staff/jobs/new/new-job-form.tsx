@@ -182,7 +182,7 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<Param
           </Step>
 
           <Step n={3} title="Menu">
-            <LineEditor items={items.value} selected={selected} initialGuests={reorder?.guestCount ?? 10} zones={zones.value} taxRatePpm={location.taxRatePpm} />
+            <LineEditor items={items.value} selected={selected} initialGuests={reorder?.guestCount ?? 10} zones={zones.value} />
           </Step>
 
           <Step n={4} title="Notes">

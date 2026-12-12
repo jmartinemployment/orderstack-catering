@@ -21,6 +21,8 @@ interface Line {
   section: string | null;
   clientNote: string;
   kitchenNote: string;
+  /** Sprint 4.2: the Geek-Accounting tax rate (percent) the line was saved with; null for a line not saved yet. */
+  taxRate: number | null;
 }
 
 const cents = (value: number) => `$${(value / 100).toFixed(2)}`;
@@ -47,6 +49,7 @@ function fromSaved(line: CateringLine): Line {
     section: line.section ?? null,
     clientNote: line.clientNote ?? "",
     kitchenNote: line.kitchenNote ?? "",
+    taxRate: line.taxId ? line.taxRate ?? 0 : 0,
   };
 }
 
@@ -64,6 +67,7 @@ function fromItem(item: CateringItem, section: string | null): Line {
     section,
     clientNote: "",
     kitchenNote: "",
+    taxRate: null,
   };
 }
 
@@ -78,13 +82,11 @@ export function LineEditor({
   selected,
   initialGuests,
   zones,
-  taxRatePpm,
 }: {
   items: CateringItem[];
   selected?: CateringLine[];
   initialGuests: number;
   zones?: CateringDeliveryZone[];
-  taxRatePpm?: number | null;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [lines, setLines] = useState<Line[]>(() => (selected ?? []).map(fromSaved));
@@ -174,7 +176,10 @@ export function LineEditor({
   const subtotal = lines.reduce((sum, line) => (line.status === "included" ? sum + quantityOf(line, guests) * priceOf(line) : sum), 0);
   const zone = zones?.find((z) => z.id === zoneId);
   const delivery = !pickup && zone ? zone.feeCents : 0;
-  const tax = taxRatePpm && subtotal > 0 ? Math.floor((subtotal * taxRatePpm + 500_000) / 1_000_000) : 0;
+  // Sprint 4.2: a saved line carries its Geek-Accounting tax; a new line takes its category's tax when it is saved.
+  const included = lines.filter((line) => line.status === "included");
+  const tax = included.reduce((sum, line) => sum + (line.taxRate ? Math.round((quantityOf(line, guests) * priceOf(line) * line.taxRate) / 100) : 0), 0);
+  const unsavedTax = included.some((line) => line.taxRate === null);
   const total = subtotal + delivery + tax;
   const perGuest = guests > 0 ? Math.round(total / guests) : total;
 
@@ -349,7 +354,7 @@ export function LineEditor({
 
       <div className="border-t border-black/10 pt-2 text-sm">
         <p>
-          Subtotal {cents(subtotal)} · Delivery {cents(delivery)} · {taxRatePpm ? `Tax ${cents(tax)}` : "No tax"}
+          Subtotal {cents(subtotal)} · Delivery {cents(delivery)} · Tax {cents(tax)}{unsavedTax ? " so far; Geek-Accounting tax on new lines is added when saved" : ""}
         </p>
         <p className="font-semibold">Total {cents(total)}</p>
       </div>

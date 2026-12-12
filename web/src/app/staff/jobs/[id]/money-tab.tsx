@@ -1,5 +1,5 @@
 import { ChargesEditor } from "@/app/staff/jobs/[id]/charges-editor";
-import { recordInstallmentPayment } from "@/app/staff/jobs/[id]/money-actions";
+import { recordInstallmentPayment, saveCharges } from "@/app/staff/jobs/[id]/money-actions";
 import { sendPaymentAgain } from "@/app/staff/jobs/money-actions";
 import { dayKey, dayLabel, when, words } from "@/app/staff/staff-format";
 import { dollars } from "@/lib/catering-api";
@@ -98,7 +98,8 @@ export function MoneyTab({ job, jobMoney, schedule, books, zone }: {
         </section>
       ) : null}
 
-      <ChargesEditor jobId={job.id} version={job.version} charges={job.charges ?? null} closed={closed} />
+      <ChargesEditor action={saveCharges} hidden={{ id: job.id, version: String(job.version) }} charges={job.charges ?? null} closed={closed}
+        submitLabel="Save charges as a new revision" />
 
       <section className="grid gap-2">
         <p className="text-sm font-bold uppercase tracking-wide text-black/60">Schedule</p>

@@ -157,7 +157,6 @@ export async function QuoteDetail({
       >
         <EventFields
         allergens={menuLists.ok ? menuLists.value.allergens : undefined}
-          taxRatePpm={placeLocations.value.find((l) => l.id === row.locationId)?.taxRatePpm ?? null}
           items={items.value}
           selected={row.current.lines}
           showPeople={false}

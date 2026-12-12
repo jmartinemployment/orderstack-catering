@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { ActionRows } from "@/app/staff/action-rows";
+import { SetupBanner } from "@/app/staff/setup-checklist";
 import { CapacityMeter } from "@/app/staff/capacity-meter";
-import { dollars, listLocations } from "@/lib/catering-api";
+import { dollars, listLocations, getSetup } from "@/lib/catering-api";
 import { getActionQueue, getCapacity, listJobs, listQuotes, type CateringJobSummary, type CateringQuoteSummary } from "@/lib/catering-jobs";
 import { jobMoney } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
@@ -102,11 +103,12 @@ export async function TodayFigures({ searchParams }: { searchParams?: Promise<{ 
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
 
-  const [locations, jobs, quotes, queue] = await Promise.all([
+  const [locations, jobs, quotes, queue, setup] = await Promise.all([
     listLocations(session.accessToken),
     listJobs(session.accessToken),
     listQuotes(session.accessToken),
     getActionQueue(session.accessToken),
+    getSetup(session.accessToken),
   ]);
   if (!locations.ok) {
     return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
@@ -174,6 +176,7 @@ export async function TodayFigures({ searchParams }: { searchParams?: Promise<{ 
   return (
     <div className="flex flex-col gap-10">
       {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
+      {setup.ok ? <SetupBanner steps={setup.value.steps} /> : null}
       <p className="text-base">{heading}</p>
       <div className="grid gap-2 sm:grid-cols-2" aria-label="Capacity">
         {strip.map((cell) =>

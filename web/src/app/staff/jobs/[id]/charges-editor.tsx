@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { saveCharges } from "@/app/staff/jobs/[id]/money-actions";
 import type { Charges } from "@/lib/catering-jobs";
 
 const field = "h-10 rounded border border-black/10 px-2 dark:border-white/15";
@@ -12,13 +11,24 @@ const dollars = (cents?: number | null) => (cents == null ? "" : (cents / 100).t
  * The job's charges (Sprint 4.1): service charge, gratuity (separately stated and paid to staff, it is never taxed and posts to the
  * gratuity liability), a discount taken before tax, and any number of fees. Saving makes a new revision.
  */
-export function ChargesEditor({ jobId, version, charges, closed }: { jobId: string; version: number; charges: Charges | null; closed: boolean }) {
+export function ChargesEditor({
+  action,
+  hidden,
+  charges,
+  closed,
+  submitLabel,
+}: {
+  action: (form: FormData) => Promise<void>;
+  hidden: Record<string, string>;
+  charges: Charges | null;
+  closed: boolean;
+  submitLabel: string;
+}) {
   const [fees, setFees] = useState(() => (charges?.fees ?? []).map((fee, i) => ({ key: i, ...fee })));
   const [next, setNext] = useState(fees.length);
   return (
-    <form action={saveCharges} className="grid gap-4 rounded border border-black/10 p-4">
-      <input type="hidden" name="id" value={jobId} />
-      <input type="hidden" name="version" value={version} />
+    <form action={action} className="grid gap-4 rounded border border-black/10 p-4">
+      {Object.entries(hidden).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
       <fieldset disabled={closed} className="grid gap-4">
         <div className="grid gap-2 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
           <label className="grid gap-1 text-sm">Service charge<input name="serviceLabel" defaultValue={charges?.serviceCharge?.label ?? "Service charge"} maxLength={60} className={field} /></label>
@@ -72,7 +82,7 @@ export function ChargesEditor({ jobId, version, charges, closed }: { jobId: stri
           </button>
         </div>
       </fieldset>
-      {closed ? null : <button type="submit" className="btn btn-primary w-fit">Save charges as a new revision</button>}
+      {closed ? null : <button type="submit" className="btn btn-primary w-fit">{submitLabel}</button>}
     </form>
   );
 }

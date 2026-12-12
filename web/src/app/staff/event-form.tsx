@@ -19,7 +19,6 @@ export function EventFields({
   clockRules,
   customers,
   defaultCustomerId,
-  taxRatePpm,
   allergens,
 }: {
   items: CateringItem[];
@@ -51,8 +50,6 @@ export function EventFields({
   /** The business's Geek-Accounting customers to choose from (P2.3); absent when it has not connected Geek-Accounting. */
   customers?: CateringCustomer[] | null;
   defaultCustomerId?: string | null;
-  /** The location's tax rate, for the line editor's footer (Sprint 2.4). */
-  taxRatePpm?: number | null;
   /** The business's allergen list, to tag a dietary need (Sprint 2.5). */
   allergens?: { key: string; label: string }[];
 }) {
@@ -142,7 +139,7 @@ export function EventFields({
         </>
       )}
       {eventOnly ? null : (
-        <LineEditor items={items} selected={selected} initialGuests={defaults?.guestCount ?? 1} zones={zones} taxRatePpm={taxRatePpm} />
+        <LineEditor items={items} selected={selected} initialGuests={defaults?.guestCount ?? 1} zones={zones} />
       )}
     </>
   );

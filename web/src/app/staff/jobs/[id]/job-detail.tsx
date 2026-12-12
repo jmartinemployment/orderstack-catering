@@ -286,9 +286,8 @@ async function Overview({ job, zone, closed, customer, accessToken }: {
 
 async function MenuTab({ job, zone, closed, accessToken }: { job: CateringJob; zone: string; closed: boolean; accessToken: string }) {
   if (closed) return <MenuLines lines={menuRows(job.lines)} />;
-  const [items, zones, places] = await Promise.all([listItems(accessToken, job.locationId), listZones(accessToken, job.locationId), listLocations(accessToken)]);
+  const [items, zones] = await Promise.all([listItems(accessToken, job.locationId), listZones(accessToken, job.locationId)]);
   if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
-  const place = places.ok ? places.value.find((p) => p.id === job.locationId) : undefined;
   const names: Record<string, string> = Object.fromEntries([...items.value.map((i) => [i.id, i.name]), ...job.lines.map((l) => [l.cateringItemId, l.name])]);
   return (
     <SaveBar
@@ -318,7 +317,6 @@ async function MenuTab({ job, zone, closed, accessToken }: { job: CateringJob; z
         selected={job.lines}
         initialGuests={job.guestCount}
         zones={zones.ok ? zones.value : []}
-        taxRatePpm={place?.taxRatePpm ?? null}
       />
     </SaveBar>
   );

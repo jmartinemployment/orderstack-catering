@@ -22,7 +22,11 @@ import {
   updateBusinessSettings,
   updateLocation,
   LOGO_TYPES,
+  updateDepositRules,
+  setTaxCategory,
+  type DepositRule,
 } from "@/lib/catering-api";
+import { parseCharges } from "@/lib/charges-form";
 import { readSession } from "@/lib/session";
 
 function notice(message: string): never {
@@ -183,4 +187,41 @@ export async function subscribeAccountingEventsAction() {
   const done = await subscribeAccountingEvents(await accessToken());
   if (!done.ok) notice(`Geek-Accounting events could not be turned on (${done.status}): ${done.detail}`);
   notice("Geek-Accounting now sends this business its changes as they happen.");
+}
+
+/** Settings › Charges (Sprint 4.6): what new jobs and quotes start with. Saving an empty form sets "no charges". */
+export async function saveDefaultCharges(form: FormData) {
+  const parsed = parseCharges(form);
+  if (!parsed.ok) notice(parsed.detail);
+  const saved = await updateBusinessSettings(await accessToken(), { name: null, logoKey: null, proposalTerms: null, defaultCharges: parsed.value });
+  if (!saved.ok) notice(`GeekAPI refused the charges (${saved.status}): ${saved.detail}`);
+  notice("New jobs and quotes start with these charges. Jobs already saved keep theirs.");
+}
+
+/** Settings › Deposits (Sprint 4.3): a location's deposit rules, replaced as a whole. */
+export async function saveDepositRules(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  const versionRaw = String(form.get("version") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^\d+$/.test(versionRaw)) notice("The location version is missing. Reload Settings.");
+  let rules: DepositRule[];
+  try {
+    const raw = JSON.parse(String(form.get("rules") ?? "[]")) as DepositRule[];
+    rules = Array.isArray(raw) ? raw.slice(0, 50) : [];
+  } catch {
+    notice("The deposit rules could not be read. Reload Settings.");
+  }
+  const saved = await updateDepositRules(await accessToken(), id, Number(versionRaw), rules);
+  if (!saved.ok && saved.status === 409) notice("Someone changed this location first. Settings now shows it as it is.");
+  if (!saved.ok) notice(`GeekAPI refused the deposit rules (${saved.status}): ${saved.detail}`);
+  notice(rules.length === 0 ? "No deposit rule: the whole total is due at deliver-by." : "Deposit rules saved. Unpaid installments follow them when a job next changes.");
+}
+
+/** Settings › Tax (Sprint 4.2): one category's Geek-Accounting tax, or "none". */
+export async function saveTaxCategory(form: FormData) {
+  const category = String(form.get("category") ?? "").trim();
+  const raw = String(form.get("taxId") ?? "");
+  if (!category) notice("That tax category is missing.");
+  const saved = await setTaxCategory(await accessToken(), category, raw === "none" ? null : raw || null);
+  if (!saved.ok) notice(`GeekAPI refused the tax (${saved.status}): ${saved.detail}`);
+  notice("Saved. New lines take this tax; lines already saved keep theirs.");
 }

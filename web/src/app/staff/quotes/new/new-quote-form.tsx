@@ -57,7 +57,6 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
       )}
       <EventFields
         allergens={menuLists.ok ? menuLists.value.allergens : undefined}
-        taxRatePpm={location.taxRatePpm}
         items={items.value}
         includeContactSource
         selected={selected}

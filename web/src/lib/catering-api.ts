@@ -1,4 +1,5 @@
 import "server-only";
+import type { Charges } from "@/lib/catering-jobs";
 import { isTimeZone } from "@/lib/local-time";
 import { businessHeader } from "@/lib/active-business";
 import { oauthConfig } from "@/lib/env";
@@ -12,6 +13,8 @@ export interface CateringLocation {
   dailyGuestCap: number | null;
   /** Jobs per local day before the capacity meter warns (Sprint 2.6); null is no cap. */
   dailyJobCap?: number | null;
+  /** Settings › Deposits (Sprint 4.3). */
+  depositRules?: DepositRule[] | null;
   version: number;
   /** IANA zone (1.1); null until set, and then no times are shown for the location. */
   timeZone: string | null;
@@ -467,6 +470,64 @@ export interface BusinessSettings {
   proposalTerms: string | null;
   /** Settings › Lists (Sprint 2.3): the allergen list menu items use. */
   allergenList?: "us" | "uk_eu";
+  /** Settings › Charges (Sprint 4.6): what new jobs start with; null until set. */
+  defaultCharges?: Charges | null;
+}
+
+/** A deposit rule (Sprint 4.3): null channel or style matches any. */
+export interface DepositRule {
+  channel: "phone" | "storefront" | "proposal" | null;
+  serviceStyle: string | null;
+  depositPpm: number;
+  balanceDaysBefore: number;
+}
+
+/** The first sign-in checklist (Sprint 4.6). */
+export interface SetupStep {
+  key: string;
+  label: string;
+  done: boolean;
+  href: string;
+}
+
+/** Settings › Tax (Sprint 4.2). A category with mapped and a null taxId is "no tax". */
+export interface TaxSettings {
+  categories: { category: string; label: string; mapped: boolean; taxId: string | null }[];
+  taxes: { id: string; name: string; rate: number; isActive: boolean; effectiveFrom: string | null; retiredFrom: string | null; replacedByTaxId: string | null }[];
+}
+
+export async function getSetup(accessToken: string): Promise<CateringResult<{ steps: SetupStep[]; done: number; complete: boolean }>> {
+  if (await sampleOn()) return { ok: true, value: { steps: [], done: 0, complete: true } };
+  const response = await geekApi("/api/catering/setup", accessToken);
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as { steps: SetupStep[]; done: number; complete: boolean } };
+}
+
+export async function getTaxSettings(accessToken: string): Promise<CateringResult<TaxSettings>> {
+  if (await sampleOn()) return { ok: false, status: 404, detail: "The demo book keeps no taxes." };
+  const response = await geekApi("/api/catering/business/accounting/tax-categories", accessToken);
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as TaxSettings };
+}
+
+export async function setTaxCategory(accessToken: string, category: string, taxId: string | null): Promise<CateringResult<TaxSettings>> {
+  const response = await geekApi("/api/catering/business/accounting/tax-categories", accessToken, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ category, taxId }),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as TaxSettings };
+}
+
+export async function updateDepositRules(accessToken: string, id: string, version: number, rules: DepositRule[]): Promise<CateringResult<CateringLocation>> {
+  const response = await geekApi(`/api/catering/locations/${id}/deposit-rules`, accessToken, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "If-Match": `"${version}"` },
+    body: JSON.stringify({ rules }),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as CateringLocation };
 }
 
 export async function getBusinessSettings(accessToken: string): Promise<CateringResult<BusinessSettings>> {
@@ -478,7 +539,7 @@ export async function getBusinessSettings(accessToken: string): Promise<Catering
 /** A null field is left as it is; an empty logo key or terms clears it. */
 export async function updateBusinessSettings(
   accessToken: string,
-  write: { name: string | null; logoKey: string | null; proposalTerms: string | null; allergenList?: "us" | "uk_eu" | null },
+  write: { name: string | null; logoKey: string | null; proposalTerms: string | null; allergenList?: "us" | "uk_eu" | null; defaultCharges?: Charges },
 ): Promise<CateringResult<BusinessSettings>> {
   const response = await geekApi("/api/catering/business/settings", accessToken, {
     method: "PUT",
