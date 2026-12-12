@@ -9,6 +9,7 @@ import { addDays } from "@/app/staff/staff-format";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { sampleOn } from "@/lib/sample-mode";
 import { readSession } from "@/lib/session";
+import { preferredLocationId } from "@/lib/location-preference";
 import { StaffNotice } from "@/app/staff/connect-books-notice";
 import { customersConnected, listCustomers } from "@/lib/catering-ledger";
 
@@ -28,7 +29,7 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
   const locations = await listLocations(session.accessToken);
   if (!locations.ok) return <p role="alert">GeekAPI refused the locations ({locations.status}): {locations.detail}</p>;
   if (locations.value.length === 0) return <p role="alert">GeekAPI returned no catering location.</p>;
-  const location = chooseLocation(locations.value, typeof params.location === "string" ? params.location : null);
+  const location = chooseLocation(locations.value, await preferredLocationId(typeof params.location === "string" ? params.location : null));
   if (!location) return <LocationChoice path="/quotes/new" locations={locations.value} />;
   if (!location.timeZone) return <TimeZoneNotice names={[location.name]} />;
   const items = await listItems(session.accessToken, location.id);

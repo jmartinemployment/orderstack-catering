@@ -4,6 +4,8 @@ import { SiteHeader } from "@/app/site-header";
 import { StaffBusiness } from "@/app/staff/staff-business";
 import { StaffNavScoped } from "@/app/staff/staff-nav-scoped";
 import { StaffSession } from "@/app/staff/staff-session";
+import { StaffTopBar } from "@/app/staff/staff-topbar";
+import { LiveUpdates } from "@/app/staff/live-updates";
 import { viewMode } from "@/lib/sample-mode";
 
 async function SampleBanner() {
@@ -34,6 +36,11 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
         <div className="min-w-0 flex-1">
           <Suspense fallback={null}>
             <SampleBanner />
+          </Suspense>
+          {/* One live connection for every staff page: screens and the bell follow changes without a reload (P1.4, Sprint 2.1). */}
+          <LiveUpdates />
+          <Suspense fallback={<div className="h-16 border-b border-black/10" />}>
+            <StaffTopBar />
           </Suspense>
           {children}
         </div>

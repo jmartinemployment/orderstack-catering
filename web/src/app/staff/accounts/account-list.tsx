@@ -6,8 +6,10 @@ import { customersConnected, listCustomers } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 
 /** The business's customers (P2.3): they live in its Geek-Accounting workspace, and this list follows it as it changes. */
-export async function AccountList({ searchParams }: { searchParams: Promise<{ q?: string | string[]; notice?: string | string[] }> }) {
+export async function AccountList({ searchParams }: { searchParams: Promise<{ q?: string | string[]; notice?: string | string[]; new?: string | string[] }> }) {
   const query = await searchParams;
+  // New ▾ › Customer (Sprint 2.1) opens this page with the new-customer form ready.
+  const startNew = query.new === "1";
   const search = typeof query.q === "string" ? query.q.trim() : "";
   const notice = typeof query.notice === "string" ? query.notice : null;
   const session = await readSession(await cookies());
@@ -52,12 +54,12 @@ export async function AccountList({ searchParams }: { searchParams: Promise<{ q?
         </ul>
       )}
       {canCreate ? (
-        <section className="flex flex-col gap-3">
+        <section id="new-customer" className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold text-[#0B162A]">New customer</h2>
           <form action={createCustomer} className="grid gap-3 sm:max-w-md">
             <label className="grid gap-1 text-sm">
               Name (a company, or the person&apos;s own name)
-              <input name="name" required className="h-10 rounded border border-black/10 px-2" />
+              <input name="name" required autoFocus={startNew} className="h-10 rounded border border-black/10 px-2" />
             </label>
             <label className="grid gap-1 text-sm">
               Email
