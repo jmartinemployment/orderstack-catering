@@ -96,6 +96,16 @@ export async function SettingsFacts({
               <form action={disconnectAccountingAction}>
                 <button type="submit" className="font-semibold text-[#0B162A]">Disconnect</button>
               </form>
+              {accounting.value.consentVersion != null && accounting.value.currentConsentVersion != null
+                && accounting.value.consentVersion < accounting.value.currentConsentVersion ? (
+                <form action={connectAccounting} className="flex w-full flex-wrap items-center gap-3 rounded border border-[#C83803]/40 p-3">
+                  <p className="text-sm">
+                    The owner approved the earlier, narrower access. To let catering issue and void the booking&apos;s invoices and post credit
+                    notes, the owner approves again in Geek-Accounting. Until then, staff issue and void there.
+                  </p>
+                  <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Approve again in Geek-Accounting</button>
+                </form>
+              ) : null}
               {accounting.value.eventsOn ? (
                 <p className="w-full text-sm">Changes made in Geek-Accounting show here as they happen.</p>
               ) : (

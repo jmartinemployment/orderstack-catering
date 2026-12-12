@@ -282,8 +282,42 @@ export async function jobBooks(accessToken: string, id: string) {
 }
 
 /** Creates a draft invoice in Geek-Accounting for the job's current revision. A revision is sent once. */
+/** A Geek-Accounting document of a booking (Sprint 4.7). A credit note's coveredCents is negative. */
+export interface BookingInvoice {
+  id: string;
+  bookingId: string;
+  accountGoId: string;
+  number: string | null;
+  kind: "invoice" | "delta" | "credit";
+  coveredCents: number;
+  revisions: string;
+  createdAt: string;
+  voidedAt: string | null;
+}
+
+export interface InvoiceOutcome {
+  message: string;
+  documents: BookingInvoice[];
+}
+
+export interface BookingBooks {
+  documents: BookingInvoice[];
+  grant: { consentVersion: number; currentConsentVersion: number; canRunInvoiceLifecycle: boolean } | null;
+}
+
+/** Sends the booking's invoice through its lifecycle (Sprint 4.7): a draft, its lines replaced, a void and reissue, or a delta or credit. */
 export function sendJobInvoiceToBooks(accessToken: string, id: string) {
-  return call<CateringBooksDocument>(`/api/catering/jobs/${id}/books/invoice`, accessToken, { method: "POST" });
+  return call<InvoiceOutcome>(`/api/catering/jobs/${id}/books/invoice`, accessToken, { method: "POST" });
+}
+
+/** Issues the booking's draft invoice in Geek-Accounting (Sprint 4.7). */
+export function issueJobInvoice(accessToken: string, id: string) {
+  return call<InvoiceOutcome>(`/api/catering/jobs/${id}/books/invoice/issue`, accessToken, { method: "POST" });
+}
+
+export async function getBookingBooks(accessToken: string, id: string) {
+  if (await sampleOn()) return { ok: true as const, value: { documents: [], grant: null } satisfies BookingBooks };
+  return call<BookingBooks>(`/api/catering/jobs/${id}/books/booking`, accessToken);
 }
 
 export async function proposalDocuments(accessToken: string, proposalVersionId: string) {

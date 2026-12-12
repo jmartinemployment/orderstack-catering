@@ -13,6 +13,7 @@ import { AddPartForm, BookingMoney, PartsStrip, partLabel } from "@/app/staff/jo
 import { MoneyTab } from "@/app/staff/jobs/[id]/money-tab";
 import { clockRulesFor, getMenuLists, listItems, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
 import {
+  getBookingBooks,
   getCustomer,
   getSchedule,
   jobBooks,
@@ -104,12 +105,16 @@ export async function JobDetail({
     : null;
   const day = dayKey(row.deliverByAt, zone);
   const booksValue = books.ok ? books.value : null;
-  const sentThisRevision = booksValue?.documents.find((d) => d.kind === "invoice" && d.revision === row.revision);
+  // Sprint 4.7: the booking's Geek-Accounting documents and the owner's consent.
+  const bookingBooks = booksValue?.connected ? await getBookingBooks(session.accessToken, row.id) : null;
+  const grant = bookingBooks?.ok ? bookingBooks.value.grant : null;
+  const lifecycleNote = grant && !grant.canRunInvoiceLifecycle
+    ? "Geek-Accounting's owner has not approved catering issuing and voiding invoices. Approve it in Settings › Geek-Accounting, or issue and void there."
+    : null;
   const sendNote = !booksValue ? "Geek-Accounting did not answer."
     : !booksValue.connected ? "Geek-Accounting is not set up yet, so nothing can be sent."
     : !row.customerId ? "This job has no customer to bill."
     : row.status === "cancelled" ? "A cancelled job is not invoiced."
-    : sentThisRevision ? `Revision ${row.revision} is already in Geek-Accounting. A change that makes a new revision can be sent again.`
     : "";
 
   return (
@@ -122,6 +127,7 @@ export async function JobDetail({
         papers={documents.ok ? documents.value : []}
         canSendInvoice={sendNote === ""}
         sendNote={sendNote}
+        lifecycleNote={lifecycleNote}
       />
       <PartsStrip job={row} zone={zone} tab={tab} />
       {partRules ? <AddPartForm job={row} rules={partRules} zone={zone} /> : null}
@@ -162,6 +168,19 @@ export async function JobDetail({
           {tab === "money" && wholeBooking ? <WholeBookingMoney job={row} accessToken={session.accessToken} /> : null}
           {tab === "papers" && wholeBooking ? <WholeBookingPapers job={row} accessToken={session.accessToken} /> : null}
           {tab === "money" && !wholeBooking ? <MoneyPanel job={row} money={money} books={booksValue} zone={zone} accessToken={session.accessToken} /> : null}
+          {tab === "money" && bookingBooks?.ok && bookingBooks.value.documents.length > 0 ? (
+            <section className="grid gap-1 text-sm">
+              <p className="text-xs font-bold uppercase tracking-wide text-black/60">The booking in Geek-Accounting</p>
+              <ul className="border-t border-black/10">
+                {bookingBooks.value.documents.map((d) => (
+                  <li key={d.id} className={`flex justify-between gap-4 border-b border-black/10 py-1 ${d.voidedAt ? "text-black/50 line-through" : ""}`}>
+                    <span>{d.kind === "credit" ? "Credit note" : d.kind === "delta" ? "Delta invoice" : "Invoice"} {d.number ?? d.accountGoId} · {d.revisions}</span>
+                    <span className="tabular-nums">{d.coveredCents < 0 ? "−" : ""}${(Math.abs(d.coveredCents) / 100).toFixed(2)}{d.voidedAt ? " · voided" : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           {tab === "papers" && !wholeBooking ? (
             documents.ok ? (
               documents.value.length === 0 ? <p>No papers for this job yet.</p> : (

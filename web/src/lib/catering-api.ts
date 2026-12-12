@@ -615,6 +615,9 @@ export interface AccountingStatus {
   eventsOn: boolean;
   /** Accounts and contacts from before customers lived in Geek-Accounting, still to be brought over (P2.3). */
   earlierCustomers?: number;
+  /** Sprint 4.7: the consent the owner gave (2 allows issuing, voiding and credit notes) and the one asked for now. */
+  consentVersion?: number | null;
+  currentConsentVersion?: number | null;
 }
 
 /** What staff see when a customer, an order or a proposal needs Geek-Accounting and the business has not connected it (P2.3). */

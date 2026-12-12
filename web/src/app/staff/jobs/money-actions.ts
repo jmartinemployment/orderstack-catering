@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { CONNECT_FIRST } from "@/lib/catering-api";
-import { sendJobInvoiceToBooks, sendPaymentToBooks } from "@/lib/catering-ledger";
+import { issueJobInvoice, sendJobInvoiceToBooks, sendPaymentToBooks } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 
 function notice(id: string, message: string): never {
@@ -28,7 +28,17 @@ export async function sendInvoiceToBooks(form: FormData) {
   const session = await readSession(await cookies());
   if (!session) notice(id, "The staff session is missing. Sign in again.");
   const sent = await sendJobInvoiceToBooks(session.accessToken, id);
-  if (!sent.ok) notice(id, `Geek-Accounting did not take the invoice (${sent.status}): ${sent.detail}`);
-  const label = sent.value.accountGoNumber ?? sent.value.accountGoId;
-  notice(id, `Draft invoice ${label} is in Geek-Accounting for revision ${sent.value.revision}. Issue it there.`);
+  if (!sent.ok) notice(id, sent.status === 409 ? sent.detail : `Geek-Accounting did not take the invoice (${sent.status}): ${sent.detail}`);
+  notice(id, sent.value.message);
+}
+
+/** Issues the booking's draft invoice in Geek-Accounting (Sprint 4.7). */
+export async function issueInvoiceInBooks(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect("/jobs");
+  const session = await readSession(await cookies());
+  if (!session) notice(id, "The staff session is missing. Sign in again.");
+  const issued = await issueJobInvoice(session.accessToken, id);
+  if (!issued.ok) notice(id, issued.status === 409 || issued.status === 400 ? issued.detail : `Geek-Accounting did not issue the invoice (${issued.status}): ${issued.detail}`);
+  notice(id, issued.value.message);
 }

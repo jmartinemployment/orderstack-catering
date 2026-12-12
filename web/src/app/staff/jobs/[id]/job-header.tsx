@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cancelJobAction, moveJobStep } from "@/app/staff/jobs/[id]/job-actions";
-import { sendInvoiceToBooks } from "@/app/staff/jobs/money-actions";
+import { issueInvoiceInBooks, sendInvoiceToBooks } from "@/app/staff/jobs/money-actions";
 import { dayKey, dayLabel, jobStatus, when, who, words } from "@/app/staff/staff-format";
 import { dollars } from "@/lib/catering-api";
 import type { CateringJob } from "@/lib/catering-jobs";
@@ -60,6 +60,7 @@ export function JobHeader({
   papers,
   canSendInvoice,
   sendNote,
+  lifecycleNote = null,
 }: {
   job: CateringJob;
   zone: string;
@@ -67,6 +68,8 @@ export function JobHeader({
   papers: CateringDocumentInfo[];
   canSendInvoice: boolean;
   sendNote: string;
+  /** Sprint 4.7: said when the owner has not approved the newer Geek-Accounting consent. */
+  lifecycleNote?: string | null;
 }) {
   const day = dayKey(job.deliverByAt, zone);
   const pickup = job.serviceStyle === "pickup";
@@ -132,11 +135,21 @@ export function JobHeader({
             <summary className={menuButton}>Send ▾</summary>
             <div className={menuPanel}>
               {canSendInvoice ? (
-                <form action={sendInvoiceToBooks} className="grid gap-1">
-                  <input type="hidden" name="id" value={job.id} />
-                  <button type="submit" className="btn border border-black/15 bg-white text-left text-[#0B162A]">Send revision {job.revision} to Geek-Accounting</button>
-                  <span className="text-xs">A draft invoice there; staff issue it in Geek-Accounting.</span>
-                </form>
+                <>
+                  <form action={sendInvoiceToBooks} className="grid gap-1">
+                    <input type="hidden" name="id" value={job.id} />
+                    <button type="submit" className="btn border border-black/15 bg-white text-left text-[#0B162A]">Send the booking&apos;s invoice to Geek-Accounting</button>
+                    <span className="text-xs">
+                      One invoice per booking. A draft takes this revision; an issued one with nothing paid is voided and reissued; after a payment, a
+                      change goes on a delta invoice or a credit note.
+                    </span>
+                  </form>
+                  <form action={issueInvoiceInBooks}>
+                    <input type="hidden" name="id" value={job.id} />
+                    <button type="submit" className="font-semibold text-[#0B162A]">Issue the draft invoice</button>
+                  </form>
+                  {lifecycleNote ? <p className="text-xs text-[#8a2702]">{lifecycleNote}</p> : null}
+                </>
               ) : <p>{sendNote}</p>}
             </div>
           </details>
