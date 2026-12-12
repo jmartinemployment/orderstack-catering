@@ -7,7 +7,7 @@ import { createPhoneJob } from "@/app/staff/jobs/actions";
 import { CustomerSearch, type CustomerChoice } from "@/app/staff/jobs/new/customer-search";
 import { WhenWhere } from "@/app/staff/jobs/new/when-where";
 import { chooseLocation, clockRulesFor, getMenuLists, listItems, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
-import { getLastOrder, type CateringLine } from "@/lib/catering-jobs";
+import { getJob, getLastOrder, type CateringLine } from "@/lib/catering-jobs";
 import { dayKey, dayLabel } from "@/app/staff/staff-format";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { ConnectBooksLink, StaffNotice } from "@/app/staff/connect-books-notice";
@@ -15,7 +15,7 @@ import { customersConnected, listCustomers } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 import { preferredLocationId } from "@/lib/location-preference";
 
-type Params = { notice?: string | string[]; location?: string | string[]; customer?: string | string[]; reorder?: string | string[]; new?: string | string[] };
+type Params = { notice?: string | string[]; location?: string | string[]; customer?: string | string[]; reorder?: string | string[]; new?: string | string[]; from?: string | string[] };
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 const field = "h-10 rounded border border-black/10 px-2 dark:border-white/15";
 
@@ -60,11 +60,15 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<Param
   const rules = clockRulesFor(location, zones.value);
 
   const href = (extra: Record<string, string>) => `/jobs/new?${new URLSearchParams({ location: location.id, ...extra }).toString()}`;
-  const chosen = customers.value.find((c) => c.id === one(params.customer)) ?? null;
+  // "Duplicate to a new date" (Sprint 3.2) copies a given job the way Reorder copies the last one.
+  const fromId = one(params.from);
+  const source = fromId && /^[0-9a-f-]{36}$/i.test(fromId) ? await getJob(session.accessToken, fromId) : null;
+  const sourceJob = source?.ok && source.value.locationId === location.id ? source.value : null;
+  const chosen = customers.value.find((c) => c.id === (one(params.customer) ?? sourceJob?.customerId ?? undefined)) ?? null;
   const fresh = !chosen && one(params.new) === "1";
   const last = chosen ? await getLastOrder(session.accessToken, chosen.id) : null;
   const lastOrder = last?.ok ? last.value : null;
-  const reorder = chosen && lastOrder && one(params.reorder) === "1" ? lastOrder.job : null;
+  const reorder = sourceJob && chosen ? sourceJob : chosen && lastOrder && one(params.reorder) === "1" ? lastOrder.job : null;
   const primary = chosen?.contacts.find((c) => c.isPrimary) ?? chosen?.contacts[0] ?? null;
   const lastDay = lastOrder ? dayLabel(dayKey(lastOrder.job.deliverByAt, zone)) : null;
 

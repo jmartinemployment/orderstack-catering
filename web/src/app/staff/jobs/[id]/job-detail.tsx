@@ -1,20 +1,57 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { EventFields } from "@/app/staff/event-form";
+import { ClockStrip } from "@/app/staff/clock-strip";
+import { LineEditor } from "@/app/staff/line-editor";
+import { NotesFields } from "@/app/staff/notes-fields";
 import { NotesSummary } from "@/app/staff/notes-summary";
-import { saveJob } from "@/app/staff/jobs/actions";
-import { sendInvoiceToBooks, sendPaymentAgain, takeDeposit, voidDeposit } from "@/app/staff/jobs/money-actions";
-import { clockRulesFor, dollars, getMenuLists, listLocations, listZones } from "@/lib/catering-api";
-import { jobBooks, jobDocuments, jobMoney, type CateringPayment } from "@/lib/catering-ledger";
-import { getJob } from "@/lib/catering-jobs";
-import { locationZones, toLocalInput } from "@/lib/local-time";
+import { HistoryList } from "@/app/staff/jobs/[id]/history-list";
+import { JobHeader } from "@/app/staff/jobs/[id]/job-header";
+import { JobRail } from "@/app/staff/jobs/[id]/job-rail";
+import { saveJobContact, saveJobTab } from "@/app/staff/jobs/[id]/job-actions";
+import { SaveBar } from "@/app/staff/jobs/[id]/save-bar";
+import { sendPaymentAgain, takeDeposit, voidDeposit } from "@/app/staff/jobs/money-actions";
+import { clockRulesFor, dollars, getMenuLists, listItems, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
+import {
+  getCustomer,
+  jobBooks,
+  jobDocuments,
+  jobMoney,
+  type CateringCustomer,
+  type CateringJobBooks,
+  type CateringPayment,
+} from "@/lib/catering-ledger";
+import { getJob, getJobHistory, getLastOrder, type CateringJob } from "@/lib/catering-jobs";
+import { locationZones, todayIn, toLocalInput } from "@/lib/local-time";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { readSession } from "@/lib/session";
-import { dayKey, dayLabel, jobStatus, statusTone, when, who, words } from "@/app/staff/staff-format";
-import { LedgerRows, MenuLines, menuRows, SheetHeading } from "@/app/staff/staff-ticket";
+import { dayKey, when, words } from "@/app/staff/staff-format";
+import { LedgerRows, MenuLines, menuRows } from "@/app/staff/staff-ticket";
 
-// Delivered and Completed are set by the system (1.3), so they are not offered; a job already in one keeps it listed.
-const statuses = ["draft", "confirmed", "in_production", "out_for_delivery", "cancelled"];
+const TABS = [
+  { id: "overview", label: "Overview" },
+  { id: "menu", label: "Menu" },
+  { id: "money", label: "Money" },
+  { id: "papers", label: "Papers" },
+  { id: "history", label: "History" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
+const field = "h-10 rounded border border-black/10 px-2 dark:border-white/15";
+
+const OVERVIEW_LABELS: Record<string, string> = {
+  guestCount: "Guest count",
+  serviceStyle: "Service style",
+  venue: "Venue",
+  kitchenReadyAt: "Kitchen ready",
+  driverPickupAt: "Driver pickup",
+  deliverByAt: "Deliver by",
+  serveEndAt: "Serve end",
+  dietaryNeeds: "Allergens and dietary needs",
+  clientNote: "Client note",
+  dietaryNotes: "Kitchen note",
+  driverNote: "Driver and setup note",
+  internalNote: "Internal note",
+};
 
 /**
  * Where a payment stands (P2.4): a customer advance in Geek-Accounting until the job's invoice is issued, then applied to it. A
@@ -29,224 +66,336 @@ function paymentState(payment: CateringPayment, booksConnected: boolean): string
   return "In Geek-Accounting, applied to the invoice";
 }
 
+/**
+ * The job (Sprint 3): the header with the status stepper, the clock strip, the tabs (Overview, Menu, Money, Papers, History), each
+ * edited tab saving on its own through the revision save bar, and the right rail (below the tabs on a phone). A completed or
+ * cancelled job is read-only and offers "Duplicate to a new date".
+ */
 export async function JobDetail({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string | string[] }>;
+  searchParams: Promise<{ notice?: string | string[]; tab?: string | string[] }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
   const notice = typeof query.notice === "string" ? query.notice : null;
+  const tab: Tab = TABS.find((t) => t.id === query.tab)?.id ?? "overview";
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const job = await getJob(session.accessToken, id);
   if (!job.ok) return <p role="alert">GeekAPI refused the job ({job.status}): {job.detail}</p>;
-  // The allergen list a dietary need can be tagged with (Sprint 2.5).
-  const menuLists = await getMenuLists(session.accessToken);
-  const money = await jobMoney(session.accessToken, id);
-  const documents = await jobDocuments(session.accessToken, id);
-  const books = await jobBooks(session.accessToken, id);
-  const booksConnected = books.ok && books.value.connected;
   const row = job.value;
-  const placeLocations = await listLocations(session.accessToken);
-  if (!placeLocations.ok) return <p role="alert">GeekAPI refused the location list ({placeLocations.status}): {placeLocations.detail}</p>;
-  const placeZones = locationZones(placeLocations.value);
+  const [money, documents, books, places] = await Promise.all([
+    jobMoney(session.accessToken, id),
+    jobDocuments(session.accessToken, id),
+    jobBooks(session.accessToken, id),
+    listLocations(session.accessToken),
+  ]);
+  if (!places.ok) return <p role="alert">GeekAPI refused the location list ({places.status}): {places.detail}</p>;
+  const placeZones = locationZones(places.value);
   const zone = placeZones.zoneOf(row.locationId);
   if (!zone) return <TimeZoneNotice names={placeZones.missing} />;
+  const [customerResult, lastOrderResult] = row.customerId
+    ? await Promise.all([getCustomer(session.accessToken, row.customerId), getLastOrder(session.accessToken, row.customerId)])
+    : [null, null];
+  const customer = customerResult?.ok ? customerResult.value : null;
+
+  const closed = row.status === "completed" || row.status === "cancelled";
   const day = dayKey(row.deliverByAt, zone);
-  const place = placeLocations.value.find((location) => location.id === row.locationId)!;
-  const deliveryZones = await listZones(session.accessToken, row.locationId);
-  const clockRules = clockRulesFor(place, deliveryZones.ok ? deliveryZones.value : []);
-  const sentThisRevision = books.ok
-    ? books.value.documents.find((document) => document.kind === "invoice" && document.revision === row.revision)
-    : undefined;
+  const booksValue = books.ok ? books.value : null;
+  const sentThisRevision = booksValue?.documents.find((d) => d.kind === "invoice" && d.revision === row.revision);
+  const sendNote = !booksValue ? "Geek-Accounting did not answer."
+    : !booksValue.connected ? "Geek-Accounting is not set up yet, so nothing can be sent."
+    : !row.customerId ? "This job has no customer to bill."
+    : row.status === "cancelled" ? "A cancelled job is not invoiced."
+    : sentThisRevision ? `Revision ${row.revision} is already in Geek-Accounting. A change that makes a new revision can be sent again.`
+    : "";
+
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
-      <div className={`border-l-4 pl-4 ${statusTone[row.status] ?? "border-black/30"}`}>
-        <p className="font-[var(--font-sora)] text-3xl font-black leading-[0.95] text-[#0B162A]">{who(row)}</p>
-        <p className="mt-2">{dayLabel(day)}, {jobStatus(row.status, row.serviceStyle)}</p>
-        <p className="mt-1 text-sm">{row.venue}, {row.guestCount} guests, {words(row.serviceStyle)}, {words(row.channel)}</p>
+      <JobHeader
+        job={row}
+        zone={zone}
+        money={money.ok ? money.value : null}
+        papers={documents.ok ? documents.value : []}
+        canSendInvoice={sendNote === ""}
+        sendNote={sendNote}
+      />
+      <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+        {([["Kitchen ready", row.kitchenReadyAt], ["Driver pickup", row.driverPickupAt], ["Deliver by", row.deliverByAt], ["Serve end", row.serveEndAt]] as const).map(([label, at]) => (
+          <p key={label}><span className="block font-[var(--font-sora)] text-xl font-black text-[#0B162A]">{when(at, zone, day)}</span>{label}</p>
+        ))}
+        <p className="col-span-2 text-xs sm:col-span-4">Local time. Set from deliver-by, zone travel, and loading; edit them on Overview to override.</p>
       </div>
-      <div className="grid grid-cols-2 divide-x divide-y divide-black/10 border border-black/10 sm:grid-cols-4 sm:divide-y-0">
-        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.kitchenReadyAt, zone, day)}</span><span className="mt-1 block text-sm">Kitchen ready</span></p>
-        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.driverPickupAt, zone, day)}</span><span className="mt-1 block text-sm">Driver pickup</span></p>
-        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.deliverByAt, zone, day)}</span><span className="mt-1 block text-sm">Deliver by</span></p>
-        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.serveEndAt, zone, day)}</span><span className="mt-1 block text-sm">Serve ends</span></p>
-      </div>
-      <NotesSummary kitchenNote={row.dietaryNotes} notes={row.eventNotes} />
-      {row.customerId ? (
-        <p>
-          <Link href={`/accounts/${row.customerId}`} className="font-semibold text-[#0B162A] no-underline">
-            {row.accountName || "Customer"}
-          </Link>
-          {row.contactName && row.contactName !== row.accountName ? <span className="ml-2 text-sm">{row.contactName}</span> : null}
+      {closed ? (
+        <p className="rounded border border-black/10 px-3 py-2 text-sm">
+          This job is {row.status}, so it is read-only. <Link href={`/jobs/new?from=${row.id}`} className="font-semibold">Duplicate to a new date</Link>
         </p>
       ) : null}
-      <section className="flex flex-col gap-4">
-        <SheetHeading>Menu</SheetHeading>
-        <MenuLines lines={menuRows(row.lines)} />
-      </section>
-      <section className="flex flex-col gap-4">
-        <SheetHeading>Billing</SheetHeading>
-        {money.ok ? (
-          <>
-            <LedgerRows
-              rows={[
-                { label: "Subtotal", value: `$${dollars(money.value.subtotalCents)}` },
-                { label: "Tax", value: `$${dollars(money.value.taxCents)}` },
-                { label: row.deliveryZoneName ? `Delivery, ${row.deliveryZoneName}` : "Delivery", value: `$${dollars(money.value.deliveryFeeCents)}` },
-                { label: "Applied", value: `$${dollars(money.value.appliedCents)}` },
-                { label: "Balance due", value: `$${dollars(money.value.balanceDueCents)}`, strong: true, alert: money.value.balanceDueCents > 0 },
-              ]}
-            />
-            {money.value.taxNote ? <p className="text-sm">{money.value.taxNote}</p> : null}
-            {money.value.payments.length === 0 ? <p>No payments recorded.</p> : (
-              <ul className="border-t border-black/10">
-                {money.value.payments.map((payment) => (
-                  <li key={payment.id} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-3">
-                    <span>
-                      <span className="block font-semibold text-[#0B162A]">{words(payment.purpose)}</span>
-                      <span className="mt-1 block text-sm">{paymentState(payment, booksConnected)}</span>
-                      {!payment.voidedAt && !payment.accountGoReceiptId && booksConnected ? (
-                        <form action={sendPaymentAgain} className="mt-1">
-                          <input type="hidden" name="jobId" value={row.id} />
-                          <input type="hidden" name="paymentId" value={payment.id} />
-                          <button type="submit" className="text-sm font-semibold text-[#0B162A]">Send to Geek-Accounting</button>
-                        </form>
-                      ) : null}
-                    </span>
-                    <span className="font-semibold text-[#0B162A]">${dollars(payment.amountCents)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <form action={takeDeposit} className="flex flex-wrap items-end gap-3">
-              <input type="hidden" name="id" value={row.id} />
-              <label className="grid gap-1 text-sm">
-                Deposit
-                <input name="amount" inputMode="decimal" defaultValue={session.demo ? "25.00" : undefined} className="h-10 rounded border border-black/10 px-2" />
-              </label>
-              <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Record deposit</button>
-            </form>
-            {money.value.payments.filter((payment) => !payment.voidedAt && !payment.accountGoReceiptId).map((payment) => (
-              <form key={payment.id} action={voidDeposit} className="flex flex-wrap items-end gap-3">
-                <input type="hidden" name="jobId" value={row.id} />
-                <input type="hidden" name="paymentId" value={payment.id} />
-                <label className="grid gap-1 text-sm">
-                  Void {words(payment.purpose)} ${dollars(payment.amountCents)}
-                  <input name="reason" defaultValue={session.demo ? "Charged the wrong card." : undefined} className="h-10 rounded border border-black/10 px-2" />
-                </label>
-                <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Void</button>
-              </form>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="grid min-w-0 content-start gap-4">
+          <nav className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="Job tabs">
+            {TABS.map((t) => (
+              <Link
+                key={t.id}
+                href={`/jobs/${row.id}?tab=${t.id}`}
+                aria-current={t.id === tab ? "page" : undefined}
+                className={`shrink-0 rounded-full border px-3 py-1 text-sm font-semibold no-underline ${t.id === tab ? "border-[#0B162A] bg-[#0B162A] text-white" : "border-black/15 text-[#0B162A]"}`}
+              >
+                {t.label}
+              </Link>
             ))}
-          </>
-        ) : <p role="alert">GeekAPI refused the balance ({money.status}): {money.detail}</p>}
-      </section>
-      <section className="flex flex-col gap-4">
-        <SheetHeading>Geek-Accounting</SheetHeading>
-        {!books.ok ? (
-          <p role="alert">GeekAPI refused the Geek-Accounting record ({books.status}): {books.detail}</p>
-        ) : (
-          <>
-            {books.value.documents.length === 0 ? <p>No invoice has been sent to Geek-Accounting.</p> : (
-              <ul className="border-t border-black/10">
-                {books.value.documents.map((document) => {
-                  // What Geek-Accounting last said about this invoice (P2.2); it updates here as Geek-Accounting changes it.
-                  const known = books.value.invoices?.find((invoice) => invoice.invoiceId === document.accountGoId);
-                  return (
-                    <li key={document.id} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-3">
-                      <span className="font-semibold text-[#0B162A]">
-                        {known ? "Invoice" : "Draft invoice"} {known?.number ?? document.accountGoNumber ?? document.accountGoId}
-                      </span>
-                      <span className="shrink-0 text-sm">
-                        Revision {document.revision}
-                        {known ? `, ${known.status}, $${dollars(known.balanceCents)} due of $${dollars(known.totalCents)}` : ""}
-                      </span>
+          </nav>
+          {tab === "overview" ? <Overview job={row} zone={zone} closed={closed} customer={customer} accessToken={session.accessToken} /> : null}
+          {tab === "menu" ? <MenuTab job={row} zone={zone} closed={closed} accessToken={session.accessToken} /> : null}
+          {tab === "money" ? <MoneyTab job={row} money={money} books={booksValue} demo={!!session.demo} /> : null}
+          {tab === "papers" ? (
+            documents.ok ? (
+              documents.value.length === 0 ? <p>No papers for this job yet.</p> : (
+                <ul className="border-t border-black/10">
+                  {documents.value.map((paper) => (
+                    <li key={paper.id} className="border-b border-black/10 py-3">
+                      <a className="font-semibold text-[#0B162A] no-underline" href={`/api/catering/documents/${paper.id}`}>{words(paper.kind)}, revision {paper.revision}</a>
+                      {paper.voidedAt ? <span className="mt-1 block text-sm">Voided</span> : null}
                     </li>
-                  );
-                })}
-              </ul>
-            )}
-            {!books.value.connected ? (
-              <p className="text-sm">Geek-Accounting is not set up yet, so nothing can be sent.</p>
-            ) : !row.customerId ? (
-              <p className="text-sm">This job has no customer to bill.</p>
-            ) : row.status === "cancelled" ? (
-              <p className="text-sm">A cancelled job is not invoiced.</p>
-            ) : sentThisRevision ? (
-              <p className="text-sm">Revision {row.revision} is already in Geek-Accounting. A change that makes a new revision can be sent again.</p>
-            ) : (
-              <form action={sendInvoiceToBooks} className="flex flex-col gap-2">
-                <input type="hidden" name="id" value={row.id} />
-                <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A] w-fit">
-                  Send revision {row.revision} as a draft invoice
-                </button>
-                <p className="text-sm">
-                  The invoice is a draft in Geek-Accounting. Staff issue it there. A tax-exempt account&apos;s lines carry no tax.
-                </p>
-              </form>
-            )}
-          </>
-        )}
-      </section>
-      <section className="flex flex-col gap-4">
-        <SheetHeading>Details</SheetHeading>
-        <p className="text-sm">Revision {row.revision}. A save sends the current row version.</p>
-      <form action={saveJob} className="grid gap-3">
-        <input type="hidden" name="id" value={row.id} />
-        <input type="hidden" name="version" value={row.version} />
-        <label className="grid gap-1 text-sm">
-          Status
-          <select name="status" defaultValue={row.status} className="h-10 rounded border border-black/10 px-2 dark:border-white/15">
-            {(statuses.includes(row.status) ? statuses : [...statuses, row.status]).map((status) => (
-              <option key={status} value={status}>{jobStatus(status, row.serviceStyle)}</option>
-            ))}
-          </select>
-        </label>
-        <EventFields
-        allergens={menuLists.ok ? menuLists.value.allergens : undefined}
-          items={[]}
-          eventOnly
-          clockRules={clockRules}
-          selected={row.lines}
-          defaults={{
-            accountName: row.accountName,
-            contactName: row.contactName,
-            guestCount: row.guestCount,
-            serviceStyle: row.serviceStyle,
-            venue: row.venue,
-            dietaryNotes: row.dietaryNotes,
-            eventNotes: row.eventNotes,
-            deliveryZoneId: row.deliveryZoneId,
-            kitchenReadyAt: toLocalInput(row.kitchenReadyAt, zone),
-            driverPickupAt: toLocalInput(row.driverPickupAt, zone),
-            deliverByAt: toLocalInput(row.deliverByAt, zone),
-            serveEndAt: toLocalInput(row.serveEndAt, zone),
-          }}
+                  ))}
+                </ul>
+              )
+            ) : <p role="alert">GeekAPI refused the documents ({documents.status}): {documents.detail}</p>
+          ) : null}
+          {tab === "history" ? <HistoryTab id={row.id} zone={zone} accessToken={session.accessToken} /> : null}
+        </div>
+        <JobRail
+          job={row}
+          zone={zone}
+          customer={customer}
+          lastOrder={lastOrderResult?.ok ? lastOrderResult.value : null}
+          books={booksValue}
+          today={todayIn(zone)}
         />
-        <button type="submit" className="btn btn-primary">Save job</button>
-      </form>
-      </section>
-      <section className="flex flex-col gap-4">
-        <SheetHeading>Papers</SheetHeading>
-        {documents.ok ? (
-          documents.value.length === 0 ? <p>No papers for this revision.</p> : (
-            <ul className="border-t border-black/10">
-              {documents.value.map((document) => (
-                <li key={document.id} className="border-b border-black/10 py-3">
-                  <a className="font-semibold text-[#0B162A] no-underline" href={`/api/catering/documents/${document.id}`}>
-                    {words(document.kind)}, revision {document.revision}
-                  </a>
-                  {document.voidedAt ? <span className="mt-1 block text-sm">Voided</span> : null}
-                </li>
-              ))}
-            </ul>
-          )
-        ) : <p role="alert">GeekAPI refused the documents ({documents.status}): {documents.detail}</p>}
-      </section>
+      </div>
     </div>
   );
+}
+
+async function Overview({ job, zone, closed, customer, accessToken }: {
+  job: CateringJob;
+  zone: string;
+  closed: boolean;
+  customer: CateringCustomer | null;
+  accessToken: string;
+}) {
+  const needs = job.eventNotes?.dietaryNeeds ?? [];
+  const band = needs.length > 0 ? (
+    <div className="rounded border border-[#C83803] bg-[#C83803]/10 p-3 text-sm text-[#8a2702]" role="note">
+      <p className="font-bold">Allergens and dietary needs</p>
+      {needs.map((need, i) => <p key={i}>{need.guests} {need.guests === 1 ? "guest" : "guests"}: {need.need}</p>)}
+    </div>
+  ) : null;
+  const contact = customer?.contacts.find((c) => c.id === job.contactId) ?? null;
+  if (closed) {
+    return (
+      <div className="grid gap-3">
+        <p>{job.venue}{job.deliveryZoneName ? ` · ${job.deliveryZoneName}` : ""}</p>
+        {band}
+        <NotesSummary kitchenNote={job.dietaryNotes} notes={job.eventNotes} />
+      </div>
+    );
+  }
+  const [places, zones, lists] = await Promise.all([listLocations(accessToken), listZones(accessToken, job.locationId), getMenuLists(accessToken)]);
+  const place = places.ok ? places.value.find((p) => p.id === job.locationId) : undefined;
+  const rules = place ? clockRulesFor(place, zones.ok ? zones.value : []) : null;
+  return (
+    <div className="grid gap-5">
+      {band}
+      {contact && customer ? (
+        <SaveBar
+          key={`contact-${contact.id}-${contact.phone}-${contact.email}`}
+          action={saveJobContact}
+          hidden={{ id: job.id, tab: "overview", customerId: customer.id, contactId: contact.id }}
+          labels={{ contactName: "Contact name", contactPhone: "Contact phone", contactEmail: "Contact email" }}
+          revision={job.revision}
+          version={job.version}
+          timeZone={zone}
+        >
+          <fieldset className="grid gap-3 sm:grid-cols-3">
+            <legend className="text-sm font-medium">On-site contact (saved in Geek-Accounting; no new revision)</legend>
+            <label className="grid gap-1 text-sm">Name<input name="contactName" defaultValue={contact.name} className={field} /></label>
+            <label className="grid gap-1 text-sm">Phone<input name="contactPhone" defaultValue={contact.phone ?? ""} className={field} /></label>
+            <label className="grid gap-1 text-sm">Email<input name="contactEmail" type="email" defaultValue={contact.email ?? ""} className={field} /></label>
+          </fieldset>
+        </SaveBar>
+      ) : null}
+      <SaveBar
+        key={`overview-${job.version}`}
+        action={saveJobTab}
+        hidden={{ id: job.id, tab: "overview", deliveryZoneId: job.deliveryZoneId ?? "" }}
+        labels={OVERVIEW_LABELS}
+        revision={job.revision}
+        version={job.version}
+        timeZone={zone}
+      >
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className="grid gap-1 text-sm">
+            Guests
+            <input name="guestCount" type="number" min={1} required defaultValue={job.guestCount} className={field} />
+          </label>
+          <label className="grid gap-1 text-sm">
+            Service
+            <select name="serviceStyle" defaultValue={job.serviceStyle} className={field}>
+              {SERVICE_STYLES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm">
+            Venue or address
+            <input name="venue" required defaultValue={job.venue} className={field} />
+            <span className="text-xs">{job.deliveryZoneName ? `Zone: ${job.deliveryZoneName}` : job.serviceStyle === "pickup" ? "Pickup" : "No delivery zone"}</span>
+          </label>
+        </div>
+        {rules ? (
+          <ClockStrip
+            rules={rules}
+            initialStyle={job.serviceStyle}
+            initialZoneId={job.deliveryZoneId}
+            initial={{
+              kitchenReadyAt: toLocalInput(job.kitchenReadyAt, zone),
+              driverPickupAt: toLocalInput(job.driverPickupAt, zone),
+              deliverByAt: toLocalInput(job.deliverByAt, zone),
+              serveEndAt: toLocalInput(job.serveEndAt, zone),
+            }}
+          />
+        ) : <p role="alert" className="text-sm">The location did not load, so the clocks cannot be edited.</p>}
+        <NotesFields kitchenNote={job.dietaryNotes} notes={job.eventNotes} allergens={lists.ok ? lists.value.allergens : undefined} />
+      </SaveBar>
+    </div>
+  );
+}
+
+async function MenuTab({ job, zone, closed, accessToken }: { job: CateringJob; zone: string; closed: boolean; accessToken: string }) {
+  if (closed) return <MenuLines lines={menuRows(job.lines)} />;
+  const [items, zones, places] = await Promise.all([listItems(accessToken, job.locationId), listZones(accessToken, job.locationId), listLocations(accessToken)]);
+  if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
+  const place = places.ok ? places.value.find((p) => p.id === job.locationId) : undefined;
+  const names: Record<string, string> = Object.fromEntries([...items.value.map((i) => [i.id, i.name]), ...job.lines.map((l) => [l.cateringItemId, l.name])]);
+  return (
+    <SaveBar
+      key={`menu-${job.version}`}
+      action={saveJobTab}
+      hidden={{
+        id: job.id,
+        tab: "menu",
+        guestCount: String(job.guestCount),
+        serviceStyle: job.serviceStyle,
+        venue: job.venue,
+        dietaryNotes: job.dietaryNotes ?? "",
+        kitchenReadyAt: toLocalInput(job.kitchenReadyAt, zone),
+        driverPickupAt: toLocalInput(job.driverPickupAt, zone),
+        deliverByAt: toLocalInput(job.deliverByAt, zone),
+        serveEndAt: toLocalInput(job.serveEndAt, zone),
+      }}
+      labels={{ lines: "Menu" }}
+      lineNames={names}
+      revision={job.revision}
+      version={job.version}
+      timeZone={zone}
+    >
+      <p className="text-sm">Guests {job.guestCount}; change the guest count on Overview. A kept line keeps its saved price unless you reprice it.</p>
+      <LineEditor
+        items={items.value}
+        selected={job.lines}
+        initialGuests={job.guestCount}
+        zones={zones.ok ? zones.value : []}
+        taxRatePpm={place?.taxRatePpm ?? null}
+      />
+    </SaveBar>
+  );
+}
+
+function MoneyTab({ job, money, books, demo }: {
+  job: CateringJob;
+  money: Awaited<ReturnType<typeof jobMoney>>;
+  books: CateringJobBooks | null;
+  demo: boolean;
+}) {
+  if (!money.ok) return <p role="alert">GeekAPI refused the balance ({money.status}): {money.detail}</p>;
+  const m = money.value;
+  const connected = !!books?.connected;
+  return (
+    <div className="grid gap-4">
+      <LedgerRows
+        rows={[
+          { label: "Subtotal", value: `$${dollars(m.subtotalCents)}` },
+          { label: "Tax", value: `$${dollars(m.taxCents)}` },
+          { label: job.deliveryZoneName ? `Delivery, ${job.deliveryZoneName}` : "Delivery", value: `$${dollars(m.deliveryFeeCents)}` },
+          { label: "Applied", value: `$${dollars(m.appliedCents)}` },
+          { label: "Balance due", value: `$${dollars(m.balanceDueCents)}`, strong: true, alert: m.balanceDueCents > 0 },
+        ]}
+      />
+      {m.taxNote ? <p className="text-sm">{m.taxNote}</p> : null}
+      {m.payments.length === 0 ? <p>No payments recorded.</p> : (
+        <ul className="border-t border-black/10">
+          {m.payments.map((payment) => (
+            <li key={payment.id} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-3">
+              <span>
+                <span className="block font-semibold text-[#0B162A]">{words(payment.purpose)}</span>
+                <span className="mt-1 block text-sm">{paymentState(payment, connected)}</span>
+                {!payment.voidedAt && !payment.accountGoReceiptId && connected ? (
+                  <form action={sendPaymentAgain} className="mt-1">
+                    <input type="hidden" name="jobId" value={job.id} />
+                    <input type="hidden" name="paymentId" value={payment.id} />
+                    <button type="submit" className="text-sm font-semibold text-[#0B162A]">Send to Geek-Accounting</button>
+                  </form>
+                ) : null}
+              </span>
+              <span className="font-semibold text-[#0B162A]">${dollars(payment.amountCents)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {job.status === "cancelled" ? null : (
+        <form action={takeDeposit} className="flex flex-wrap items-end gap-3">
+          <input type="hidden" name="id" value={job.id} />
+          <label className="grid gap-1 text-sm">
+            Deposit
+            <input name="amount" inputMode="decimal" defaultValue={demo ? "25.00" : undefined} className={field} />
+          </label>
+          <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Record deposit</button>
+        </form>
+      )}
+      {m.payments.filter((p) => !p.voidedAt && !p.accountGoReceiptId).map((payment) => (
+        <form key={payment.id} action={voidDeposit} className="flex flex-wrap items-end gap-3">
+          <input type="hidden" name="jobId" value={job.id} />
+          <input type="hidden" name="paymentId" value={payment.id} />
+          <label className="grid gap-1 text-sm">
+            Void {words(payment.purpose)} ${dollars(payment.amountCents)}
+            <input name="reason" required className={field} />
+          </label>
+          <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Void</button>
+        </form>
+      ))}
+      {books?.documents.length ? (
+        <ul className="border-t border-black/10 text-sm">
+          {books.documents.map((document) => {
+            const known = books.invoices?.find((invoice) => invoice.invoiceId === document.accountGoId);
+            return (
+              <li key={document.id} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-2">
+                <span className="font-semibold">{known ? "Invoice" : "Draft invoice"} {known?.number ?? document.accountGoNumber ?? document.accountGoId}</span>
+                <span>Revision {document.revision}{known ? `, ${known.status}, $${dollars(known.balanceCents)} due of $${dollars(known.totalCents)}` : ""}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+async function HistoryTab({ id, zone, accessToken }: { id: string; zone: string; accessToken: string }) {
+  const history = await getJobHistory(accessToken, id);
+  if (!history.ok) return <p role="alert">GeekAPI refused the history ({history.status}): {history.detail}</p>;
+  return <HistoryList entries={history.value} timeZone={zone} />;
 }

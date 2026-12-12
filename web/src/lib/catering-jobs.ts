@@ -256,12 +256,59 @@ export function updateJob(
   accessToken: string,
   id: string,
   version: number,
-  body: Omit<CateringEventWrite, "locationId" | "customerId" | "contactId" | "accountName" | "contactName" | "contactEmail" | "contactPhone" | "source" | "notes" | "lines" | "deliveryZoneId"> & { status: string },
+  body: Omit<CateringEventWrite, "locationId" | "customerId" | "contactId" | "accountName" | "contactName" | "contactEmail" | "contactPhone" | "source" | "notes" | "lines" | "deliveryZoneId" | "eventNotes"> & {
+    status: string;
+    /** Sprint 3.3: the Menu tab's lines; absent keeps them. */
+    lines?: CateringLineWrite[];
+    /** Absent keeps the notes (the Menu tab has none). */
+    eventNotes?: EventNotes;
+  },
 ) {
   return call<CateringJob>(accessToken, `/api/catering/jobs/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", "If-Match": `"${version}"` },
     body: JSON.stringify(body),
+  });
+}
+
+/** One field a revision changed (Sprint 3.1). Clock values are UTC ISO-8601. */
+export interface FieldChange {
+  field: string;
+  label: string;
+  from: string | null;
+  to: string | null;
+}
+
+/** A revision as History lists it: who saved it, when, and what changed. */
+export interface RevisionEntry {
+  revision: number;
+  summary: string;
+  createdAt: string;
+  authorId: string | null;
+  authorName: string | null;
+  changes: FieldChange[];
+}
+
+export async function getJobHistory(accessToken: string, id: string): Promise<CateringResult<RevisionEntry[]>> {
+  if (await sampleOn()) return { ok: true, value: [] };
+  return call<RevisionEntry[]>(accessToken, `/api/catering/jobs/${id}/history`);
+}
+
+/** The status stepper's next step (Sprint 3.2). */
+export function moveJobTo(accessToken: string, id: string, version: number, status: string) {
+  return call<CateringJob>(accessToken, `/api/catering/jobs/${id}/production`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "If-Match": `"${version}"` },
+    body: JSON.stringify({ status }),
+  });
+}
+
+/** Cancel with a reason (Sprint 3.2). */
+export function cancelJob(accessToken: string, id: string, version: number, reason: string) {
+  return call<CateringJob>(accessToken, `/api/catering/jobs/${id}/cancel`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "If-Match": `"${version}"` },
+    body: JSON.stringify({ reason }),
   });
 }
 
