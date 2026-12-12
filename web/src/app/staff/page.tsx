@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { StaffPage } from "@/app/staff/staff-page";
 import { TodayFigures } from "@/app/staff/today-figures";
 
-export default function TodayPage() {
+export default function TodayPage({ searchParams }: { searchParams: Promise<{ notice?: string | string[] }> }) {
   return (
     <StaffPage
       title="Today"
@@ -15,7 +15,7 @@ export default function TodayPage() {
       }
     >
       <Suspense fallback={<p className="text-base">Loading today’s book…</p>}>
-        <TodayFigures />
+        <TodayFigures searchParams={searchParams} />
       </Suspense>
     </StaffPage>
   );

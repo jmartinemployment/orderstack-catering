@@ -347,6 +347,37 @@ export function updateBooking(accessToken: string, bookingId: string, showPartSu
   });
 }
 
+/** One row of Today's "Needs action" queue (Sprint 3.7). */
+export interface ActionRow {
+  kind: "confirm" | "overdue" | "collect";
+  jobId: string;
+  locationId: string;
+  clientName: string | null;
+  guestCount: number;
+  dueAt: string;
+  status: string;
+  version: number;
+  balanceCents: number;
+}
+
+/** Today's queue for a location (or all), by due time. In the demo book it is derived from the sample jobs. */
+export async function getActionQueue(accessToken: string, locationId?: string): Promise<CateringResult<ActionRow[]>> {
+  if (await sampleOn()) {
+    const now = Date.now();
+    const rows: ActionRow[] = sampleJobList()
+      .filter((job) => !locationId || job.locationId === locationId)
+      .flatMap((job): ActionRow[] => {
+        const late = Date.parse(job.deliverByAt) < now && ["confirmed", "in_production", "out_for_delivery"].includes(job.status);
+        const kind = job.status === "draft" ? "confirm" : late ? "overdue" : null;
+        return kind ? [{ kind, jobId: job.id, locationId: job.locationId, clientName: job.accountName ?? job.contactName, guestCount: job.guestCount,
+          dueAt: job.deliverByAt, status: job.status, version: job.version, balanceCents: 0 }] : [];
+      })
+      .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+    return { ok: true, value: rows };
+  }
+  return call<ActionRow[]>(accessToken, locationId ? `/api/catering/action-queue?locationId=${encodeURIComponent(locationId)}` : "/api/catering/action-queue");
+}
+
 /** The status stepper's next step (Sprint 3.2). */
 export function moveJobTo(accessToken: string, id: string, version: number, status: string) {
   return call<CateringJob>(accessToken, `/api/catering/jobs/${id}/production`, {

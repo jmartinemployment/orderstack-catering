@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { ActionRows } from "@/app/staff/action-rows";
 import { CapacityMeter } from "@/app/staff/capacity-meter";
 import { dollars, listLocations } from "@/lib/catering-api";
-import { getCapacity, listJobs, listQuotes, type CateringJobSummary, type CateringQuoteSummary } from "@/lib/catering-jobs";
+import { getActionQueue, getCapacity, listJobs, listQuotes, type CateringJobSummary, type CateringQuoteSummary } from "@/lib/catering-jobs";
 import { jobMoney } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 import {
@@ -95,14 +96,17 @@ function QuoteTicket({ quote, zone }: { quote: CateringQuoteSummary; zone: strin
   );
 }
 
-export async function TodayFigures() {
+export async function TodayFigures({ searchParams }: { searchParams?: Promise<{ notice?: string | string[] }> } = {}) {
+  const raw = searchParams ? (await searchParams).notice : undefined;
+  const notice = typeof raw === "string" ? raw : null;
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
 
-  const [locations, jobs, quotes] = await Promise.all([
+  const [locations, jobs, quotes, queue] = await Promise.all([
     listLocations(session.accessToken),
     listJobs(session.accessToken),
     listQuotes(session.accessToken),
+    getActionQueue(session.accessToken),
   ]);
   if (!locations.ok) {
     return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
@@ -119,7 +123,6 @@ export async function TodayFigures() {
   if (zones.missing.length > 0 || !zones.first) return <TimeZoneNotice names={zones.missing} />;
   const zoneOf = (locationId: string) => zones.zoneOf(locationId) ?? zones.first!;
   const day = (row: { deliverByAt: string; locationId: string }) => dayKey(row.deliverByAt, zoneOf(row.locationId));
-  const nowMs = new Date().getTime();
   const today = todayIn(zones.first);
   const week = weekRange(today);
   const horizon = addDays(today, 30);
@@ -128,7 +131,6 @@ export async function TodayFigures() {
   const upcoming = byTime(open.filter((job) => day(job) > today));
   const thisWeek = open.filter((job) => day(job) >= week.start && day(job) <= week.end);
   const awaiting = open.filter((job) => job.status === "draft" && day(job) >= today && day(job) <= horizon);
-  const overdue = byTime(open.filter((job) => new Date(job.deliverByAt).getTime() < nowMs && day(job) !== today));
   // A short quote request has no time until staff fill it in (1.5); it waits after the timed quotes.
   const waiting = [...byTime(quotes.value.filter((q): q is CateringQuoteSummary & { deliverByAt: string } => q.deliverByAt !== null)),
     ...quotes.value.filter((q) => q.deliverByAt === null)];
@@ -166,10 +168,12 @@ export async function TodayFigures() {
 
   const heading = dayLabel(today);
   const nextQuote = waiting[0];
-  const showDecisions = overdue.length > 0 || waiting.length > 0;
+  // Sprint 3.7: Needs action always shows, even empty ("Nothing needs you right now.").
+  const showDecisions = true;
 
   return (
     <div className="flex flex-col gap-10">
+      {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
       <p className="text-base">{heading}</p>
       <div className="grid gap-2 sm:grid-cols-2" aria-label="Capacity">
         {strip.map((cell) =>
@@ -219,15 +223,8 @@ export async function TodayFigures() {
         </section>
         {showDecisions ? (
           <section className="flex flex-col gap-6 lg:col-span-4">
-            <SheetHeading>Needs a decision</SheetHeading>
-            {overdue.length > 0 ? (
-              <div className="flex flex-col gap-3">
-                <h3 className="font-semibold text-[#8C2703]">Past deliver-by</h3>
-                <ul className="border-t border-black/10">
-                  {overdue.map((job) => <JobTicket key={job.id} job={job} zone={zoneOf(job.locationId)} day={today} cents={balances.get(job.id)} />)}
-                </ul>
-              </div>
-            ) : null}
+            <SheetHeading>Needs action</SheetHeading>
+            {queue.ok ? <ActionRows rows={queue.value} zoneOf={zoneOf} /> : <p role="alert">GeekAPI refused the action queue ({queue.status}): {queue.detail}</p>}
             {waiting.length > 0 ? (
               <div className="flex flex-col gap-3">
                 <h3 className="font-semibold text-[#0B162A]">Quotes</h3>

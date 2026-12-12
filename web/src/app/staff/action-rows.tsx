@@ -1,0 +1,52 @@
+import Link from "next/link";
+import { confirmFromToday } from "@/app/staff/today-actions";
+import { dayKey, dayLabel, when } from "@/app/staff/staff-format";
+import { dollars } from "@/lib/catering-api";
+import type { ActionRow } from "@/lib/catering-jobs";
+
+/** A row's one sentence (Sprint 3.7). */
+function sentence(row: ActionRow): string {
+  const who = row.clientName ?? "A job";
+  if (row.kind === "confirm") return `${who}, ${row.guestCount} guests, is a draft waiting to be confirmed.`;
+  if (row.kind === "overdue") return `${who} is past its deliver-by and not delivered.`;
+  return `${who} was delivered and owes $${dollars(row.balanceCents)}.`;
+}
+
+/**
+ * Needs action (Sprint 3.7): one action row per thing to do, by due time: one sentence, the record, the due time, and one button.
+ * An empty queue says so.
+ */
+export function ActionRows({ rows, zoneOf }: { rows: ActionRow[]; zoneOf: (locationId: string) => string }) {
+  if (rows.length === 0) return <p>Nothing needs you right now.</p>;
+  return (
+    <ul className="border-t border-black/10">
+      {rows.map((row) => {
+        const zone = zoneOf(row.locationId);
+        const late = row.kind === "overdue";
+        return (
+          <li key={`${row.kind}-${row.jobId}`} className="grid gap-2 border-b border-black/10 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
+            <div>
+              <p className={late ? "font-semibold text-[#8C2703]" : "font-semibold text-[#0B162A]"}>{sentence(row)}</p>
+              <p className="text-sm">
+                <Link href={`/jobs/${row.jobId}`} className="text-[#0B162A]">Job {row.jobId.slice(0, 8)}</Link>
+                {" · "}{row.kind === "collect" ? "Delivered" : "Due"} {dayLabel(dayKey(row.dueAt, zone))}, {when(row.dueAt, zone)}
+              </p>
+            </div>
+            {row.kind === "confirm" ? (
+              <form action={confirmFromToday}>
+                <input type="hidden" name="jobId" value={row.jobId} />
+                <input type="hidden" name="version" value={row.version} />
+                <input type="hidden" name="client" value={row.clientName ?? "The job"} />
+                <button type="submit" className="btn btn-primary">Confirm</button>
+              </form>
+            ) : row.kind === "overdue" ? (
+              <Link href={`/jobs/${row.jobId}`} className="btn border border-black/15 bg-white text-[#0B162A] no-underline">Open job</Link>
+            ) : (
+              <Link href={`/jobs/${row.jobId}?tab=money`} className="btn border border-black/15 bg-white text-[#0B162A] no-underline">Open billing</Link>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
