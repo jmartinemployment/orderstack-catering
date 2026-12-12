@@ -9,6 +9,7 @@ import { JobHeader } from "@/app/staff/jobs/[id]/job-header";
 import { JobRail } from "@/app/staff/jobs/[id]/job-rail";
 import { saveJobContact, saveJobTab } from "@/app/staff/jobs/[id]/job-actions";
 import { SaveBar } from "@/app/staff/jobs/[id]/save-bar";
+import { AddPartForm, BookingMoney, PartsStrip, partLabel } from "@/app/staff/jobs/[id]/parts";
 import { sendPaymentAgain, takeDeposit, voidDeposit } from "@/app/staff/jobs/money-actions";
 import { clockRulesFor, dollars, getMenuLists, listItems, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
 import {
@@ -20,7 +21,7 @@ import {
   type CateringJobBooks,
   type CateringPayment,
 } from "@/lib/catering-ledger";
-import { getJob, getJobHistory, getLastOrder, type CateringJob } from "@/lib/catering-jobs";
+import { getBookingMoney, getJob, getJobHistory, getLastOrder, type CateringJob } from "@/lib/catering-jobs";
 import { locationZones, todayIn, toLocalInput } from "@/lib/local-time";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { readSession } from "@/lib/session";
@@ -76,12 +77,13 @@ export async function JobDetail({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string | string[]; tab?: string | string[] }>;
+  searchParams: Promise<{ notice?: string | string[]; tab?: string | string[]; addPart?: string | string[]; scope?: string | string[] }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
   const notice = typeof query.notice === "string" ? query.notice : null;
   const tab: Tab = TABS.find((t) => t.id === query.tab)?.id ?? "overview";
+  const addingPart = query.addPart === "1";
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const job = await getJob(session.accessToken, id);
@@ -103,6 +105,16 @@ export async function JobDetail({
   const customer = customerResult?.ok ? customerResult.value : null;
 
   const closed = row.status === "completed" || row.status === "cancelled";
+  // Sprint 3.5: Money and Papers offer "Whole booking" when the booking has two or more parts.
+  const parts = row.parts ?? [];
+  const multi = parts.length > 1 && !!row.bookingId;
+  const wholeBooking = multi && query.scope === "booking";
+  const partRules = addingPart && !closed
+    ? await listZones(session.accessToken, row.locationId).then((zones) => {
+        const place = places.value.find((p) => p.id === row.locationId);
+        return place ? clockRulesFor(place, zones.ok ? zones.value : []) : null;
+      })
+    : null;
   const day = dayKey(row.deliverByAt, zone);
   const booksValue = books.ok ? books.value : null;
   const sentThisRevision = booksValue?.documents.find((d) => d.kind === "invoice" && d.revision === row.revision);
@@ -124,6 +136,8 @@ export async function JobDetail({
         canSendInvoice={sendNote === ""}
         sendNote={sendNote}
       />
+      <PartsStrip job={row} zone={zone} tab={tab} />
+      {partRules ? <AddPartForm job={row} rules={partRules} zone={zone} /> : null}
       <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
         {([["Kitchen ready", row.kitchenReadyAt], ["Driver pickup", row.driverPickupAt], ["Deliver by", row.deliverByAt], ["Serve end", row.serveEndAt]] as const).map(([label, at]) => (
           <p key={label}><span className="block font-[var(--font-sora)] text-xl font-black text-[#0B162A]">{when(at, zone, day)}</span>{label}</p>
@@ -152,8 +166,16 @@ export async function JobDetail({
           </nav>
           {tab === "overview" ? <Overview job={row} zone={zone} closed={closed} customer={customer} accessToken={session.accessToken} /> : null}
           {tab === "menu" ? <MenuTab job={row} zone={zone} closed={closed} accessToken={session.accessToken} /> : null}
-          {tab === "money" ? <MoneyTab job={row} money={money} books={booksValue} demo={!!session.demo} /> : null}
-          {tab === "papers" ? (
+          {multi && (tab === "money" || tab === "papers") ? (
+            <p className="flex gap-3 text-sm">
+              <Link href={`/jobs/${row.id}?tab=${tab}`} aria-current={!wholeBooking ? "page" : undefined} className={!wholeBooking ? "font-bold" : ""}>{partLabel(row.partName)}</Link>
+              <Link href={`/jobs/${row.id}?tab=${tab}&scope=booking`} aria-current={wholeBooking ? "page" : undefined} className={wholeBooking ? "font-bold" : ""}>Whole booking</Link>
+            </p>
+          ) : null}
+          {tab === "money" && wholeBooking ? <WholeBookingMoney job={row} accessToken={session.accessToken} /> : null}
+          {tab === "papers" && wholeBooking ? <WholeBookingPapers job={row} accessToken={session.accessToken} /> : null}
+          {tab === "money" && !wholeBooking ? <MoneyTab job={row} money={money} books={booksValue} demo={!!session.demo} /> : null}
+          {tab === "papers" && !wholeBooking ? (
             documents.ok ? (
               documents.value.length === 0 ? <p>No papers for this job yet.</p> : (
                 <ul className="border-t border-black/10">
@@ -390,6 +412,38 @@ function MoneyTab({ job, money, books, demo }: {
           })}
         </ul>
       ) : null}
+    </div>
+  );
+}
+
+async function WholeBookingMoney({ job, accessToken }: { job: CateringJob; accessToken: string }) {
+  const money = await getBookingMoney(accessToken, job.bookingId!);
+  if (!money.ok) return <p role="alert">GeekAPI refused the booking&apos;s money ({money.status}): {money.detail}</p>;
+  return <BookingMoney job={job} money={money.value} />;
+}
+
+async function WholeBookingPapers({ job, accessToken }: { job: CateringJob; accessToken: string }) {
+  const parts = job.parts ?? [];
+  const papers = await Promise.all(parts.map(async (part) => ({ part, documents: await jobDocuments(accessToken, part.id) })));
+  return (
+    <div className="grid gap-4">
+      {papers.map(({ part, documents }) => (
+        <section key={part.id} className="grid gap-1">
+          <p className="text-sm font-bold">{partLabel(part.partName)} · revision {part.revision}</p>
+          {!documents.ok ? <p role="alert" className="text-sm">GeekAPI refused the papers ({documents.status}).</p>
+            : documents.value.length === 0 ? <p className="text-sm">No papers yet.</p>
+            : (
+              <ul className="border-t border-black/10 text-sm">
+                {documents.value.map((paper) => (
+                  <li key={paper.id} className="border-b border-black/10 py-2">
+                    <a className="font-semibold text-[#0B162A] no-underline" href={`/api/catering/documents/${paper.id}`}>{words(paper.kind)}, revision {paper.revision}</a>
+                    {paper.voidedAt ? " · voided" : ""}
+                  </li>
+                ))}
+              </ul>
+            )}
+        </section>
+      ))}
     </div>
   );
 }

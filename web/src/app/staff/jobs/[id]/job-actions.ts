@@ -3,7 +3,8 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { CONNECT_FIRST, listItems, listLocations } from "@/lib/catering-api";
-import { cancelJob, getJob, getJobHistory, moveJobTo, updateJob, type FieldChange } from "@/lib/catering-jobs";
+import { addPart, cancelJob, getJob, getJobHistory, moveJobTo, updateBooking, updateJob, type FieldChange } from "@/lib/catering-jobs";
+import { fromLocalInput } from "@/lib/local-time";
 import { getCustomer, saveCustomerContact } from "@/lib/catering-ledger";
 import { parseEvent } from "@/app/staff/event-parse";
 import { readSession } from "@/lib/session";
@@ -105,6 +106,53 @@ export async function cancelJobAction(form: FormData) {
   if (!cancelled.ok && cancelled.status === 409) back(id, "overview", "Someone changed the job first. It now shows the current record; cancel again if it still should be.");
   if (!cancelled.ok) back(id, "overview", `GeekAPI refused the cancel (${cancelled.status}): ${cancelled.detail}`);
   back(id, "history", `Cancelled as revision ${cancelled.value.revision}.`);
+}
+
+/** "Add a part" (Sprint 3.5): named, with its own clocks typed in the location's time. Opens the new part. */
+export async function addPartAction(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  if (!ID.test(id)) redirect("/jobs?notice=That%20job%20is%20missing.");
+  const name = String(form.get("partName") ?? "").trim();
+  const currentName = String(form.get("currentPartName") ?? "").trim() || null;
+  if (!name) back(id, "overview", "Name the part, such as Lunch.");
+  const accessToken = await token();
+  if (!accessToken) back(id, "overview", "The staff session is missing. Sign in again.");
+  const current = await getJob(accessToken, id);
+  if (!current.ok) back(id, "overview", `GeekAPI refused the job (${current.status}): ${current.detail}`);
+  const places = await listLocations(accessToken);
+  const zone = places.ok ? places.value.find((p) => p.id === current.value.locationId)?.timeZone ?? null : null;
+  if (!zone) back(id, "overview", "Set this location's time zone in Settings first.");
+  const clock = (name: string) => fromLocalInput(String(form.get(name) ?? ""), zone);
+  const clocks = {
+    kitchenReadyAt: clock("kitchenReadyAt"),
+    driverPickupAt: clock("driverPickupAt"),
+    deliverByAt: clock("deliverByAt"),
+    serveEndAt: clock("serveEndAt"),
+  };
+  if (!clocks.kitchenReadyAt || !clocks.driverPickupAt || !clocks.deliverByAt || !clocks.serveEndAt) back(id, "overview", "The four clocks are required.");
+  const added = await addPart(accessToken, id, {
+    partName: name.slice(0, 60),
+    currentPartName: currentName?.slice(0, 60) ?? null,
+    kitchenReadyAt: clocks.kitchenReadyAt,
+    driverPickupAt: clocks.driverPickupAt,
+    deliverByAt: clocks.deliverByAt,
+    serveEndAt: clocks.serveEndAt,
+  });
+  if (!added.ok) back(id, "overview", `GeekAPI refused the part (${added.status}): ${added.detail}`);
+  back(added.value.id, "menu", `${name} is a part of the booking. Add its menu.`);
+}
+
+/** Whether the client sees a subtotal per part (Sprint 3.5). */
+export async function setPartSubtotals(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  const bookingId = String(form.get("bookingId") ?? "");
+  if (!ID.test(id) || !ID.test(bookingId)) redirect("/jobs?notice=That%20booking%20is%20missing.");
+  const accessToken = await token();
+  if (!accessToken) back(id, "money", "The staff session is missing. Sign in again.");
+  const show = form.get("showPartSubtotals") === "on";
+  const saved = await updateBooking(accessToken, bookingId, show);
+  if (!saved.ok) back(id, "money", `GeekAPI refused the setting (${saved.status}): ${saved.detail}`);
+  back(id, "money", show ? "The client sees a subtotal per part." : "The client sees the booking total only.");
 }
 
 /** The on-site contact's phone or email (Overview): Geek-Accounting's contact, so a plain Save with no revision. */

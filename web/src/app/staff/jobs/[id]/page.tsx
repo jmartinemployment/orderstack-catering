@@ -7,7 +7,7 @@ export default function JobPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string | string[]; tab?: string | string[] }>;
+  searchParams: Promise<{ notice?: string | string[]; tab?: string | string[]; addPart?: string | string[]; scope?: string | string[] }>;
 }) {
   return (
     <StaffPage title="Job">

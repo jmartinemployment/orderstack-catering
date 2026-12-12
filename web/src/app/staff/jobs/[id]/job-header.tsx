@@ -89,7 +89,7 @@ export function JobHeader({
           {job.accountName ?? who(job)}
           {job.contactName && job.contactName !== job.accountName ? <span className="text-lg font-semibold"> · {job.contactName}</span> : null}
         </p>
-        <p className="hidden text-sm sm:block">{dayLabel(day)} · {words(job.serviceStyle)} · {job.guestCount} guests · {words(job.channel)}</p>
+        <p className="hidden text-sm sm:block">{job.partName ? `${job.partName} · ` : ""}{dayLabel(day)} · {words(job.serviceStyle)} · {job.guestCount} guests · {words(job.channel)}</p>
       </div>
       <p className="text-sm sm:hidden">{dayLabel(day)}, {when(job.deliverByAt, zone, day)} · {job.guestCount} guests</p>
 
@@ -144,6 +144,7 @@ export function JobHeader({
             <summary className={menuButton}>More ▾</summary>
             <div className={menuPanel}>
               <Link href={`/jobs/new?from=${job.id}`} className="font-semibold text-[#0B162A] no-underline">Duplicate to a new date</Link>
+              {closed ? null : <Link href={`/jobs/${job.id}?addPart=1`} className="font-semibold text-[#0B162A] no-underline">Add a part (another drop on this booking)</Link>}
               {closed ? null : (
                 <form action={cancelJobAction} className="grid gap-2 border-t border-black/10 pt-2">
                   <input type="hidden" name="id" value={job.id} />

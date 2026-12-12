@@ -84,6 +84,30 @@ export interface CateringJob extends CateringJobSummary {
   deliveryZoneName: string | null;
   deliveryFeeCents: number;
   eventNotes?: EventNotes | null;
+  /** Sprint 3.5: the booking, this part's name, every part on the booking (this one too), and whether the client sees part subtotals. */
+  bookingId?: string | null;
+  partName?: string | null;
+  parts?: CateringPart[] | null;
+  showPartSubtotals?: boolean;
+}
+
+/** One part of a booking (Sprint 3.5). */
+export interface CateringPart {
+  id: string;
+  partName: string | null;
+  deliverByAt: string;
+  status: string;
+  revision: number;
+}
+
+/** The whole booking's money (Sprint 3.5). A cancelled part counts nothing. */
+export interface CateringBookingMoney {
+  bookingId: string;
+  parts: { id: string; partName: string | null; status: string; totalCents: number }[];
+  totalCents: number;
+  appliedCents: number;
+  balanceCents: number;
+  showPartSubtotals: boolean;
 }
 
 export interface CateringQuoteSummary {
@@ -292,6 +316,35 @@ export interface RevisionEntry {
 export async function getJobHistory(accessToken: string, id: string): Promise<CateringResult<RevisionEntry[]>> {
   if (await sampleOn()) return { ok: true, value: [] };
   return call<RevisionEntry[]>(accessToken, `/api/catering/jobs/${id}/history`);
+}
+
+/** "Add a part" (Sprint 3.5): the next fulfillment on the booking, with its own clocks (UTC ISO). */
+export function addPart(accessToken: string, id: string, body: {
+  partName: string;
+  currentPartName: string | null;
+  kitchenReadyAt: string;
+  driverPickupAt: string;
+  deliverByAt: string;
+  serveEndAt: string;
+}) {
+  return call<CateringJob>(accessToken, `/api/catering/jobs/${id}/parts`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getBookingMoney(accessToken: string, bookingId: string): Promise<CateringResult<CateringBookingMoney>> {
+  if (await sampleOn()) return { ok: false, status: 404, detail: "The demo book has no bookings with parts." };
+  return call<CateringBookingMoney>(accessToken, `/api/catering/bookings/${bookingId}/money`);
+}
+
+export function updateBooking(accessToken: string, bookingId: string, showPartSubtotals: boolean) {
+  return call<CateringBookingMoney>(accessToken, `/api/catering/bookings/${bookingId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ showPartSubtotals }),
+  });
 }
 
 /** The status stepper's next step (Sprint 3.2). */
