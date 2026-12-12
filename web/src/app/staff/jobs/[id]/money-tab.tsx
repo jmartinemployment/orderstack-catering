@@ -79,6 +79,25 @@ export function MoneyTab({ job, jobMoney, schedule, books, zone }: {
         </section>
       ) : null}
 
+      {jobMoney.margin ? (
+        <section className="grid gap-1 border-t-2 border-dashed border-black/20 pt-3 text-sm" aria-label="Margin, staff only">
+          <p className="text-xs font-bold uppercase tracking-wide text-black/60">Staff only · never printed</p>
+          <p className="flex justify-between"><span>Cost</span><span className="tabular-nums">{money(jobMoney.margin.costCents)}</span></p>
+          <p className="flex justify-between font-semibold">
+            <span>Margin</span>
+            <span className="tabular-nums">
+              {money(jobMoney.margin.marginCents)}{jobMoney.margin.marginPercent == null ? "" : ` · ${jobMoney.margin.marginPercent}%`}
+            </span>
+          </p>
+          {jobMoney.margin.linesWithoutCost > 0 ? (
+            <p className="text-xs text-[#8a2702]">
+              {jobMoney.margin.linesWithoutCost} {jobMoney.margin.linesWithoutCost === 1 ? "line has" : "lines have"} no cost, so the margin reads higher than it is.
+              Set item costs on the Menu.
+            </p>
+          ) : null}
+        </section>
+      ) : null}
+
       <ChargesEditor jobId={job.id} version={job.version} charges={job.charges ?? null} closed={closed} />
 
       <section className="grid gap-2">

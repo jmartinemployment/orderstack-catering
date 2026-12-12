@@ -62,6 +62,8 @@ export interface CateringItem {
   taxCategory?: string | null;
   onStorefront?: boolean;
   active?: boolean;
+  /** Sprint 4.5: what one unit costs the business; staff-only. */
+  unitCostCents?: number | null;
 }
 
 /** An item's details (Sprint 2.3). Allergens come from the business's allergen list (Settings › Lists). */
@@ -74,6 +76,7 @@ export interface MenuItemDetails {
   taxCategory: string | null;
   onStorefront: boolean;
   active: boolean;
+  unitCostCents: number | null;
 }
 
 export interface MenuLists {
@@ -365,9 +368,16 @@ export function parseMenuWrite(form: FormData): { ok: true; value: MenuWrite } |
         taxCategory: text(form, "taxCategory", 50),
         onStorefront: form.get("onStorefront") === "on",
         active: form.get("active") === "on",
+        unitCostCents: costCents(String(form.get("unitCost") ?? "")),
       },
     },
   };
+}
+
+/** A cost typed in dollars; empty or not an amount is "not known". */
+function costCents(raw: string): number | null {
+  const value = raw.trim().replace(/^\$/, "");
+  return /^\d+(\.\d{1,2})?$/.test(value) ? Math.round(Number(value) * 100) : null;
 }
 
 function text(form: FormData, name: string, max: number): string | null {

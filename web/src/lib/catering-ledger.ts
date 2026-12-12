@@ -90,6 +90,8 @@ export interface CateringJobMoney {
   deliveryFeeCents: number;
   /** Sprint 4.1: every line and charge as the invoice carries it, and the totals. */
   breakdown?: MoneyBreakdown | null;
+  /** Sprint 4.5: staff-only. */
+  margin?: { costCents: number; revenueCents: number; marginCents: number; marginPercent: number | null; linesWithoutCost: number } | null;
 }
 
 /** One line as the invoice carries it (Sprint 4.1), with the tax it was saved with (4.2). */

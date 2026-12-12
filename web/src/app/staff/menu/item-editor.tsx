@@ -24,6 +24,7 @@ interface Values {
   allergens: string[];
   dietaryTags: string[];
   taxCategory: string;
+  unitCost: string;
 }
 
 const money = (cents: number) => (cents / 100).toFixed(2);
@@ -45,6 +46,7 @@ function fromItem(item: CateringItem | null): Values {
     allergens: item?.allergens ?? [],
     dietaryTags: item?.dietaryTags ?? [],
     taxCategory: item?.taxCategory ?? "",
+    unitCost: item?.unitCostCents == null ? "" : money(item.unitCostCents),
   };
 }
 
@@ -65,6 +67,7 @@ function fromWrite(write: MenuWrite): Values {
     allergens: write.details.allergens,
     dietaryTags: write.details.dietaryTags,
     taxCategory: write.details.taxCategory ?? "",
+    unitCost: write.details.unitCostCents == null ? "" : money(write.details.unitCostCents),
   };
 }
 
@@ -244,6 +247,16 @@ export function ItemEditor({
           <label className="grid gap-1 text-sm">
             Tax category <Saved mine={values.taxCategory} now={now?.taxCategory} />
             <input name="taxCategory" maxLength={50} defaultValue={values.taxCategory} placeholder="Prepared food" className={field} />
+            <span className="text-xs">Settings › Tax maps each category to a Geek-Accounting tax.</span>
+          </label>
+        </fieldset>
+
+        <fieldset className="grid gap-3">
+          <legend className="text-sm font-bold uppercase tracking-wide text-black/60">Cost</legend>
+          <label className="grid gap-1 text-sm">
+            Unit cost ($) <Saved mine={values.unitCost} now={now?.unitCost} />
+            <input name="unitCost" inputMode="decimal" defaultValue={values.unitCost} placeholder="Staff only" className={field} />
+            <span className="text-xs">Staff only, for the margin on the job. Never on a storefront or a client paper. A saved line keeps the cost it had.</span>
           </label>
         </fieldset>
 
