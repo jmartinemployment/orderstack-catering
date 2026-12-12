@@ -14,6 +14,7 @@ import {
   parseZoneWrite,
   setFileRetention,
   disconnectAccounting,
+  setAccountingTax,
   startAccountingConnect,
   startLogoUpload,
   updateBusinessSettings,
@@ -158,4 +159,12 @@ export async function disconnectAccountingAction() {
   const done = await disconnectAccounting(await accessToken());
   if (!done.ok) notice(`Geek-Accounting could not be disconnected (${done.status}): ${done.detail}`);
   notice("Disconnected from Geek-Accounting.");
+}
+
+/** The tax a taxed job's invoice lines carry in this business's own Geek-Accounting workspace. Empty clears it. */
+export async function saveAccountingTax(form: FormData) {
+  const taxId = String(form.get("taxId") ?? "").trim() || null;
+  const saved = await setAccountingTax(await accessToken(), taxId);
+  if (!saved.ok) notice(`Geek-Accounting refused the tax (${saved.status}): ${saved.detail}`);
+  notice(taxId ? "Saved the Geek-Accounting tax for taxed jobs." : "Cleared the Geek-Accounting tax. Taxed jobs cannot be invoiced until one is chosen.");
 }

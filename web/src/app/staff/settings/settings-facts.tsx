@@ -4,6 +4,7 @@ import {
   connectAccounting,
   disconnectAccountingAction,
   removeZone,
+  saveAccountingTax,
   saveBusinessName,
   saveClocks,
   saveFileRetention,
@@ -17,6 +18,7 @@ import {
   formatTaxPercent,
   getAccountingStatus,
   getBusinessSettings,
+  listAccountingTaxes,
   getFileRetention,
   listLocations,
   listZones,
@@ -46,6 +48,7 @@ export async function SettingsFacts({
     getBusinessSettings(session.accessToken),
     getAccountingStatus(session.accessToken),
   ]);
+  const taxes = accounting.ok && accounting.value.connected ? await listAccountingTaxes(session.accessToken) : null;
   return (
     <div className="flex flex-col gap-8">
       {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
@@ -78,6 +81,24 @@ export async function SettingsFacts({
               <form action={disconnectAccountingAction}>
                 <button type="submit" className="font-semibold text-[#0B162A]">Disconnect</button>
               </form>
+              {taxes && !taxes.ok ? <p role="alert" className="w-full">Geek-Accounting refused the tax list ({taxes.status}): {taxes.detail}</p> : null}
+              {taxes && taxes.ok ? (
+                <form action={saveAccountingTax} className="flex w-full flex-wrap items-end gap-3">
+                  <label className="grid gap-1 text-sm">
+                    Tax on taxed jobs
+                    <select name="taxId" defaultValue={accounting.value.defaultTaxId ?? ""} className="h-10 rounded border border-black/10 px-2">
+                      <option value="">Not chosen</option>
+                      {taxes.value.filter((tax) => tax.isActive || tax.id === accounting.value.defaultTaxId).map((tax) => (
+                        <option key={tax.id} value={tax.id}>{tax.name} ({tax.rate}%)</option>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="submit" className="btn btn-primary w-fit">Save tax</button>
+                  {!accounting.value.defaultTaxId ? (
+                    <p className="w-full text-sm">Choose a tax from your workspace. Until then a taxed job&apos;s invoice is not sent.</p>
+                  ) : null}
+                </form>
+              ) : null}
             </div>
           ) : (
             <form action={connectAccounting} className="grid gap-2">

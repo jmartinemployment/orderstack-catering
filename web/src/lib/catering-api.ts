@@ -438,6 +438,32 @@ export interface AccountingStatus {
   orgSlug: string | null;
   orgName: string | null;
   connectedAt: string | null;
+  /** The workspace tax a taxed job's lines carry (until per-category tax mapping); null until an admin chooses one. */
+  defaultTaxId: string | null;
+}
+
+export interface AccountGoTax {
+  id: string;
+  code: string | null;
+  name: string;
+  rate: number;
+  isActive: boolean;
+}
+
+export async function listAccountingTaxes(accessToken: string): Promise<CateringResult<AccountGoTax[]>> {
+  const response = await geekApi("/api/catering/business/accounting/taxes", accessToken);
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as AccountGoTax[] };
+}
+
+export async function setAccountingTax(accessToken: string, taxId: string | null): Promise<CateringResult<AccountingStatus>> {
+  const response = await geekApi("/api/catering/business/accounting/tax", accessToken, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ taxId }),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as AccountingStatus };
 }
 
 export async function getAccountingStatus(accessToken: string): Promise<CateringResult<AccountingStatus>> {
