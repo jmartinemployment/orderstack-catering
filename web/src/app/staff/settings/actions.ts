@@ -9,7 +9,7 @@ import {
   parseFileRetention,
   SERVICE_STYLES,
   updateLocationClocks,
-  updateZoneTravel,
+  updateZone,
   parseLocationWrite,
   parseZoneWrite,
   setFileRetention,
@@ -88,13 +88,17 @@ export async function saveClocks(form: FormData) {
   notice(`Saved the clocks for ${saved.value.name}.`);
 }
 
-/** A delivery zone's travel minutes (1.2). Empty clears them, and driver pickup is then typed by hand for that zone. */
-export async function saveZoneTravel(form: FormData) {
+/**
+ * A delivery zone's travel minutes (1.2) and the ZIP codes it serves (1.4). Empty travel clears it, and driver pickup is then typed
+ * by hand for that zone. ZIP codes are one per line or separated by commas; GeekAPI normalizes them and refuses one another zone serves.
+ */
+export async function saveZone(form: FormData) {
   const id = String(form.get("id") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) notice("The zone id is missing.");
   const travel = minutesField(form.get("travelMinutes"), "Travel");
   if (typeof travel === "string") notice(travel);
-  const saved = await updateZoneTravel(await accessToken(), id, travel);
+  const postalCodes = String(form.get("postalCodes") ?? "").split(/[,;\n\r]+/).map((code) => code.trim()).filter(Boolean);
+  const saved = await updateZone(await accessToken(), id, { travelMinutes: travel, postalCodes });
   if (!saved.ok) notice(`GeekAPI refused the zone (${saved.status}): ${saved.detail}`);
-  notice(`Saved travel for zone ${saved.value.name}.`);
+  notice(`Saved zone ${saved.value.name}.`);
 }

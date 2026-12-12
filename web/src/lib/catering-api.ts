@@ -27,6 +27,8 @@ export interface CateringDeliveryZone {
   feeCents: number;
   /** Minutes from driver pickup to deliver-by (1.2); null until set. */
   travelMinutes?: number | null;
+  /** The normalized postal codes the zone serves (1.4); one code belongs to one zone at a location. */
+  postalCodes?: string[] | null;
 }
 
 export function formatTaxPercent(ppm: number | null | undefined): string {
@@ -149,11 +151,16 @@ export async function createZone(
 }
 
 /** Sets a zone's travel minutes (1.2); null clears them. */
-export async function updateZoneTravel(accessToken: string, id: string, travelMinutes: number | null): Promise<CateringResult<CateringDeliveryZone>> {
+/** A zone's travel minutes (1.2) and the postal codes it serves (1.4). */
+export async function updateZone(
+  accessToken: string,
+  id: string,
+  values: { travelMinutes: number | null; postalCodes: string[] },
+): Promise<CateringResult<CateringDeliveryZone>> {
   const response = await geekApi(`/api/catering/zones/${id}`, accessToken, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ travelMinutes }),
+    body: JSON.stringify(values),
   });
   if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
   return { ok: true, value: (await response.json()) as CateringDeliveryZone };

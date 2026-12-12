@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { addZone, removeZone, saveClocks, saveFileRetention, saveLocation, saveZoneTravel } from "@/app/staff/settings/actions";
+import { addZone, removeZone, saveClocks, saveFileRetention, saveLocation, saveZone } from "@/app/staff/settings/actions";
 import { dollars, formatTaxPercent, getFileRetention, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
 import { readSession } from "@/lib/session";
 import { SheetHeading } from "@/app/staff/staff-ticket";
@@ -86,13 +86,22 @@ export async function SettingsFacts({
                       <span>
                         <span className="block font-semibold text-[#0B162A]">{zone.name}</span>
                         <span className="mt-1 block text-sm">Minimum ${dollars(zone.minimumSubtotalCents)}, fee ${dollars(zone.feeCents)}</span>
-                        <form action={saveZoneTravel} className="mt-2 flex items-end gap-2">
+                        <form action={saveZone} className="mt-2 flex flex-wrap items-end gap-2">
                           <input type="hidden" name="id" value={zone.id} />
                           <label className="grid gap-1 text-sm">
                             Travel, minutes
                             <input name="travelMinutes" inputMode="numeric" defaultValue={zone.travelMinutes ?? ""} className="h-9 w-24 rounded border border-black/10 px-2" />
                           </label>
-                          <button type="submit" className="font-semibold text-[#0B162A]">Save travel</button>
+                          <label className="grid gap-1 text-sm">
+                            ZIP codes served
+                            <input
+                              name="postalCodes"
+                              defaultValue={(zone.postalCodes ?? []).join(", ")}
+                              placeholder="33131, 33130"
+                              className="h-9 w-64 rounded border border-black/10 px-2"
+                            />
+                          </label>
+                          <button type="submit" className="font-semibold text-[#0B162A]">Save zone</button>
                         </form>
                       </span>
                       <form action={removeZone}>

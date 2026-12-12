@@ -68,10 +68,10 @@ const accounts: CateringAccount[] = [
 ];
 
 const zones: CateringDeliveryZone[] = [
-  { id: "b1111111-1111-4111-8111-111111111111", locationId: kendallId, name: "West Kendall", minimumSubtotalCents: 2500, feeCents: 500, travelMinutes: 20 },
-  { id: "b2222222-2222-4222-8222-222222222222", locationId: kendallId, name: "The Hammocks", minimumSubtotalCents: 4000, feeCents: 800, travelMinutes: 30 },
-  { id: "b3333333-3333-4333-8333-333333333333", locationId: gablesId, name: "Coral Gables", minimumSubtotalCents: 2500, feeCents: 500, travelMinutes: 15 },
-  { id: "b4444444-4444-4444-8444-444444444444", locationId: gablesId, name: "Coconut Grove", minimumSubtotalCents: 4000, feeCents: 800, travelMinutes: 25 },
+  { id: "b1111111-1111-4111-8111-111111111111", locationId: kendallId, name: "West Kendall", minimumSubtotalCents: 2500, feeCents: 500, travelMinutes: 20, postalCodes: ["33183", "33186", "33193"] },
+  { id: "b2222222-2222-4222-8222-222222222222", locationId: kendallId, name: "The Hammocks", minimumSubtotalCents: 4000, feeCents: 800, travelMinutes: 30, postalCodes: ["33196"] },
+  { id: "b3333333-3333-4333-8333-333333333333", locationId: gablesId, name: "Coral Gables", minimumSubtotalCents: 2500, feeCents: 500, travelMinutes: 15, postalCodes: ["33134", "33146"] },
+  { id: "b4444444-4444-4444-8444-444444444444", locationId: gablesId, name: "Coconut Grove", minimumSubtotalCents: 4000, feeCents: 800, travelMinutes: 25, postalCodes: ["33133"] },
 ];
 
 /** A demo clock: <paramref name="offset"/> days from today in Miami, at <paramref name="clock"/> Miami time. */
