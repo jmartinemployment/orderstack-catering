@@ -10,23 +10,23 @@ import { JobRail } from "@/app/staff/jobs/[id]/job-rail";
 import { saveJobContact, saveJobTab } from "@/app/staff/jobs/[id]/job-actions";
 import { SaveBar } from "@/app/staff/save-bar";
 import { AddPartForm, BookingMoney, PartsStrip, partLabel } from "@/app/staff/jobs/[id]/parts";
-import { sendPaymentAgain, takeDeposit, voidDeposit } from "@/app/staff/jobs/money-actions";
-import { clockRulesFor, dollars, getMenuLists, listItems, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
+import { MoneyTab } from "@/app/staff/jobs/[id]/money-tab";
+import { clockRulesFor, getMenuLists, listItems, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
 import {
   getCustomer,
+  getSchedule,
   jobBooks,
   jobDocuments,
   jobMoney,
   type CateringCustomer,
   type CateringJobBooks,
-  type CateringPayment,
 } from "@/lib/catering-ledger";
 import { getBookingMoney, getJob, getJobHistory, getLastOrder, type CateringJob } from "@/lib/catering-jobs";
 import { locationZones, todayIn, toLocalInput } from "@/lib/local-time";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { readSession } from "@/lib/session";
 import { dayKey, when, words } from "@/app/staff/staff-format";
-import { LedgerRows, MenuLines, menuRows } from "@/app/staff/staff-ticket";
+import { MenuLines, menuRows } from "@/app/staff/staff-ticket";
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -53,19 +53,6 @@ const OVERVIEW_LABELS: Record<string, string> = {
   driverNote: "Driver and setup note",
   internalNote: "Internal note",
 };
-
-/**
- * Where a payment stands (P2.4): a customer advance in Geek-Accounting until the job's invoice is issued, then applied to it. A
- * payment in Geek-Accounting is reversed there, so only one catering alone holds offers Void.
- */
-function paymentState(payment: CateringPayment, booksConnected: boolean): string {
-  if (payment.voidedAt) return `Voided${payment.voidReason ? `, ${payment.voidReason}` : ""}`;
-  if (!payment.accountGoReceiptId) return booksConnected ? "Not in Geek-Accounting yet" : "Recorded";
-  if (payment.accountGoUnappliedCents) {
-    return `Customer advance in Geek-Accounting; $${dollars(payment.accountGoUnappliedCents)} is applied once the invoice is issued`;
-  }
-  return "In Geek-Accounting, applied to the invoice";
-}
 
 /**
  * The job (Sprint 3): the header with the status stepper, the clock strip, the tabs (Overview, Menu, Money, Papers, History), each
@@ -174,7 +161,7 @@ export async function JobDetail({
           ) : null}
           {tab === "money" && wholeBooking ? <WholeBookingMoney job={row} accessToken={session.accessToken} /> : null}
           {tab === "papers" && wholeBooking ? <WholeBookingPapers job={row} accessToken={session.accessToken} /> : null}
-          {tab === "money" && !wholeBooking ? <MoneyTab job={row} money={money} books={booksValue} demo={!!session.demo} /> : null}
+          {tab === "money" && !wholeBooking ? <MoneyPanel job={row} money={money} books={booksValue} zone={zone} accessToken={session.accessToken} /> : null}
           {tab === "papers" && !wholeBooking ? (
             documents.ok ? (
               documents.value.length === 0 ? <p>No papers for this job yet.</p> : (
@@ -337,83 +324,17 @@ async function MenuTab({ job, zone, closed, accessToken }: { job: CateringJob; z
   );
 }
 
-function MoneyTab({ job, money, books, demo }: {
+/** The Money tab (Sprint 4.4) with the booking's schedule. */
+async function MoneyPanel({ job, money, books, zone, accessToken }: {
   job: CateringJob;
   money: Awaited<ReturnType<typeof jobMoney>>;
   books: CateringJobBooks | null;
-  demo: boolean;
+  zone: string;
+  accessToken: string;
 }) {
   if (!money.ok) return <p role="alert">GeekAPI refused the balance ({money.status}): {money.detail}</p>;
-  const m = money.value;
-  const connected = !!books?.connected;
-  return (
-    <div className="grid gap-4">
-      <LedgerRows
-        rows={[
-          { label: "Subtotal", value: `$${dollars(m.subtotalCents)}` },
-          { label: "Tax", value: `$${dollars(m.taxCents)}` },
-          { label: job.deliveryZoneName ? `Delivery, ${job.deliveryZoneName}` : "Delivery", value: `$${dollars(m.deliveryFeeCents)}` },
-          { label: "Applied", value: `$${dollars(m.appliedCents)}` },
-          { label: "Balance due", value: `$${dollars(m.balanceDueCents)}`, strong: true, alert: m.balanceDueCents > 0 },
-        ]}
-      />
-      {m.taxNote ? <p className="text-sm">{m.taxNote}</p> : null}
-      {m.payments.length === 0 ? <p>No payments recorded.</p> : (
-        <ul className="border-t border-black/10">
-          {m.payments.map((payment) => (
-            <li key={payment.id} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-3">
-              <span>
-                <span className="block font-semibold text-[#0B162A]">{words(payment.purpose)}</span>
-                <span className="mt-1 block text-sm">{paymentState(payment, connected)}</span>
-                {!payment.voidedAt && !payment.accountGoReceiptId && connected ? (
-                  <form action={sendPaymentAgain} className="mt-1">
-                    <input type="hidden" name="jobId" value={job.id} />
-                    <input type="hidden" name="paymentId" value={payment.id} />
-                    <button type="submit" className="text-sm font-semibold text-[#0B162A]">Send to Geek-Accounting</button>
-                  </form>
-                ) : null}
-              </span>
-              <span className="font-semibold text-[#0B162A]">${dollars(payment.amountCents)}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {job.status === "cancelled" ? null : (
-        <form action={takeDeposit} className="flex flex-wrap items-end gap-3">
-          <input type="hidden" name="id" value={job.id} />
-          <label className="grid gap-1 text-sm">
-            Deposit
-            <input name="amount" inputMode="decimal" defaultValue={demo ? "25.00" : undefined} className={field} />
-          </label>
-          <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Record deposit</button>
-        </form>
-      )}
-      {m.payments.filter((p) => !p.voidedAt && !p.accountGoReceiptId).map((payment) => (
-        <form key={payment.id} action={voidDeposit} className="flex flex-wrap items-end gap-3">
-          <input type="hidden" name="jobId" value={job.id} />
-          <input type="hidden" name="paymentId" value={payment.id} />
-          <label className="grid gap-1 text-sm">
-            Void {words(payment.purpose)} ${dollars(payment.amountCents)}
-            <input name="reason" required className={field} />
-          </label>
-          <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Void</button>
-        </form>
-      ))}
-      {books?.documents.length ? (
-        <ul className="border-t border-black/10 text-sm">
-          {books.documents.map((document) => {
-            const known = books.invoices?.find((invoice) => invoice.invoiceId === document.accountGoId);
-            return (
-              <li key={document.id} className="flex items-baseline justify-between gap-4 border-b border-black/10 py-2">
-                <span className="font-semibold">{known ? "Invoice" : "Draft invoice"} {known?.number ?? document.accountGoNumber ?? document.accountGoId}</span>
-                <span>Revision {document.revision}{known ? `, ${known.status}, $${dollars(known.balanceCents)} due of $${dollars(known.totalCents)}` : ""}</span>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-    </div>
-  );
+  const schedule = job.bookingId ? await getSchedule(accessToken, job.bookingId) : null;
+  return <MoneyTab job={job} jobMoney={money.value} schedule={schedule?.ok ? schedule.value : null} books={books} zone={zone} />;
 }
 
 async function WholeBookingMoney({ job, accessToken }: { job: CateringJob; accessToken: string }) {

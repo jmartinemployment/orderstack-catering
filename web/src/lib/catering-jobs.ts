@@ -13,6 +13,9 @@ export interface CateringLine {
   servings: number | null;
   quantity: number;
   unitPriceCents: number;
+  /** Sprint 4.2: the Geek-Accounting tax and rate (percent) the line was saved with. */
+  taxId?: string | null;
+  taxRate?: number;
   /** Sprint 2.4: a per-person quantity that follows the guest count, the line's status, section and notes. */
   followsGuests?: boolean;
   status?: LineStatus;
@@ -84,11 +87,21 @@ export interface CateringJob extends CateringJobSummary {
   deliveryZoneName: string | null;
   deliveryFeeCents: number;
   eventNotes?: EventNotes | null;
+  /** Sprint 4.1: the service charge, gratuity, discount and fees. */
+  charges?: Charges | null;
   /** Sprint 3.5: the booking, this part's name, every part on the booking (this one too), and whether the client sees part subtotals. */
   bookingId?: string | null;
   partName?: string | null;
   parts?: CateringPart[] | null;
   showPartSubtotals?: boolean;
+}
+
+/** A job's charges (Sprint 4.1). Rates are parts per million (25% is 250000). */
+export interface Charges {
+  serviceCharge?: { label: string; ratePpm: number; taxable: boolean } | null;
+  gratuity?: { label: string; ratePpm: number; taxable: boolean; separatelyStated: boolean; paidToStaff: boolean } | null;
+  discount?: { label: string; ratePpm?: number | null; amountCents?: number | null } | null;
+  fees?: { label: string; amountCents: number; taxable: boolean }[] | null;
 }
 
 /** One part of a booking (Sprint 3.5). */
@@ -286,6 +299,8 @@ export function updateJob(
     lines?: CateringLineWrite[];
     /** Absent keeps the notes (the Menu tab has none). */
     eventNotes?: EventNotes;
+    /** Sprint 4.1: absent keeps the charges. */
+    charges?: Charges;
   },
 ) {
   return call<CateringJob>(accessToken, `/api/catering/jobs/${id}`, {

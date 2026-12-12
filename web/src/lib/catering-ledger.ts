@@ -88,6 +88,57 @@ export interface CateringJobMoney {
   payments: CateringPayment[];
   taxCents: number;
   deliveryFeeCents: number;
+  /** Sprint 4.1: every line and charge as the invoice carries it, and the totals. */
+  breakdown?: MoneyBreakdown | null;
+}
+
+/** One line as the invoice carries it (Sprint 4.1), with the tax it was saved with (4.2). */
+export interface MoneyLine {
+  kind: "food" | "service_charge" | "gratuity" | "fee" | "delivery";
+  description: string;
+  quantity: number;
+  unitPriceCents: number;
+  discountPercent: number;
+  subtotalCents: number;
+  taxed: boolean;
+  taxCents: number;
+  isGratuity: boolean;
+  cateringItemId: string | null;
+  taxId: string | null;
+}
+
+export interface MoneyBreakdown {
+  lines: MoneyLine[];
+  foodGrossCents: number;
+  discountCents: number;
+  foodCents: number;
+  serviceChargeCents: number;
+  gratuityCents: number;
+  feesCents: number;
+  deliveryCents: number;
+  taxCents: number;
+  totalCents: number;
+}
+
+/** An installment of the booking's schedule (Sprint 4.3). */
+export interface Installment {
+  id: string;
+  number: number;
+  kind: "deposit" | "balance" | "additional";
+  label: string;
+  amountCents: number;
+  dueAt: string;
+  paidCents: number;
+  state: "scheduled" | "due" | "past_due" | "paid" | "paid_settling" | "settled";
+}
+
+export interface PaymentSchedule {
+  bookingId: string;
+  totalCents: number;
+  paidCents: number;
+  balanceCents: number;
+  installments: Installment[];
+  rule: { channel: string | null; serviceStyle: string | null; depositPpm: number; balanceDaysBefore: number } | null;
 }
 
 export interface CateringDocumentInfo {
@@ -185,6 +236,12 @@ export function removeCustomerContact(accessToken: string, customerId: string, c
 export async function jobMoney(accessToken: string, id: string) {
   if (await sampleOn()) return sampleMoney(id);
   return call<CateringJobMoney>(`/api/catering/jobs/${id}/money`, accessToken);
+}
+
+/** The booking's payment schedule (Sprint 4.3). */
+export async function getSchedule(accessToken: string, bookingId: string) {
+  if (await sampleOn()) return { ok: false as const, status: 404, detail: "The demo book has no schedule." };
+  return call<PaymentSchedule>(`/api/catering/bookings/${bookingId}/schedule`, accessToken);
 }
 
 export function recordPayment(accessToken: string, id: string, amountCents: number, purpose: "deposit" | "balance") {
