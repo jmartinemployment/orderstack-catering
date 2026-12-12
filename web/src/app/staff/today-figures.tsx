@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { CapacityMeter } from "@/app/staff/capacity-meter";
 import { dollars, listLocations } from "@/lib/catering-api";
-import { listJobs, listQuotes, type CateringJobSummary, type CateringQuoteSummary } from "@/lib/catering-jobs";
+import { getCapacity, listJobs, listQuotes, type CateringJobSummary, type CateringQuoteSummary } from "@/lib/catering-jobs";
 import { jobMoney } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 import {
@@ -138,12 +139,15 @@ export async function TodayFigures() {
     else comingDays.set(day(job), [job]);
   }
 
-  const warnings = locations.value.flatMap((location) => {
-    if (location.dailyGuestCap == null) return [];
-    const headcount = dueToday.filter((job) => job.locationId === location.id).reduce((sum, job) => sum + job.guestCount, 0);
-    if (headcount <= location.dailyGuestCap) return [];
-    return [`${location.name} is over its daily guest cap: ${headcount} guests due, cap ${location.dailyGuestCap}.`];
-  });
+  // Sprint 2.8: the capacity strip, today and tomorrow at each location, in that location's own day.
+  const strip = await Promise.all(locations.value.flatMap((location) => {
+    const first = todayIn(zoneOf(location.id));
+    return [first, addDays(first, 1)].map(async (date, i) => ({
+      key: `${location.id}-${date}`,
+      label: `${i === 0 ? "today" : "tomorrow"}${locations.value.length > 1 ? ` at ${location.name}` : ""}`,
+      capacity: await getCapacity(session.accessToken, location.id, date),
+    }));
+  }));
 
   const balances = new Map<string, number>();
   let unpaid: number | null = 0;
@@ -167,11 +171,15 @@ export async function TodayFigures() {
   return (
     <div className="flex flex-col gap-10">
       <p className="text-base">{heading}</p>
-      {warnings.length > 0 ? (
-        <ul role="alert" className="flex flex-col gap-2 text-[#8C2703]">
-          {warnings.map((warning) => <li key={warning}>{warning}</li>)}
-        </ul>
-      ) : null}
+      <div className="grid gap-2 sm:grid-cols-2" aria-label="Capacity">
+        {strip.map((cell) =>
+          cell.capacity.ok ? (
+            <CapacityMeter key={cell.key} label={cell.label} day={cell.capacity.value} />
+          ) : (
+            <p key={cell.key} role="alert" className="text-sm">Capacity {cell.label} did not load ({cell.capacity.status}).</p>
+          ),
+        )}
+      </div>
       <div className="grid grid-cols-2 divide-x divide-y divide-black/10 border border-black/10 lg:grid-cols-4 lg:divide-y-0">
         <Metric
           href="/calendar"
