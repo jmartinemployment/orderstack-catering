@@ -2,7 +2,9 @@ import type { CateringDeliveryZone, CateringItem, CateringLocation } from "@/lib
 import type { CateringJob, CateringLine, CateringQuote, CateringQuoteSummary } from "@/lib/catering-jobs";
 import type { CateringAccount, CateringDocumentInfo, CateringJobMoney } from "@/lib/catering-ledger";
 import type { CateringDriverStop, CateringKitchenStop, CateringKitchenTask, CateringRecipe, CateringStation } from "@/lib/catering-production";
-import { localDay } from "@/lib/local-time";
+import { fromLocalInput, localDay, todayIn } from "@/lib/local-time";
+
+const DEMO_ZONE = "America/New_York";
 import { taipaDemo } from "@/lib/taipa-demo";
 
 const locations: CateringLocation[] = taipaDemo.locations.map((location) => ({
@@ -11,7 +13,9 @@ const locations: CateringLocation[] = taipaDemo.locations.map((location) => ({
   taxRatePpm: location.taxRatePpm && location.taxRatePpm > 0 ? location.taxRatePpm : 70000,
   dailyGuestCap: location.name.includes("Kendall") ? 200 : 120,
   version: 1,
-  timeZone: "America/New_York",
+  timeZone: DEMO_ZONE,
+  loadingBufferMinutes: 15,
+  serveMinutes: { drop_off: 90, buffet: 120, plated: 150, on_site: 180, party_room: 180 },
 }));
 
 const locationName = new Map(locations.map((location) => [location.id, location.name]));
@@ -64,16 +68,17 @@ const accounts: CateringAccount[] = [
 ];
 
 const zones: CateringDeliveryZone[] = [
-  { id: "b1111111-1111-4111-8111-111111111111", locationId: kendallId, name: "West Kendall", minimumSubtotalCents: 2500, feeCents: 500 },
-  { id: "b2222222-2222-4222-8222-222222222222", locationId: kendallId, name: "The Hammocks", minimumSubtotalCents: 4000, feeCents: 800 },
-  { id: "b3333333-3333-4333-8333-333333333333", locationId: gablesId, name: "Coral Gables", minimumSubtotalCents: 2500, feeCents: 500 },
-  { id: "b4444444-4444-4444-8444-444444444444", locationId: gablesId, name: "Coconut Grove", minimumSubtotalCents: 4000, feeCents: 800 },
+  { id: "b1111111-1111-4111-8111-111111111111", locationId: kendallId, name: "West Kendall", minimumSubtotalCents: 2500, feeCents: 500, travelMinutes: 20 },
+  { id: "b2222222-2222-4222-8222-222222222222", locationId: kendallId, name: "The Hammocks", minimumSubtotalCents: 4000, feeCents: 800, travelMinutes: 30 },
+  { id: "b3333333-3333-4333-8333-333333333333", locationId: gablesId, name: "Coral Gables", minimumSubtotalCents: 2500, feeCents: 500, travelMinutes: 15 },
+  { id: "b4444444-4444-4444-8444-444444444444", locationId: gablesId, name: "Coconut Grove", minimumSubtotalCents: 4000, feeCents: 800, travelMinutes: 25 },
 ];
 
+/** A demo clock: <paramref name="offset"/> days from today in Miami, at <paramref name="clock"/> Miami time. */
 function dayStamp(offset: number, clock: string): string {
-  const now = new Date();
-  const [hour, minute] = clock.split(":").map(Number);
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset, hour, minute, 0)).toISOString();
+  const [year, month, date] = todayIn(DEMO_ZONE).split("-").map(Number);
+  const day = new Date(Date.UTC(year, month - 1, date + offset)).toISOString().slice(0, 10);
+  return fromLocalInput(`${day}T${clock}`, DEMO_ZONE)!;
 }
 
 function shiftClock(clock: string, minutes: number): string {
@@ -211,7 +216,7 @@ function missing(detail: string) {
 
 /** The demo caterer's kitchens are in Miami; a day on its boards is a Miami day. */
 function onDay(iso: string, date: string) {
-  return localDay(iso, "America/New_York") === date;
+  return localDay(iso, DEMO_ZONE) === date;
 }
 
 export function sampleLocations() {

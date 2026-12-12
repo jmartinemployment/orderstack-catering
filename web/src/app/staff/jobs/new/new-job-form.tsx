@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { LocationChoice } from "@/app/staff/location-choice";
 import { EventFields } from "@/app/staff/event-form";
 import { createPhoneJob } from "@/app/staff/jobs/actions";
-import { formatTaxPercent, listItems, listLocations, listZones, chooseLocation } from "@/lib/catering-api";
+import { clockRulesFor, formatTaxPercent, listItems, listLocations, listZones, chooseLocation } from "@/lib/catering-api";
 import type { CateringLine } from "@/lib/catering-jobs";
 import { todayIn } from "@/lib/local-time";
 import { addDays } from "@/app/staff/staff-format";
@@ -51,6 +51,7 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<{ not
       <EventFields
         items={items.value}
         zones={zones.ok ? zones.value : []}
+        clockRules={clockRulesFor(location, zones.ok ? zones.value : [])}
         selected={selected}
         defaults={demo ? {
           accountName: "Kendall dining room",

@@ -1,15 +1,8 @@
 import type { CateringDeliveryZone, CateringItem } from "@/lib/catering-api";
-import { dollars } from "@/lib/catering-api";
+import { dollars, SERVICE_STYLES as styles } from "@/lib/catering-api";
 import type { CateringLine } from "@/lib/catering-jobs";
-
-const styles = [
-  ["pickup", "Pickup"],
-  ["drop_off", "Drop-off"],
-  ["buffet", "Buffet"],
-  ["plated", "Plated"],
-  ["on_site", "On-site"],
-  ["party_room", "Party room"],
-] as const;
+import type { ClockRules } from "@/lib/clock-rules";
+import { ClockStrip } from "@/app/staff/clock-strip";
 
 export function EventFields({
   items,
@@ -19,6 +12,7 @@ export function EventFields({
   eventOnly,
   showPeople = true,
   zones,
+  clockRules,
 }: {
   items: CateringItem[];
   selected?: CateringLine[];
@@ -43,6 +37,8 @@ export function EventFields({
   eventOnly?: boolean;
   showPeople?: boolean;
   zones?: CateringDeliveryZone[];
+  /** When given (the job form and /jobs/new, 1.2), the clocks are a strip that derives three of them from deliver-by. */
+  clockRules?: ClockRules | null;
 }) {
   const chosen = new Map((selected ?? []).map((line) => [line.cateringItemId, line]));
   return (
@@ -112,10 +108,26 @@ export function EventFields({
         Dietary notes
         <input name="dietaryNotes" defaultValue={defaults?.dietaryNotes ?? ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
       </label>
-      <Clock name="kitchenReadyAt" label="Kitchen ready" defaultValue={defaults?.kitchenReadyAt} />
-      <Clock name="driverPickupAt" label="Driver pickup" defaultValue={defaults?.driverPickupAt} />
-      <Clock name="deliverByAt" label="Deliver by" defaultValue={defaults?.deliverByAt} />
-      <Clock name="serveEndAt" label="Serve end" defaultValue={defaults?.serveEndAt} />
+      {clockRules ? (
+        <ClockStrip
+          rules={clockRules}
+          initialStyle={defaults?.serviceStyle ?? "drop_off"}
+          initialZoneId={defaults?.deliveryZoneId ?? null}
+          initial={{
+            kitchenReadyAt: defaults?.kitchenReadyAt ?? "",
+            driverPickupAt: defaults?.driverPickupAt ?? "",
+            deliverByAt: defaults?.deliverByAt ?? "",
+            serveEndAt: defaults?.serveEndAt ?? "",
+          }}
+        />
+      ) : (
+        <>
+          <Clock name="kitchenReadyAt" label="Kitchen ready" defaultValue={defaults?.kitchenReadyAt} />
+          <Clock name="driverPickupAt" label="Driver pickup" defaultValue={defaults?.driverPickupAt} />
+          <Clock name="deliverByAt" label="Deliver by" defaultValue={defaults?.deliverByAt} />
+          <Clock name="serveEndAt" label="Serve end" defaultValue={defaults?.serveEndAt} />
+        </>
+      )}
       {eventOnly ? null : (
         <fieldset className="grid gap-2">
           <legend className="text-sm font-medium">Menu</legend>

@@ -13,6 +13,10 @@ export interface CateringLocation {
   version: number;
   /** IANA zone (1.1); null until set, and then no times are shown for the location. */
   timeZone: string | null;
+  /** Minutes from kitchen ready to driver pickup (1.2); null until set. */
+  loadingBufferMinutes?: number | null;
+  /** Default serve duration per service style, in minutes (1.2). A style not named derives no serve end. */
+  serveMinutes?: Record<string, number> | null;
 }
 
 export interface CateringDeliveryZone {
@@ -21,6 +25,8 @@ export interface CateringDeliveryZone {
   name: string;
   minimumSubtotalCents: number;
   feeCents: number;
+  /** Minutes from driver pickup to deliver-by (1.2); null until set. */
+  travelMinutes?: number | null;
 }
 
 export function formatTaxPercent(ppm: number | null | undefined): string {
@@ -131,7 +137,7 @@ export async function listZones(accessToken: string, locationId: string): Promis
 
 export async function createZone(
   accessToken: string,
-  write: { locationId: string; name: string; minimumSubtotalCents: number; feeCents: number },
+  write: { locationId: string; name: string; minimumSubtotalCents: number; feeCents: number; travelMinutes: number | null },
 ): Promise<CateringResult<CateringDeliveryZone>> {
   const response = await geekApi("/api/catering/zones", accessToken, {
     method: "POST",
@@ -140,6 +146,61 @@ export async function createZone(
   });
   if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
   return { ok: true, value: (await response.json()) as CateringDeliveryZone };
+}
+
+/** Sets a zone's travel minutes (1.2); null clears them. */
+export async function updateZoneTravel(accessToken: string, id: string, travelMinutes: number | null): Promise<CateringResult<CateringDeliveryZone>> {
+  const response = await geekApi(`/api/catering/zones/${id}`, accessToken, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ travelMinutes }),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as CateringDeliveryZone };
+}
+
+/** Sets a location's clock rules (1.2): the loading buffer and each service style's serve duration. */
+export async function updateLocationClocks(
+  accessToken: string,
+  id: string,
+  version: number,
+  write: { loadingBufferMinutes: number | null; serveMinutes: Record<string, number> },
+): Promise<CateringResult<CateringLocation>> {
+  const response = await geekApi(`/api/catering/locations/${id}/clocks`, accessToken, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "If-Match": `"${version}"` },
+    body: JSON.stringify(write),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as CateringLocation };
+}
+
+/** Optional whole minutes, 0 to 1440: empty is null; anything else is a message. */
+export function minutesField(raw: FormDataEntryValue | null, label: string, minimum = 0): number | null | string {
+  const value = String(raw ?? "").trim();
+  if (!value) return null;
+  if (!/^\d+$/.test(value) || Number(value) < minimum || Number(value) > 1440) return `${label} is ${minimum} to 1440 minutes, or empty.`;
+  return Number(value);
+}
+
+export const SERVICE_STYLES: readonly (readonly [string, string])[] = [
+  ["pickup", "Pickup"],
+  ["drop_off", "Drop-off"],
+  ["buffet", "Buffet"],
+  ["plated", "Plated"],
+  ["on_site", "On-site"],
+  ["party_room", "Party room"],
+];
+
+/** The clock rules a form needs (1.2), from the location and its zones. */
+export function clockRulesFor(location: CateringLocation, zones: CateringDeliveryZone[]) {
+  if (!location.timeZone) return null;
+  return {
+    zone: location.timeZone,
+    loadingBufferMinutes: location.loadingBufferMinutes ?? null,
+    serveMinutes: location.serveMinutes ?? {},
+    travelMinutesByZone: Object.fromEntries(zones.map((zone) => [zone.id, zone.travelMinutes ?? null])),
+  };
 }
 
 export async function deleteZone(accessToken: string, id: string): Promise<CateringResult<CateringDeliveryZone>> {
@@ -162,7 +223,9 @@ export function parseLocationWrite(
   return { ok: true, value: { taxRatePpm: tax, dailyGuestCap: Number(capRaw), timeZone } };
 }
 
-export function parseZoneWrite(form: FormData): { ok: true; value: { locationId: string; name: string; minimumSubtotalCents: number; feeCents: number } } | { ok: false; detail: string } {
+export function parseZoneWrite(
+  form: FormData,
+): { ok: true; value: { locationId: string; name: string; minimumSubtotalCents: number; feeCents: number; travelMinutes: number | null } } | { ok: false; detail: string } {
   const locationId = String(form.get("locationId") ?? "");
   const name = String(form.get("name") ?? "").trim();
   if (!/^[0-9a-f-]{36}$/i.test(locationId)) return { ok: false, detail: "A location is required." };
@@ -170,7 +233,9 @@ export function parseZoneWrite(form: FormData): { ok: true; value: { locationId:
   const minimum = cents(String(form.get("minimum") ?? "") || "0");
   const fee = cents(String(form.get("fee") ?? "") || "0");
   if (minimum === null || fee === null) return { ok: false, detail: "A zone minimum and fee are dollar amounts with at most two decimal places." };
-  return { ok: true, value: { locationId, name, minimumSubtotalCents: minimum, feeCents: fee } };
+  const travel = minutesField(form.get("travelMinutes"), "Travel");
+  if (typeof travel === "string") return { ok: false, detail: travel };
+  return { ok: true, value: { locationId, name, minimumSubtotalCents: minimum, feeCents: fee, travelMinutes: travel } };
 }
 
 function taxPpm(raw: string): number | null | string {

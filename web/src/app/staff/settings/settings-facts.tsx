@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
-import { addZone, removeZone, saveFileRetention, saveLocation } from "@/app/staff/settings/actions";
-import { dollars, formatTaxPercent, getFileRetention, listLocations, listZones } from "@/lib/catering-api";
+import { addZone, removeZone, saveClocks, saveFileRetention, saveLocation, saveZoneTravel } from "@/app/staff/settings/actions";
+import { dollars, formatTaxPercent, getFileRetention, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
 import { readSession } from "@/lib/session";
 import { SheetHeading } from "@/app/staff/staff-ticket";
 import { TimeZoneSelect } from "@/app/staff/time-zone-select";
@@ -52,6 +52,29 @@ export async function SettingsFacts({
               <p className="text-sm">Leave either field empty. An empty tax rate is not a rate, and an empty cap is not a cap.</p>
               <button type="submit" className="btn btn-primary w-fit">Save location</button>
             </form>
+            <form action={saveClocks} className="grid gap-3">
+              <h3 className="font-semibold text-[#0B162A]">Clocks</h3>
+              <p className="text-sm">
+                Staff type only the deliver-by time. Driver pickup is deliver-by minus the zone&apos;s travel, kitchen ready is driver pickup minus
+                the loading buffer, and serve end is deliver-by plus the service&apos;s serve time. Leave a field empty and that clock is typed by hand.
+              </p>
+              <input type="hidden" name="id" value={location.id} />
+              <input type="hidden" name="version" value={location.version} />
+              <label className="grid gap-1 text-sm">
+                Loading buffer, minutes
+                <input name="loadingBufferMinutes" inputMode="numeric" defaultValue={location.loadingBufferMinutes ?? ""} className="h-10 w-40 rounded border border-black/10 px-2" />
+              </label>
+              <fieldset className="grid gap-2 sm:grid-cols-3">
+                <legend className="text-sm font-medium">Serve time by service, minutes</legend>
+                {SERVICE_STYLES.map(([style, label]) => (
+                  <label key={style} className="grid gap-1 text-sm">
+                    {label}
+                    <input name={`serve-${style}`} inputMode="numeric" defaultValue={location.serveMinutes?.[style] ?? ""} className="h-10 rounded border border-black/10 px-2" />
+                  </label>
+                ))}
+              </fieldset>
+              <button type="submit" className="btn btn-primary w-fit">Save clocks</button>
+            </form>
             <div className="flex flex-col gap-4">
               <h3 className="font-semibold text-[#0B162A]">Delivery zones</h3>
               {!zoneList.ok ? <p role="alert">GeekAPI refused the zones ({zoneList.status}): {zoneList.detail}</p> : null}
@@ -63,6 +86,14 @@ export async function SettingsFacts({
                       <span>
                         <span className="block font-semibold text-[#0B162A]">{zone.name}</span>
                         <span className="mt-1 block text-sm">Minimum ${dollars(zone.minimumSubtotalCents)}, fee ${dollars(zone.feeCents)}</span>
+                        <form action={saveZoneTravel} className="mt-2 flex items-end gap-2">
+                          <input type="hidden" name="id" value={zone.id} />
+                          <label className="grid gap-1 text-sm">
+                            Travel, minutes
+                            <input name="travelMinutes" inputMode="numeric" defaultValue={zone.travelMinutes ?? ""} className="h-9 w-24 rounded border border-black/10 px-2" />
+                          </label>
+                          <button type="submit" className="font-semibold text-[#0B162A]">Save travel</button>
+                        </form>
                       </span>
                       <form action={removeZone}>
                         <input type="hidden" name="id" value={zone.id} />
@@ -72,7 +103,7 @@ export async function SettingsFacts({
                   ))}
                 </ul>
               ) : null}
-              <form action={addZone} className="grid gap-3 sm:grid-cols-3">
+              <form action={addZone} className="grid gap-3 sm:grid-cols-4">
                 <input type="hidden" name="locationId" value={location.id} />
                 <label className="grid gap-1 text-sm">
                   Name
@@ -85,6 +116,10 @@ export async function SettingsFacts({
                 <label className="grid gap-1 text-sm">
                   Fee
                   <input name="fee" inputMode="decimal" defaultValue={session.demo ? "8.00" : "0"} className="h-10 rounded border border-black/10 px-2" />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Travel, minutes
+                  <input name="travelMinutes" inputMode="numeric" defaultValue={session.demo ? "25" : ""} className="h-10 rounded border border-black/10 px-2" />
                 </label>
                 <button type="submit" className="btn btn-primary w-fit">Add zone</button>
               </form>

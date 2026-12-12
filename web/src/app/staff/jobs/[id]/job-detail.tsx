@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { EventFields } from "@/app/staff/event-form";
 import { saveJob } from "@/app/staff/jobs/actions";
 import { sendInvoiceToBooks, takeDeposit, voidDeposit } from "@/app/staff/jobs/money-actions";
-import { dollars, listLocations } from "@/lib/catering-api";
+import { clockRulesFor, dollars, listLocations, listZones } from "@/lib/catering-api";
 import { jobBooks, jobDocuments, jobMoney } from "@/lib/catering-ledger";
 import { getJob } from "@/lib/catering-jobs";
 import { locationZones, toLocalInput } from "@/lib/local-time";
@@ -49,6 +49,9 @@ export async function JobDetail({
   const zone = placeZones.zoneOf(row.locationId);
   if (!zone) return <TimeZoneNotice names={placeZones.missing} />;
   const day = dayKey(row.deliverByAt, zone);
+  const place = placeLocations.value.find((location) => location.id === row.locationId)!;
+  const deliveryZones = await listZones(session.accessToken, row.locationId);
+  const clockRules = clockRulesFor(place, deliveryZones.ok ? deliveryZones.value : []);
   const sentThisRevision = books.ok
     ? books.value.documents.find((document) => document.kind === "invoice" && document.revision === row.revision)
     : undefined;
@@ -184,6 +187,7 @@ export async function JobDetail({
         <EventFields
           items={[]}
           eventOnly
+          clockRules={clockRules}
           selected={row.lines}
           defaults={{
             accountName: row.accountName,
@@ -192,6 +196,7 @@ export async function JobDetail({
             serviceStyle: row.serviceStyle,
             venue: row.venue,
             dietaryNotes: row.dietaryNotes,
+            deliveryZoneId: row.deliveryZoneId,
             kitchenReadyAt: toLocalInput(row.kitchenReadyAt, zone),
             driverPickupAt: toLocalInput(row.driverPickupAt, zone),
             deliverByAt: toLocalInput(row.deliverByAt, zone),
