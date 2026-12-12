@@ -1,25 +1,17 @@
 import { notFound } from "next/navigation";
 import { GuestLocationChoice } from "@/app/guest-location";
-import { EventFields } from "@/app/staff/event-form";
-import { requestGuestQuote } from "@/app/quote/actions";
-import { guestLocation, publicBusiness, publicMenu } from "@/lib/catering-public";
+import { QuoteRequestForm } from "@/app/quote/quote-request-form";
+import { guestLocation, publicBusiness } from "@/lib/catering-public";
+import { todayIn } from "@/lib/local-time";
 
-export async function QuoteForm({ searchParams }: { searchParams: Promise<{ notice?: string | string[]; location?: string | string[] }> }) {
+/** /quote (blueprint 1.5): a short request for the business that owns this host. No menu and no clock. */
+export async function QuoteForm({ searchParams }: { searchParams: Promise<{ location?: string | string[] }> }) {
   const params = await searchParams;
-  const notice = typeof params.notice === "string" ? params.notice : null;
   const business = await publicBusiness();
   if (!business.ok && business.status === 404) notFound();
-  if (!business.ok) return <p role="alert">The business could not be loaded ({business.status}).</p>;
+  if (!business.ok) return <p role="alert">Quote requests are not available right now. Please try again in a moment, or call us.</p>;
   const locationId = guestLocation(business.value, typeof params.location === "string" ? params.location : null);
   if (!locationId) return <GuestLocationChoice path="/quote" business={business.value} />;
-  const menu = await publicMenu(locationId);
-  if (!menu.ok) return <p role="alert">GeekAPI refused the menu ({menu.status}): {menu.detail}</p>;
-  return (
-    <form action={requestGuestQuote} className="grid gap-3">
-      <input type="hidden" name="locationId" value={locationId} />
-      {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
-      <EventFields items={menu.value} includeContactSource />
-      <button type="submit" className="btn btn-primary">Request quote</button>
-    </form>
-  );
+  const zone = business.value.locations.find((place) => place.id === locationId)?.timeZone ?? null;
+  return <QuoteRequestForm locationId={locationId} today={zone ? todayIn(zone) : new Date().toISOString().slice(0, 10)} />;
 }

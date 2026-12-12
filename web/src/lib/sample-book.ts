@@ -16,6 +16,7 @@ const locations: CateringLocation[] = taipaDemo.locations.map((location) => ({
   timeZone: DEMO_ZONE,
   loadingBufferMinutes: 15,
   serveMinutes: { pickup: 30, drop_off: 90, buffet: 120, plated: 150, on_site: 180, party_room: 180 },
+  quoteReplyTime: "2 business hours",
 }));
 
 const locationName = new Map(locations.map((location) => [location.id, location.name]));

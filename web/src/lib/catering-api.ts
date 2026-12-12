@@ -17,6 +17,8 @@ export interface CateringLocation {
   loadingBufferMinutes?: number | null;
   /** Default serve duration per service style, in minutes (1.2). A style not named derives no serve end. */
   serveMinutes?: Record<string, number> | null;
+  /** The business's own promise on /quote (1.5), such as "2 business hours"; null promises no time. */
+  quoteReplyTime?: string | null;
 }
 
 export interface CateringDeliveryZone {
@@ -87,7 +89,7 @@ export async function updateLocation(
   accessToken: string,
   id: string,
   version: number,
-  write: { taxRatePpm: number | null; dailyGuestCap: number | null; timeZone: string | null },
+  write: { taxRatePpm: number | null; dailyGuestCap: number | null; timeZone: string | null; quoteReplyTime: string },
 ): Promise<CateringResult<CateringLocation>> {
   const response = await geekApi(`/api/catering/locations/${id}`, accessToken, {
     method: "PUT",
@@ -218,16 +220,19 @@ export async function deleteZone(accessToken: string, id: string): Promise<Cater
 
 export function parseLocationWrite(
   form: FormData,
-): { ok: true; value: { taxRatePpm: number | null; dailyGuestCap: number | null; timeZone: string | null } } | { ok: false; detail: string } {
+): { ok: true; value: { taxRatePpm: number | null; dailyGuestCap: number | null; timeZone: string | null; quoteReplyTime: string } } | { ok: false; detail: string } {
   const tax = taxPpm(String(form.get("taxPercent") ?? ""));
   if (typeof tax === "string") return { ok: false, detail: tax };
+  // 1.5: empty clears the promise, and /quote then promises no time.
+  const quoteReplyTime = String(form.get("quoteReplyTime") ?? "").trim();
+  if (quoteReplyTime.length > 60) return { ok: false, detail: "A quote reply time is at most 60 characters, such as \"2 business hours\"." };
   const zoneRaw = String(form.get("timeZone") ?? "").trim();
   if (zoneRaw && !isTimeZone(zoneRaw)) return { ok: false, detail: "Choose a time zone from the list, such as America/New_York." };
   const timeZone = zoneRaw || null;
   const capRaw = String(form.get("dailyGuestCap") ?? "").trim();
-  if (!capRaw) return { ok: true, value: { taxRatePpm: tax, dailyGuestCap: null, timeZone } };
+  if (!capRaw) return { ok: true, value: { taxRatePpm: tax, dailyGuestCap: null, timeZone, quoteReplyTime } };
   if (!/^[1-9]\d*$/.test(capRaw)) return { ok: false, detail: "A daily guest cap is a positive whole number, or empty." };
-  return { ok: true, value: { taxRatePpm: tax, dailyGuestCap: Number(capRaw), timeZone } };
+  return { ok: true, value: { taxRatePpm: tax, dailyGuestCap: Number(capRaw), timeZone, quoteReplyTime } };
 }
 
 export function parseZoneWrite(

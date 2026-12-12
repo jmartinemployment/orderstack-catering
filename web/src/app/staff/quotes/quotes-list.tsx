@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { dayKey, quoteTone, railDay, when, who } from "@/app/staff/staff-format";
+import { quoteDay, quoteDetail, quoteTone, who } from "@/app/staff/staff-format";
 import { BookRow } from "@/app/staff/staff-ticket";
 import { listLocations } from "@/lib/catering-api";
 import { listQuotes } from "@/lib/catering-jobs";
@@ -28,9 +28,9 @@ export async function QuotesList({ searchParams }: { searchParams: Promise<{ not
             <BookRow
               key={quote.id}
               href={`/quotes/${quote.id}`}
-              when={railDay(dayKey(quote.deliverByAt, zoneOf(quote.locationId)))}
-              title={who(quote)}
-              detail={`${when(quote.deliverByAt, zoneOf(quote.locationId))}, ${quote.venue}, ${quote.guestCount} guests, version ${quote.versionNumber}`}
+              when={quoteDay(quote, zoneOf(quote.locationId))}
+              title={who({ ...quote, venue: quote.venue ?? "" })}
+              detail={quoteDetail(quote, zoneOf(quote.locationId))}
               status="Quote"
               tone={quoteTone}
             />

@@ -64,21 +64,38 @@ export async function QuoteDetail({
   const placeZones = locationZones(placeLocations.value);
   const zone = placeZones.zoneOf(row.locationId);
   if (!zone) return <TimeZoneNotice names={placeZones.missing} />;
-  const day = dayKey(row.current.deliverByAt, zone);
+  const day = row.current.deliverByAt ? dayKey(row.current.deliverByAt, zone) : (row.request?.eventDate ?? null);
+  const clock = (iso: string | null) => (iso ? when(iso, zone, day ?? undefined) : "Not set");
   const papers = await proposalDocuments(session.accessToken, row.current.id);
   const menu = menuRows(row.current.lines);
   const face = (
     <>
       <div className={`border-l-4 pl-4 ${quoteTone}`}>
-        <p className="font-[var(--font-sora)] text-3xl font-black leading-[0.95] text-[#0B162A]">{who({ contactName: row.contactName, accountName: row.accountName, venue: row.current.venue })}</p>
-        <p className="mt-2">{dayLabel(day)}, {words(row.current.status)}</p>
-        <p className="mt-1 text-sm">{row.current.venue}, {row.current.guestCount} guests, {words(row.current.serviceStyle)}, version {row.current.versionNumber}</p>
+        <p className="font-[var(--font-sora)] text-3xl font-black leading-[0.95] text-[#0B162A]">{who({ contactName: row.contactName, accountName: row.accountName, venue: row.current.venue ?? "" })}</p>
+        <p className="mt-2">{day ? dayLabel(day) : "No date yet"}, {words(row.current.status)}</p>
+        <p className="mt-1 text-sm">
+          {row.current.venue ?? "No venue yet"}, {row.current.guestCount === null ? "guests to confirm" : `${row.current.guestCount} guests`},{" "}
+          {row.current.serviceStyle ? words(row.current.serviceStyle) : "style to choose"}, version {row.current.versionNumber}
+        </p>
       </div>
+      {row.request ? (
+        <section className="flex flex-col gap-2">
+          <SheetHeading>What the guest asked for</SheetHeading>
+          <dl className="grid gap-1 text-sm sm:grid-cols-[10rem_1fr]">
+            <dt className="font-semibold">Event date</dt><dd>{row.request.eventDate ? dayLabel(row.request.eventDate) : "Not given"}</dd>
+            <dt className="font-semibold">Guests, about</dt><dd>{row.request.approximateGuests ?? "Not given"}</dd>
+            <dt className="font-semibold">Service style</dt>
+            <dd>{row.request.serviceStyle === "not_sure" ? "Not sure" : row.request.serviceStyle ? words(row.request.serviceStyle) : "Not given"}</dd>
+            <dt className="font-semibold">Budget</dt><dd>{row.request.budget ?? "Not given"}</dd>
+            <dt className="font-semibold">Message</dt><dd className="whitespace-pre-line">{row.request.message ?? "None"}</dd>
+          </dl>
+        </section>
+      ) : null}
       <div className="grid grid-cols-2 divide-x divide-y divide-black/10 border border-black/10 sm:grid-cols-4 sm:divide-y-0">
-        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.current.kitchenReadyAt, zone, day)}</span><span className="mt-1 block text-sm">Kitchen ready</span></p>
-        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.current.driverPickupAt, zone, day)}</span><span className="mt-1 block text-sm">Driver pickup</span></p>
-        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.current.deliverByAt, zone, day)}</span><span className="mt-1 block text-sm">Deliver by</span></p>
-        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.current.serveEndAt, zone, day)}</span><span className="mt-1 block text-sm">Serve ends</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{clock(row.current.kitchenReadyAt)}</span><span className="mt-1 block text-sm">Kitchen ready</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{clock(row.current.driverPickupAt)}</span><span className="mt-1 block text-sm">Driver pickup</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{clock(row.current.deliverByAt)}</span><span className="mt-1 block text-sm">Deliver by</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{clock(row.current.serveEndAt)}</span><span className="mt-1 block text-sm">Serve ends</span></p>
       </div>
       {row.current.dietaryNotes ? <p>{row.current.dietaryNotes}</p> : null}
       <section className="flex flex-col gap-4">
@@ -119,14 +136,14 @@ export async function QuoteDetail({
           defaults={{
             accountName: row.accountName,
             contactName: row.contactName,
-            guestCount: row.current.guestCount,
-            serviceStyle: row.current.serviceStyle,
-            venue: row.current.venue,
+            guestCount: row.current.guestCount ?? row.request?.approximateGuests ?? undefined,
+            serviceStyle: row.current.serviceStyle ?? undefined,
+            venue: row.current.venue ?? undefined,
             dietaryNotes: row.current.dietaryNotes,
-            kitchenReadyAt: toLocalInput(row.current.kitchenReadyAt, zone),
-            driverPickupAt: toLocalInput(row.current.driverPickupAt, zone),
-            deliverByAt: toLocalInput(row.current.deliverByAt, zone),
-            serveEndAt: toLocalInput(row.current.serveEndAt, zone),
+            kitchenReadyAt: row.current.kitchenReadyAt ? toLocalInput(row.current.kitchenReadyAt, zone) : "",
+            driverPickupAt: row.current.driverPickupAt ? toLocalInput(row.current.driverPickupAt, zone) : "",
+            deliverByAt: row.current.deliverByAt ? toLocalInput(row.current.deliverByAt, zone) : "",
+            serveEndAt: row.current.serveEndAt ? toLocalInput(row.current.serveEndAt, zone) : "",
           }}
         />
         <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Save new version</button>

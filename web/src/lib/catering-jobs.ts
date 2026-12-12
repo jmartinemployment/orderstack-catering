@@ -48,11 +48,23 @@ export interface CateringQuoteSummary {
   accountName: string | null;
   contactName: string | null;
   versionNumber: number;
-  guestCount: number;
-  venue: string;
-  deliverByAt: string;
+  /** Null on a short quote request until staff fill the draft in (1.5). */
+  guestCount: number | null;
+  venue: string | null;
+  deliverByAt: string | null;
   version: number;
   locationId: string;
+  /** The event date the guest asked for on /quote (1.5), "2027-03-04"; null for a quote staff started. */
+  eventDate?: string | null;
+}
+
+/** The guest's answers on a short quote request (1.5), exactly as given. serviceStyle is "not_sure" when the guest did not know. */
+export interface CateringQuoteRequest {
+  eventDate: string | null;
+  approximateGuests: number | null;
+  serviceStyle: string | null;
+  budget: string | null;
+  message: string | null;
 }
 
 export interface CateringQuote {
@@ -64,17 +76,19 @@ export interface CateringQuote {
   contactName: string | null;
   source: string | null;
   notes: string | null;
+  request?: CateringQuoteRequest | null;
+  /** A short quote request's draft leaves what the guest did not say null until staff fill it in (1.5). */
   current: {
     id: string;
     versionNumber: number;
-    guestCount: number;
-    serviceStyle: string;
-    venue: string;
+    guestCount: number | null;
+    serviceStyle: string | null;
+    venue: string | null;
     dietaryNotes: string | null;
-    kitchenReadyAt: string;
-    driverPickupAt: string;
-    deliverByAt: string;
-    serveEndAt: string;
+    kitchenReadyAt: string | null;
+    driverPickupAt: string | null;
+    deliverByAt: string | null;
+    serveEndAt: string | null;
     status: string;
     version: number;
     lines: CateringLine[];

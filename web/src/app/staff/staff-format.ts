@@ -67,3 +67,27 @@ export function dayLabel(isoDate: string): string {
 export function railDay(isoDate: string): string {
   return formatDay(isoDate);
 }
+
+/**
+ * The day a quote sits on (1.5): its deliver-by in the location's zone, or the event date a guest asked for on /quote while the draft
+ * has no time yet. Empty when neither is known.
+ */
+export function quoteDay(quote: { deliverByAt: string | null; eventDate?: string | null }, zone: string): string {
+  if (quote.deliverByAt) return railDay(dayKey(quote.deliverByAt, zone));
+  return quote.eventDate ? railDay(quote.eventDate) : "No date";
+}
+
+/** "11:30 am, Office, 40 guests, version 2"; a short request's draft names what is still to come. */
+export function quoteDetail(
+  quote: { deliverByAt: string | null; venue: string | null; guestCount: number | null; versionNumber: number },
+  zone: string,
+): string {
+  if (!quote.deliverByAt && !quote.venue && quote.guestCount === null) return `Quote request, version ${quote.versionNumber}, to fill in`;
+  const parts = [
+    quote.deliverByAt ? when(quote.deliverByAt, zone) : "No time yet",
+    quote.venue ?? "No venue yet",
+    quote.guestCount === null ? "guests to confirm" : `${quote.guestCount} guests`,
+    `version ${quote.versionNumber}`,
+  ];
+  return parts.join(", ");
+}

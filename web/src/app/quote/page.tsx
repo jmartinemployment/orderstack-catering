@@ -7,7 +7,7 @@ import { SiteHero } from "@/app/site-hero";
 export default function QuotePage({
   searchParams,
 }: {
-  searchParams: Promise<{ notice?: string | string[]; location?: string | string[] }>;
+  searchParams: Promise<{ location?: string | string[] }>;
 }) {
   return (
     <>
@@ -16,11 +16,11 @@ export default function QuotePage({
         <SiteHero
           path="/quote"
           title="Request a quote"
-          summary="No account. This stays a quote until staff confirm it or you accept a link they send."
+          summary="Tell us about your event. It takes under a minute."
         />
         <section className="min-h-screen bg-[#024059] py-10 text-white [&_input]:bg-white [&_input]:text-black [&_p]:text-white [&_select]:bg-white [&_select]:text-black">
           <div className="container">
-          <Suspense fallback={<p>Loading the menu.</p>}>
+          <Suspense fallback={<p>Loading…</p>}>
             <QuoteForm searchParams={searchParams} />
           </Suspense>
           </div>

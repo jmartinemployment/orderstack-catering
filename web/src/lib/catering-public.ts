@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { GUEST_HOST_HEADER } from "@/lib/guest-host";
 import { oauthConfig } from "@/lib/env";
 import type { CateringDeliveryZone, CateringItem, CateringResult } from "@/lib/catering-api";
-import type { CateringEventWrite, CateringLine } from "@/lib/catering-jobs";
+import type { CateringLine } from "@/lib/catering-jobs";
 
 export interface PublicProposal {
   proposalVersionId: string;
@@ -33,7 +33,7 @@ export interface TenantBrand {
 export interface GuestBusiness {
   businessId: string;
   brand: TenantBrand;
-  locations: { id: string; name: string; timeZone: string | null }[];
+  locations: { id: string; name: string; timeZone: string | null; quoteReplyTime?: string | null }[];
 }
 
 /**
@@ -100,7 +100,21 @@ export function placeOrder(body: GuestOrderWrite) {
   });
 }
 
-export function requestQuote(body: CateringEventWrite) {
+/** A short quote request (1.5): contact, event date, approximate guests, a style or "not_sure", budget and message. No menu, no clock. */
+export interface QuoteRequestWrite {
+  locationId: string;
+  contactName: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  company: string | null;
+  eventDate: string | null;
+  approximateGuests: number | null;
+  serviceStyle: string | null;
+  budget: string | null;
+  message: string | null;
+}
+
+export function requestQuote(body: QuoteRequestWrite) {
   return call<{ id: string }>("/api/catering/public/quotes", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

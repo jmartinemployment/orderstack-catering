@@ -49,7 +49,20 @@ export async function SettingsFacts({
                 Daily guest cap
                 <input name="dailyGuestCap" defaultValue={location.dailyGuestCap ?? ""} inputMode="numeric" className="h-10 rounded border border-black/10 px-2" />
               </label>
-              <p className="text-sm">Leave either field empty. An empty tax rate is not a rate, and an empty cap is not a cap.</p>
+              <label className="grid gap-1 text-sm">
+                Quote reply time
+                <input
+                  name="quoteReplyTime"
+                  defaultValue={location.quoteReplyTime ?? ""}
+                  placeholder="2 business hours"
+                  maxLength={60}
+                  className="h-10 rounded border border-black/10 px-2"
+                />
+              </label>
+              <p className="text-sm">
+                Leave any field empty. An empty tax rate is not a rate, an empty cap is not a cap, and with no reply time the quote page promises
+                no time.
+              </p>
               <button type="submit" className="btn btn-primary w-fit">Save location</button>
             </form>
             <form action={saveClocks} className="grid gap-3">

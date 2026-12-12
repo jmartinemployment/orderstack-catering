@@ -8,6 +8,8 @@ import {
   addDays,
   dayKey,
   dayLabel,
+  quoteDay,
+  quoteDetail,
   quoteTone,
   railDay,
   jobStatus,
@@ -83,9 +85,9 @@ function QuoteTicket({ quote, zone }: { quote: CateringQuoteSummary; zone: strin
   return (
     <BookRow
       href={`/quotes/${quote.id}`}
-      when={railDay(dayKey(quote.deliverByAt, zone))}
-      title={who(quote)}
-      detail={`${quote.venue}, ${quote.guestCount} guests, version ${quote.versionNumber}`}
+      when={quoteDay(quote, zone)}
+      title={who({ ...quote, venue: quote.venue ?? "" })}
+      detail={quoteDetail(quote, zone)}
       status="Quote"
       tone={quoteTone}
     />
@@ -126,7 +128,9 @@ export async function TodayFigures() {
   const thisWeek = open.filter((job) => day(job) >= week.start && day(job) <= week.end);
   const awaiting = open.filter((job) => job.status === "draft" && day(job) >= today && day(job) <= horizon);
   const overdue = byTime(open.filter((job) => new Date(job.deliverByAt).getTime() < nowMs && day(job) !== today));
-  const waiting = byTime(quotes.value);
+  // A short quote request has no time until staff fill it in (1.5); it waits after the timed quotes.
+  const waiting = [...byTime(quotes.value.filter((q): q is CateringQuoteSummary & { deliverByAt: string } => q.deliverByAt !== null)),
+    ...quotes.value.filter((q) => q.deliverByAt === null)];
   const comingDays = new Map<string, CateringJobSummary[]>();
   for (const job of upcoming) {
     const list = comingDays.get(day(job));
@@ -185,7 +189,7 @@ export async function TodayFigures() {
           href="/quotes"
           value={String(waiting.length)}
           label="Quotes waiting"
-          note={nextQuote ? `Next delivers ${railDay(day(nextQuote))}` : "None waiting"}
+          note={nextQuote ? (nextQuote.deliverByAt ? `Next delivers ${railDay(day({ ...nextQuote, deliverByAt: nextQuote.deliverByAt }))}` : "A request to fill in") : "None waiting"}
         />
         <Metric
           href="/jobs"
