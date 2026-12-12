@@ -1,5 +1,6 @@
 import { ChargesEditor } from "@/app/staff/jobs/[id]/charges-editor";
-import { recordInstallmentPayment, saveCharges } from "@/app/staff/jobs/[id]/money-actions";
+import { recordInstallmentPayment, refundPayment, saveCharges } from "@/app/staff/jobs/[id]/money-actions";
+import { CardPayment } from "@/app/staff/jobs/[id]/card-payment";
 import { sendPaymentAgain } from "@/app/staff/jobs/money-actions";
 import { dayKey, dayLabel, when, words } from "@/app/staff/staff-format";
 import { dollars } from "@/lib/catering-api";
@@ -20,6 +21,8 @@ const STATE: Record<Installment["state"], string> = {
 /** Where a payment stands (P2.4): a customer advance in Geek-Accounting until the invoice is issued, then applied to it. */
 function paymentState(payment: CateringPayment, connected: boolean): string {
   if (payment.voidedAt) return `Reversed${payment.voidReason ? `, ${payment.voidReason}` : ""}`;
+  // Track P3.5: a card or PayPal payment through Geek-POS is Paid (settling) until Geek-Accounting has its receipt.
+  if (payment.posPaymentId) return `${payment.methodSummary ?? "Card"} · ${payment.accountGoReceiptId ? "Settled in books" : "Paid (settling)"}`;
   if (!payment.accountGoReceiptId) return connected ? "Not in Geek-Accounting yet" : "Recorded";
   if (payment.accountGoUnappliedCents) return `Receipt ${payment.accountGoReceiptId}: a customer advance; $${dollars(payment.accountGoUnappliedCents)} applies once the invoice is issued`;
   return `Receipt ${payment.accountGoReceiptId}, applied to the invoice`;
@@ -30,12 +33,14 @@ function paymentState(payment: CateringPayment, connected: boolean): string {
  * (installment, due, amount, state, action) and the payments from Geek-Accounting's receipts. A payment recorded in error is reversed in
  * Geek-Accounting; nothing is voided or deleted here. A reversed payment shows struck through and does not reduce the balance.
  */
-export function MoneyTab({ job, jobMoney, schedule, books, zone }: {
+export function MoneyTab({ job, jobMoney, schedule, books, zone, cardReady = false }: {
   job: CateringJob;
   jobMoney: CateringJobMoney;
   schedule: PaymentSchedule | null;
   books: CateringJobBooks | null;
   zone: string;
+  /** Track P3.7: the business's payment account is ready, so a card can be taken by phone. */
+  cardReady?: boolean;
 }) {
   const breakdown = jobMoney.breakdown;
   const closed = job.status === "cancelled" || job.status === "completed";
@@ -164,12 +169,40 @@ export function MoneyTab({ job, jobMoney, schedule, books, zone }: {
                     </form>
                   ) : null}
                 </span>
-                <span className="tabular-nums">{money(payment.amountCents)}</span>
+                <span className="text-right tabular-nums">
+                  {money(payment.amountCents)}
+                  {payment.refundedCents ? (
+                    <span className="block text-xs text-black/50"><span className="line-through">{money(payment.refundedCents)}</span> refunded</span>
+                  ) : null}
+                </span>
+                {payment.posPaymentId && !payment.voidedAt && (payment.refundedCents ?? 0) < payment.amountCents ? (
+                  <details className="w-full text-sm">
+                    <summary className="cursor-pointer font-semibold text-[#0B162A]">Refund</summary>
+                    <form action={refundPayment} className="mt-2 flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="id" value={job.id} />
+                      <input type="hidden" name="paymentId" value={payment.id} />
+                      <label className="grid gap-1">Amount (blank for all that is left)
+                        <input name="amount" inputMode="decimal" className="h-9 w-28 rounded border border-black/10 px-2" />
+                      </label>
+                      <label className="grid gap-1">Reason
+                        <input name="reason" required maxLength={200} className="h-9 w-64 rounded border border-black/10 px-2" />
+                      </label>
+                      <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Refund</button>
+                    </form>
+                  </details>
+                ) : null}
               </li>
             ))}
           </ul>
         )}
-        <p className="text-xs">A payment recorded in error is reversed in Geek-Accounting; catering never voids or deletes one.</p>
+        {cardReady ? (
+          <div className="grid gap-2 border-t border-black/10 pt-3">
+            <p className="text-sm font-bold uppercase tracking-wide text-black/60">Take a card by phone</p>
+            <CardPayment jobId={job.id} defaultCents={schedule ? Math.max(0, schedule.balanceCents) : jobMoney.balanceDueCents} />
+            <p className="text-xs">The card goes into PayPal&apos;s own fields; this business never sees or keeps the number.</p>
+          </div>
+        ) : null}
+        <p className="text-xs">A payment recorded in error is reversed in Geek-Accounting; a card or PayPal payment is refunded here. Catering never voids or deletes one.</p>
       </section>
     </div>
   );

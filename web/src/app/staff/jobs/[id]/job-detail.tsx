@@ -11,7 +11,7 @@ import { saveJobContact, saveJobTab } from "@/app/staff/jobs/[id]/job-actions";
 import { SaveBar } from "@/app/staff/save-bar";
 import { AddPartForm, BookingMoney, PartsStrip, partLabel } from "@/app/staff/jobs/[id]/parts";
 import { MoneyTab } from "@/app/staff/jobs/[id]/money-tab";
-import { clockRulesFor, getMenuLists, listItems, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
+import { clockRulesFor, dollars, getMenuLists, getPaymentsStatus, listItems, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
 import {
   getBookingBooks,
   getCustomer,
@@ -22,7 +22,7 @@ import {
   type CateringCustomer,
   type CateringJobBooks,
 } from "@/lib/catering-ledger";
-import { getBookingMoney, getJob, getJobHistory, getLastOrder, type CateringJob } from "@/lib/catering-jobs";
+import { getActionQueue, getBookingMoney, getJob, getJobHistory, getLastOrder, type CateringJob } from "@/lib/catering-jobs";
 import { locationZones, todayIn, toLocalInput } from "@/lib/local-time";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { readSession } from "@/lib/session";
@@ -117,9 +117,19 @@ export async function JobDetail({
     : row.status === "cancelled" ? "A cancelled job is not invoiced."
     : "";
 
+  // Track P3.6: an open dispute of one of this job's payments is flagged here as well as on Today.
+  const queue = await getActionQueue(session.accessToken);
+  const disputes = queue.ok ? queue.value.filter((r) => r.kind === "dispute" && r.jobId === row.id) : [];
+
   return (
     <div className="flex flex-col gap-5">
       {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
+      {disputes.map((d) => (
+        <p key={d.dueAt} role="alert" className="border border-[#8a2702]/40 bg-[#8a2702]/5 px-3 py-2 text-sm font-semibold text-[#8a2702]">
+          Dispute opened: ${dollars(d.balanceCents)}{d.note ? `, ${d.note.replaceAll("_", " ").toLowerCase()}` : ""}. Answer it in PayPal by{" "}
+          {new Date(d.dueAt).toLocaleDateString()}.
+        </p>
+      ))}
       <JobHeader
         job={row}
         zone={zone}
@@ -350,8 +360,12 @@ async function MoneyPanel({ job, money, books, zone, accessToken }: {
   accessToken: string;
 }) {
   if (!money.ok) return <p role="alert">GeekAPI refused the balance ({money.status}): {money.detail}</p>;
-  const schedule = job.bookingId ? await getSchedule(accessToken, job.bookingId) : null;
-  return <MoneyTab job={job} jobMoney={money.value} schedule={schedule?.ok ? schedule.value : null} books={books} zone={zone} />;
+  const [schedule, payments] = await Promise.all([
+    job.bookingId ? getSchedule(accessToken, job.bookingId) : Promise.resolve(null),
+    getPaymentsStatus(accessToken),
+  ]);
+  return <MoneyTab job={job} jobMoney={money.value} schedule={schedule?.ok ? schedule.value : null} books={books} zone={zone}
+    cardReady={payments.ok && payments.value.ready} />;
 }
 
 async function WholeBookingMoney({ job, accessToken }: { job: CateringJob; accessToken: string }) {

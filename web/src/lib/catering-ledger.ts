@@ -77,6 +77,47 @@ export interface CateringPayment {
   accountGoReceiptId?: string | null;
   /** How much of that receipt is not applied to an invoice yet. */
   accountGoUnappliedCents?: number | null;
+  /** Track P3.5: taken by card or PayPal through Geek-POS; Paid (settling) until its Geek-Accounting receipt arrives. */
+  posPaymentId?: string | null;
+  methodSummary?: string | null;
+  /** Track P3.6: refunded since; the payment counts for its amount less this. */
+  refundedCents?: number;
+}
+
+/** A Geek-POS checkout for PayPal's hosted card fields (P3.7): the order to approve, and PayPal's public values. */
+export interface PosCheckout {
+  sessionId: string;
+  provider: string;
+  providerOrderId: string | null;
+  client: Record<string, string>;
+}
+
+export interface PosPayment {
+  paymentId: string;
+  status: string;
+  amountMinor: number;
+  refundedMinor: number;
+  methodSummary: string | null;
+}
+
+export function posCheckout(accessToken: string, jobId: string, amountCents: number) {
+  return call<PosCheckout>(`/api/catering/jobs/${jobId}/pos/checkout`, accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ amountCents }),
+  });
+}
+
+export function posCapture(accessToken: string, jobId: string, sessionId: string) {
+  return call<PosPayment>(`/api/catering/jobs/${jobId}/pos/sessions/${sessionId}/capture`, accessToken, { method: "POST" });
+}
+
+export function refundPosPayment(accessToken: string, jobId: string, paymentId: string, amountCents: number | null, reason: string) {
+  return call<PosPayment>(`/api/catering/jobs/${jobId}/payments/${paymentId}/refund`, accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ amountCents, reason }),
+  });
 }
 
 export interface CateringJobMoney {
