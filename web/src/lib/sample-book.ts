@@ -59,6 +59,11 @@ const items: CateringItem[] = menuCards.map((item) => ({
   maxQty: isDrink(item.category) ? 24 : 12,
   unitPriceCents: item.unitPriceCents,
   version: 1,
+  category: item.category,
+  allergens: [],
+  dietaryTags: [],
+  onStorefront: true,
+  active: true,
 }));
 
 /** The demo's made-up customers, as Geek-Accounting would hold them (P2.3). Never the Taipa restaurants. */

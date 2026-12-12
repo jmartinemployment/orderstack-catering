@@ -49,6 +49,35 @@ export interface CateringItem {
   maxQty: number | null;
   unitPriceCents: number;
   version: number;
+  /** Sprint 2.3: how the item is listed, what it contains, and where it shows. */
+  category?: string | null;
+  description?: string | null;
+  photoKey?: string | null;
+  /** A short-lived signed link to the photo. */
+  photoUrl?: string | null;
+  allergens?: string[] | null;
+  dietaryTags?: string[] | null;
+  taxCategory?: string | null;
+  onStorefront?: boolean;
+  active?: boolean;
+}
+
+/** An item's details (Sprint 2.3). Allergens come from the business's allergen list (Settings › Lists). */
+export interface MenuItemDetails {
+  category: string | null;
+  description: string | null;
+  photoKey: string | null;
+  allergens: string[];
+  dietaryTags: string[];
+  taxCategory: string | null;
+  onStorefront: boolean;
+  active: boolean;
+}
+
+export interface MenuLists {
+  allergenList: "us" | "uk_eu";
+  allergens: { key: string; label: string }[];
+  dietaryTags: { key: string; label: string }[];
 }
 
 export type CateringResult<T> = { ok: true; value: T } | { ok: false; status: number; detail: string };
@@ -275,6 +304,7 @@ export interface MenuWrite {
   minQty: number | null;
   maxQty: number | null;
   unitPriceCents: number;
+  details: MenuItemDetails;
 }
 
 export function parseMenuWrite(form: FormData): { ok: true; value: MenuWrite } | { ok: false; detail: string } {
@@ -320,8 +350,23 @@ export function parseMenuWrite(form: FormData): { ok: true; value: MenuWrite } |
       minQty,
       maxQty,
       unitPriceCents: price,
+      details: {
+        category: text(form, "category", 60),
+        description: text(form, "description", 1000),
+        photoKey: text(form, "photoKey", 300),
+        allergens: form.getAll("allergens").map(String).filter((a) => /^[a-z_]{2,30}$/.test(a)),
+        dietaryTags: form.getAll("dietaryTags").map(String).filter((t) => /^[a-z_]{2,30}$/.test(t)),
+        taxCategory: text(form, "taxCategory", 50),
+        onStorefront: form.get("onStorefront") === "on",
+        active: form.get("active") === "on",
+      },
     },
   };
+}
+
+function text(form: FormData, name: string, max: number): string | null {
+  const value = String(form.get(name) ?? "").trim();
+  return value ? value.slice(0, max) : null;
 }
 
 function cents(raw: string): number | null {
@@ -352,7 +397,7 @@ export async function updateItem(
   id: string,
   version: number,
   write: MenuWrite,
-): Promise<CateringResult<CateringItem>> {
+): Promise<CateringResult<CateringItem> & { current?: CateringItem }> {
   const response = await geekApi(`/api/catering/items/${id}`, accessToken, {
     method: "PUT",
     headers: {
@@ -367,8 +412,20 @@ export async function updateItem(
       minQty: write.minQty,
       maxQty: write.maxQty,
       unitPriceCents: write.unitPriceCents,
+      details: write.details,
     }),
   });
+  // A stale save (409) answers the item as it is saved now (Sprint 2.3), so the editor can show it beside the person's edits.
+  if (response.status === 409) {
+    const text = await response.text();
+    try {
+      const current = JSON.parse(text) as CateringItem;
+      if (current?.id === id) return { ok: false, status: 409, detail: "The menu item changed.", current };
+    } catch {
+      // Not the item.
+    }
+    return { ok: false, status: 409, detail: text.slice(0, 300) || "The menu item changed." };
+  }
   if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
   return { ok: true, value: (await response.json()) as CateringItem };
 }
@@ -392,6 +449,8 @@ export interface BusinessSettings {
   logoKey: string | null;
   logoUrl: string | null;
   proposalTerms: string | null;
+  /** Settings › Lists (Sprint 2.3): the allergen list menu items use. */
+  allergenList?: "us" | "uk_eu";
 }
 
 export async function getBusinessSettings(accessToken: string): Promise<CateringResult<BusinessSettings>> {
@@ -403,7 +462,7 @@ export async function getBusinessSettings(accessToken: string): Promise<Catering
 /** A null field is left as it is; an empty logo key or terms clears it. */
 export async function updateBusinessSettings(
   accessToken: string,
-  write: { name: string | null; logoKey: string | null; proposalTerms: string | null },
+  write: { name: string | null; logoKey: string | null; proposalTerms: string | null; allergenList?: "us" | "uk_eu" | null },
 ): Promise<CateringResult<BusinessSettings>> {
   const response = await geekApi("/api/catering/business/settings", accessToken, {
     method: "PUT",
@@ -417,6 +476,41 @@ export async function updateBusinessSettings(
 export const LOGO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/svg+xml"] as const;
 
 /** A signed upload for a new logo (P1.5): the browser PUTs the file to uploadUrl, then the key is saved on the business. */
+/** The allergen list the business chose and the dietary tags, for the item editor (Sprint 2.3). */
+export async function getMenuLists(accessToken: string): Promise<CateringResult<MenuLists>> {
+  if (await sampleOn()) {
+    return { ok: true, value: {
+      allergenList: "us",
+      allergens: [
+        { key: "milk", label: "Milk" }, { key: "eggs", label: "Eggs" }, { key: "fish", label: "Fish" }, { key: "shellfish", label: "Crustacean shellfish" },
+        { key: "tree_nuts", label: "Tree nuts" }, { key: "peanuts", label: "Peanuts" }, { key: "wheat", label: "Wheat" },
+        { key: "soybeans", label: "Soybeans" }, { key: "sesame", label: "Sesame" },
+      ],
+      dietaryTags: [
+        { key: "vegetarian", label: "Vegetarian" }, { key: "vegan", label: "Vegan" }, { key: "gluten_free", label: "Gluten-free" },
+        { key: "halal", label: "Halal" }, { key: "kosher", label: "Kosher" },
+      ],
+    } };
+  }
+  const response = await geekApi("/api/catering/menu-lists", accessToken);
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as MenuLists };
+}
+
+/** A signed upload link for a menu item photo (Sprint 2.3); the bytes go straight to the bucket. */
+export async function startMenuPhotoUpload(
+  accessToken: string,
+  contentType: string,
+): Promise<CateringResult<{ key: string; uploadUrl: string; contentType: string }>> {
+  const response = await geekApi("/api/catering/files/uploads", accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ purpose: "menu", contentType }),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as { key: string; uploadUrl: string; contentType: string } };
+}
+
 export async function startLogoUpload(
   accessToken: string,
   contentType: string,

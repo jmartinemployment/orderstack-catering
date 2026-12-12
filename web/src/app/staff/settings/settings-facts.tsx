@@ -15,6 +15,7 @@ import {
   saveZone,
 } from "@/app/staff/settings/actions";
 import { LogoUpload } from "@/app/staff/settings/logo-upload";
+import { saveAllergenList } from "@/app/staff/menu/actions";
 import {
   dollars,
   formatTaxPercent,
@@ -129,6 +130,22 @@ export async function SettingsFacts({
             </form>
           )
         )}
+      </section>
+      <section id="lists" className="flex flex-col gap-4">
+        <SheetHeading>Lists</SheetHeading>
+        {business.ok ? (
+          <form action={saveAllergenList} className="flex flex-wrap items-end gap-3">
+            <label className="grid gap-1 text-sm">
+              Allergens on menu items
+              <select name="allergenList" defaultValue={business.value.allergenList ?? "us"} className="h-10 rounded border border-black/10 px-2">
+                <option value="us">The nine US major allergens</option>
+                <option value="uk_eu">The 14 UK and EU allergens</option>
+              </select>
+            </label>
+            <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Save list</button>
+            <p className="w-full text-sm">The menu editor offers these allergens. Lost reasons and lead sources join this list later.</p>
+          </form>
+        ) : null}
       </section>
       <section className="flex flex-col gap-4">
         <SheetHeading>Papers</SheetHeading>

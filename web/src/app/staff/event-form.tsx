@@ -140,7 +140,8 @@ export function EventFields({
         <fieldset className="grid gap-2">
           <legend className="text-sm font-medium">Menu</legend>
           <p className="text-sm text-zinc-500">Per-person quantities follow the guest count. A fixed item keeps the quantity you type and the menu price at save.</p>
-          {items.map((item) => {
+          {/* Inactive items are not offered (Sprint 2.3), except on a line that already has one. */}
+          {items.filter((item) => item.active !== false || chosen.has(item.id)).map((item) => {
             const existing = chosen.get(item.id);
             return (
               <label key={item.id} className="flex items-center justify-between gap-3 text-sm">
