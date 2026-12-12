@@ -2,6 +2,7 @@ import type { CateringDeliveryZone, CateringItem, CateringLocation } from "@/lib
 import type { CateringJob, CateringLine, CateringQuote, CateringQuoteSummary } from "@/lib/catering-jobs";
 import type { CateringAccount, CateringDocumentInfo, CateringJobMoney } from "@/lib/catering-ledger";
 import type { CateringDriverStop, CateringKitchenStop, CateringKitchenTask, CateringRecipe, CateringStation } from "@/lib/catering-production";
+import { localDay } from "@/lib/local-time";
 import { taipaDemo } from "@/lib/taipa-demo";
 
 const locations: CateringLocation[] = taipaDemo.locations.map((location) => ({
@@ -10,6 +11,7 @@ const locations: CateringLocation[] = taipaDemo.locations.map((location) => ({
   taxRatePpm: location.taxRatePpm && location.taxRatePpm > 0 ? location.taxRatePpm : 70000,
   dailyGuestCap: location.name.includes("Kendall") ? 200 : 120,
   version: 1,
+  timeZone: "America/New_York",
 }));
 
 const locationName = new Map(locations.map((location) => [location.id, location.name]));
@@ -207,8 +209,9 @@ function missing(detail: string) {
   return { ok: false as const, status: 404, detail };
 }
 
+/** The demo caterer's kitchens are in Miami; a day on its boards is a Miami day. */
 function onDay(iso: string, date: string) {
-  return iso.slice(0, 10) === date;
+  return localDay(iso, "America/New_York") === date;
 }
 
 export function sampleLocations() {
@@ -360,6 +363,7 @@ export function sampleQuotes(): CateringQuoteSummary[] {
     venue: quote.current.venue,
     deliverByAt: quote.current.deliverByAt,
     version: quote.current.version,
+    locationId: quote.locationId,
   }));
 }
 
@@ -383,6 +387,7 @@ export function sampleKitchen(date: string): CateringKitchenStop[] {
       kitchenReadyAt: job.kitchenReadyAt,
       deliverByAt: job.deliverByAt,
       dietaryNotes: job.dietaryNotes,
+      locationId: job.locationId,
       tasks: job.lines.map((line): CateringKitchenTask => ({
         stationName: "Kitchen",
         stationSort: 1,
@@ -409,6 +414,7 @@ export function sampleDrive(date: string): CateringDriverStop[] {
       driverPickupAt: job.driverPickupAt,
       deliverByAt: job.deliverByAt,
       dietaryNotes: job.dietaryNotes,
+      locationId: job.locationId,
       lines: job.lines,
       proof: {
         id: documentId(`${job.id}:proof`),

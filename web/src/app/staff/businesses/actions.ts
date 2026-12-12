@@ -1,5 +1,6 @@
 "use server";
 
+import { isTimeZone } from "@/lib/local-time";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { BUSINESS_COOKIE, businessCookieOptions, membershipsFrom } from "@/lib/active-business";
@@ -24,9 +25,11 @@ export async function createBusinessAction(form: FormData) {
   const name = String(form.get("name") ?? "").trim();
   const slug = String(form.get("slug") ?? "").trim().toLowerCase();
   const locationName = String(form.get("locationName") ?? "").trim();
+  const timeZone = String(form.get("timeZone") ?? "").trim();
+  if (!isTimeZone(timeZone)) notice("/businesses/new", "Choose the location's time zone.");
   if (!name || !slug || !locationName) notice("/businesses/new", "The business name, its web address, and its first location are all required.");
 
-  const created = await createBusiness(session.accessToken, { name, slug, locationName });
+  const created = await createBusiness(session.accessToken, { name, slug, locationName, timeZone });
   if (!created.ok) notice("/businesses/new", `GeekAPI refused the business (${created.status}): ${created.detail}`);
 
   const renewed = await refreshSession(session);

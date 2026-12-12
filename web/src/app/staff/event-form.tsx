@@ -112,10 +112,10 @@ export function EventFields({
         Dietary notes
         <input name="dietaryNotes" defaultValue={defaults?.dietaryNotes ?? ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
       </label>
-      <Clock name="kitchenReadyAt" label="Kitchen-ready (UTC)" defaultValue={defaults?.kitchenReadyAt} />
-      <Clock name="driverPickupAt" label="Driver pickup (UTC)" defaultValue={defaults?.driverPickupAt} />
-      <Clock name="deliverByAt" label="Deliver by (UTC)" defaultValue={defaults?.deliverByAt} />
-      <Clock name="serveEndAt" label="Serve end (UTC)" defaultValue={defaults?.serveEndAt} />
+      <Clock name="kitchenReadyAt" label="Kitchen ready" defaultValue={defaults?.kitchenReadyAt} />
+      <Clock name="driverPickupAt" label="Driver pickup" defaultValue={defaults?.driverPickupAt} />
+      <Clock name="deliverByAt" label="Deliver by" defaultValue={defaults?.deliverByAt} />
+      <Clock name="serveEndAt" label="Serve end" defaultValue={defaults?.serveEndAt} />
       {eventOnly ? null : (
         <fieldset className="grid gap-2">
           <legend className="text-sm font-medium">Menu</legend>

@@ -25,7 +25,7 @@ export async function createPhoneJob(form: FormData) {
   if (!location) notice("/jobs/new", "Choose the location this is for.");
   const items = await listItems(accessToken, location.id);
   if (!items.ok) notice("/jobs/new", `GeekAPI refused the menu (${items.status}): ${items.detail}`);
-  const parsed = parseEvent(form, items.value, location.id);
+  const parsed = parseEvent(form, items.value, location.id, location.timeZone);
   if (!parsed.ok) notice("/jobs/new", parsed.detail);
   const saved = await createJob(accessToken, parsed.value);
   if (!saved.ok) notice("/jobs/new", `GeekAPI refused the job (${saved.status}): ${saved.detail}`);
@@ -39,7 +39,10 @@ export async function saveJob(form: FormData) {
   const accessToken = await token();
   const current = await getJob(accessToken, id);
   if (!current.ok) notice(`/jobs/${id}`, `GeekAPI refused the job (${current.status}): ${current.detail}`);
-  const parsed = parseEvent(form, [], current.value.locationId, false);
+  const places = await listLocations(accessToken);
+  if (!places.ok) notice(`/jobs/${id}`, `GeekAPI refused the locations (${places.status}): ${places.detail}`);
+  const zone = places.value.find((place) => place.id === current.value.locationId)?.timeZone ?? null;
+  const parsed = parseEvent(form, [], current.value.locationId, zone, false);
   if (!parsed.ok) notice(`/jobs/${id}`, parsed.detail);
   const status = String(form.get("status") ?? "");
   const saved = await updateJob(accessToken, id, Number(versionRaw), {

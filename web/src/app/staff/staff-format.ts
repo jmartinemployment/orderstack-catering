@@ -1,3 +1,5 @@
+import { formatDay, formatWhen, localDay } from "@/lib/local-time";
+
 export const statusLabel: Record<string, string> = {
   draft: "Draft",
   confirmed: "Confirmed",
@@ -10,14 +12,9 @@ export function words(value: string): string {
   return value.replaceAll("_", " ");
 }
 
-export function when(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
+/** A time in the location's zone ("11:30 am"), with its date when it is not on <paramref name="boardDay"/>. */
+export function when(iso: string, zone: string, boardDay?: string): string {
+  return formatWhen(iso, zone, boardDay);
 }
 
 export function who(row: { contactName: string | null; accountName: string | null; venue: string }): string {
@@ -34,8 +31,9 @@ export const statusTone: Record<string, string> = {
 
 export const quoteTone = "border-brand-teal-blue";
 
-export function dayKey(iso: string): string {
-  return iso.slice(0, 10);
+/** The local date an instant falls on in the location's zone. */
+export function dayKey(iso: string, zone: string): string {
+  return localDay(iso, zone);
 }
 
 export function addDays(isoDate: string, delta: number): string {
@@ -50,21 +48,12 @@ export function weekRange(isoDate: string): { start: string; end: string } {
   return { start, end: addDays(start, 6) };
 }
 
+/** "Fri Dec 18" for a local date. */
 export function dayLabel(isoDate: string): string {
-  const [year, month, date] = isoDate.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-  }).format(new Date(Date.UTC(year, month - 1, date)));
+  return formatDay(isoDate);
 }
 
+/** "Fri Dec 18" for a local date, on a rail. */
 export function railDay(isoDate: string): string {
-  const [year, month, date] = isoDate.split("-").map(Number);
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    month: "short",
-    day: "numeric",
-  }).format(new Date(Date.UTC(year, month - 1, date)));
+  return formatDay(isoDate);
 }

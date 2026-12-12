@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { createBusinessAction } from "@/app/staff/businesses/actions";
 import { StaffPage } from "@/app/staff/staff-page";
+import { TimeZoneSelect } from "@/app/staff/time-zone-select";
 
 async function Notice({ searchParams }: { searchParams: Promise<{ notice?: string | string[] }> }) {
   const params = await searchParams;
@@ -34,6 +35,10 @@ export default function NewBusinessPage({ searchParams }: { searchParams: Promis
         <label className="grid gap-1">
           <span className="font-semibold">First location</span>
           <input name="locationName" required maxLength={120} className="rounded border border-black/20 px-3 py-2" />
+        </label>
+        <label className="grid gap-1">
+          <span className="font-semibold">Its time zone</span>
+          <TimeZoneSelect required />
         </label>
         <button type="submit" className="w-fit rounded bg-[#C83803] px-4 py-2 font-semibold text-white">
           Create business

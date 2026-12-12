@@ -2,6 +2,9 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { dayKey, railDay, statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
 import { BookRow } from "@/app/staff/staff-ticket";
+import { listLocations } from "@/lib/catering-api";
+import { locationZones, todayIn } from "@/lib/local-time";
+import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { listJobs } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
@@ -44,11 +47,15 @@ export async function JobsList({
   const channel = typeof params.channel === "string" ? params.channel : undefined;
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
-  const jobs = await listJobs(session.accessToken, status, channel);
+  const [locations, jobs] = await Promise.all([listLocations(session.accessToken), listJobs(session.accessToken, status, channel)]);
+  if (!locations.ok) return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
   if (!jobs.ok) {
     return <p role="alert">GeekAPI refused the jobs ({jobs.status}): {jobs.detail}</p>;
   }
-  const today = new Date().toISOString().slice(0, 10);
+  const zones = locationZones(locations.value);
+  if (zones.missing.length > 0 || !zones.first) return <TimeZoneNotice names={zones.missing} />;
+  const zoneOf = (locationId: string) => zones.zoneOf(locationId) ?? zones.first!;
+  const today = todayIn(zones.first);
   const kind = channel ? `${words(channel)} jobs` : "jobs";
   const where = status ? `with status ${words(status)}` : "in progress";
   return (
@@ -78,9 +85,9 @@ export async function JobsList({
             <BookRow
               key={job.id}
               href={`/jobs/${job.id}`}
-              when={railDay(dayKey(job.deliverByAt))}
+              when={railDay(dayKey(job.deliverByAt, zoneOf(job.locationId)))}
               title={who(job)}
-              detail={`${words(job.channel)}, ${when(job.deliverByAt)}, ${job.guestCount} guests, ${words(job.serviceStyle)}`}
+              detail={`${words(job.channel)}, ${when(job.deliverByAt, zoneOf(job.locationId))}, ${job.guestCount} guests, ${words(job.serviceStyle)}`}
               status={statusLabel[job.status] ?? words(job.status)}
               tone={statusTone[job.status] ?? "border-black/30"}
             />

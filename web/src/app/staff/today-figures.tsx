@@ -18,6 +18,8 @@ import {
   words,
 } from "@/app/staff/staff-format";
 import { BookRow, SheetHeading } from "@/app/staff/staff-ticket";
+import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
+import { locationZones, todayIn } from "@/lib/local-time";
 
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C83803]";
 
@@ -61,12 +63,12 @@ function jobAside(cents: number | undefined): { aside?: string; asideClass?: str
   };
 }
 
-function JobTicket({ job, cents }: { job: CateringJobSummary; cents?: number }) {
+function JobTicket({ job, zone, day, cents }: { job: CateringJobSummary; zone: string; day?: string; cents?: number }) {
   const money = jobAside(cents);
   return (
     <BookRow
       href={`/jobs/${job.id}`}
-      when={when(job.deliverByAt)}
+      when={when(job.deliverByAt, zone, day)}
       title={who(job)}
       detail={`${job.venue}, ${job.guestCount} guests, ${words(job.serviceStyle)}`}
       status={statusLabel[job.status] ?? words(job.status)}
@@ -77,11 +79,11 @@ function JobTicket({ job, cents }: { job: CateringJobSummary; cents?: number }) 
   );
 }
 
-function QuoteTicket({ quote }: { quote: CateringQuoteSummary }) {
+function QuoteTicket({ quote, zone }: { quote: CateringQuoteSummary; zone: string }) {
   return (
     <BookRow
       href={`/quotes/${quote.id}`}
-      when={railDay(dayKey(quote.deliverByAt))}
+      when={railDay(dayKey(quote.deliverByAt, zone))}
       title={who(quote)}
       detail={`${quote.venue}, ${quote.guestCount} guests, version ${quote.versionNumber}`}
       status="Quote"
@@ -109,29 +111,27 @@ export async function TodayFigures() {
     return <p role="alert">GeekAPI refused the quotes ({quotes.status}): {quotes.detail}</p>;
   }
 
+  // Each job's day is its own location's local day; "today" is the first location's (one location per business until 2.1's switcher).
+  const zones = locationZones(locations.value);
+  if (zones.missing.length > 0 || !zones.first) return <TimeZoneNotice names={zones.missing} />;
+  const zoneOf = (locationId: string) => zones.zoneOf(locationId) ?? zones.first!;
+  const day = (row: { deliverByAt: string; locationId: string }) => dayKey(row.deliverByAt, zoneOf(row.locationId));
   const nowMs = new Date().getTime();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(zones.first);
   const week = weekRange(today);
   const horizon = addDays(today, 30);
   const open = jobs.value.filter((job) => job.status !== "cancelled");
-  const dueToday = byTime(open.filter((job) => dayKey(job.deliverByAt) === today));
-  const upcoming = byTime(open.filter((job) => dayKey(job.deliverByAt) > today));
-  const thisWeek = open.filter((job) => {
-    const day = dayKey(job.deliverByAt);
-    return day >= week.start && day <= week.end;
-  });
-  const awaiting = open.filter((job) => {
-    const day = dayKey(job.deliverByAt);
-    return job.status === "draft" && day >= today && day <= horizon;
-  });
-  const overdue = byTime(open.filter((job) => new Date(job.deliverByAt).getTime() < nowMs && dayKey(job.deliverByAt) !== today));
+  const dueToday = byTime(open.filter((job) => day(job) === today));
+  const upcoming = byTime(open.filter((job) => day(job) > today));
+  const thisWeek = open.filter((job) => day(job) >= week.start && day(job) <= week.end);
+  const awaiting = open.filter((job) => job.status === "draft" && day(job) >= today && day(job) <= horizon);
+  const overdue = byTime(open.filter((job) => new Date(job.deliverByAt).getTime() < nowMs && day(job) !== today));
   const waiting = byTime(quotes.value);
   const comingDays = new Map<string, CateringJobSummary[]>();
   for (const job of upcoming) {
-    const day = dayKey(job.deliverByAt);
-    const list = comingDays.get(day);
+    const list = comingDays.get(day(job));
     if (list) list.push(job);
-    else comingDays.set(day, [job]);
+    else comingDays.set(day(job), [job]);
   }
 
   const warnings = locations.value.flatMap((location) => {
@@ -162,7 +162,7 @@ export async function TodayFigures() {
 
   return (
     <div className="flex flex-col gap-10">
-      <p className="text-base">{heading}, UTC</p>
+      <p className="text-base">{heading}</p>
       {warnings.length > 0 ? (
         <ul role="alert" className="flex flex-col gap-2 text-[#8C2703]">
           {warnings.map((warning) => <li key={warning}>{warning}</li>)}
@@ -185,7 +185,7 @@ export async function TodayFigures() {
           href="/quotes"
           value={String(waiting.length)}
           label="Quotes waiting"
-          note={nextQuote ? `Next delivers ${railDay(dayKey(nextQuote.deliverByAt))}` : "None waiting"}
+          note={nextQuote ? `Next delivers ${railDay(day(nextQuote))}` : "None waiting"}
         />
         <Metric
           href="/jobs"
@@ -201,7 +201,7 @@ export async function TodayFigures() {
           {dueToday.length === 0 ? <p>Nothing leaves today.</p> : null}
           {dueToday.length > 0 ? (
             <ul className="border-t border-black/10">
-              {dueToday.map((job) => <JobTicket key={job.id} job={job} cents={balances.get(job.id)} />)}
+              {dueToday.map((job) => <JobTicket key={job.id} job={job} zone={zoneOf(job.locationId)} day={today} cents={balances.get(job.id)} />)}
             </ul>
           ) : null}
         </section>
@@ -212,7 +212,7 @@ export async function TodayFigures() {
               <div className="flex flex-col gap-3">
                 <h3 className="font-semibold text-[#8C2703]">Past deliver-by</h3>
                 <ul className="border-t border-black/10">
-                  {overdue.map((job) => <JobTicket key={job.id} job={job} cents={balances.get(job.id)} />)}
+                  {overdue.map((job) => <JobTicket key={job.id} job={job} zone={zoneOf(job.locationId)} day={today} cents={balances.get(job.id)} />)}
                 </ul>
               </div>
             ) : null}
@@ -220,7 +220,7 @@ export async function TodayFigures() {
               <div className="flex flex-col gap-3">
                 <h3 className="font-semibold text-[#0B162A]">Quotes</h3>
                 <ul className="border-t border-black/10">
-                  {waiting.map((quote) => <QuoteTicket key={quote.id} quote={quote} />)}
+                  {waiting.map((quote) => <QuoteTicket key={quote.id} quote={quote} zone={zoneOf(quote.locationId)} />)}
                 </ul>
               </div>
             ) : null}
@@ -230,11 +230,11 @@ export async function TodayFigures() {
       {upcoming.length > 0 ? (
         <section className="flex flex-col gap-6">
           <SheetHeading>Coming up</SheetHeading>
-          {[...comingDays.entries()].map(([day, rows]) => (
-            <div key={day} className="flex flex-col gap-3">
-              <h3 className="font-semibold text-[#0B162A]">{dayLabel(day)}</h3>
+          {[...comingDays.entries()].map(([date, rows]) => (
+            <div key={date} className="flex flex-col gap-3">
+              <h3 className="font-semibold text-[#0B162A]">{dayLabel(date)}</h3>
               <ul className="border-t border-black/10">
-                {rows.map((job) => <JobTicket key={job.id} job={job} cents={balances.get(job.id)} />)}
+                {rows.map((job) => <JobTicket key={job.id} job={job} zone={zoneOf(job.locationId)} day={date} cents={balances.get(job.id)} />)}
               </ul>
             </div>
           ))}

@@ -25,7 +25,7 @@ export async function createDraftQuote(form: FormData) {
   if (!location) notice("/quotes/new", "Choose the location this is for.");
   const items = await listItems(accessToken, location.id);
   if (!items.ok) notice("/quotes/new", `GeekAPI refused the menu (${items.status}): ${items.detail}`);
-  const parsed = parseEvent(form, items.value, location.id);
+  const parsed = parseEvent(form, items.value, location.id, location.timeZone);
   if (!parsed.ok) notice("/quotes/new", parsed.detail);
   if (!parsed.value.contactName) notice("/quotes/new", "A contact name is required.");
   const saved = await createQuote(accessToken, parsed.value);
@@ -42,7 +42,10 @@ export async function reviseDraft(form: FormData) {
   if (!current.ok) notice(`/quotes/${id}`, `GeekAPI refused the quote (${current.status}): ${current.detail}`);
   const items = await listItems(accessToken, current.value.locationId);
   if (!items.ok) notice(`/quotes/${id}`, `GeekAPI refused the menu (${items.status}): ${items.detail}`);
-  const parsed = parseEvent(form, items.value, current.value.locationId);
+  const places = await listLocations(accessToken);
+  if (!places.ok) notice(`/quotes/${id}`, `GeekAPI refused the locations (${places.status}): ${places.detail}`);
+  const zone = places.value.find((place) => place.id === current.value.locationId)?.timeZone ?? null;
+  const parsed = parseEvent(form, items.value, current.value.locationId, zone);
   if (!parsed.ok) notice(`/quotes/${id}`, parsed.detail);
   const saved = await reviseQuote(accessToken, id, Number(versionRaw), parsed.value);
   if (!saved.ok && saved.status === 409) notice(`/quotes/${id}`, "That revision was refused because the quote changed. The form now shows the current draft.");

@@ -3,6 +3,7 @@ import { addZone, removeZone, saveFileRetention, saveLocation } from "@/app/staf
 import { dollars, formatTaxPercent, getFileRetention, listLocations, listZones } from "@/lib/catering-api";
 import { readSession } from "@/lib/session";
 import { SheetHeading } from "@/app/staff/staff-ticket";
+import { TimeZoneSelect } from "@/app/staff/time-zone-select";
 
 export async function SettingsFacts({
   searchParams,
@@ -33,6 +34,13 @@ export async function SettingsFacts({
             <form action={saveLocation} className="grid gap-3">
               <input type="hidden" name="id" value={location.id} />
               <input type="hidden" name="version" value={location.version} />
+              <label className="grid gap-1 text-sm">
+                Time zone
+                <TimeZoneSelect defaultValue={location.timeZone} />
+              </label>
+              {location.timeZone ? null : (
+                <p role="alert" className="text-sm text-[#8C2703]">No time zone is set, so no times show for {location.name} until you choose one.</p>
+              )}
               <label className="grid gap-1 text-sm">
                 Tax rate, percent
                 <input name="taxPercent" defaultValue={formatTaxPercent(location.taxRatePpm)} inputMode="decimal" className="h-10 rounded border border-black/10 px-2" />

@@ -29,7 +29,7 @@ export async function listMyBusinesses(accessToken: string): Promise<BusinessRes
 /** Creates a business and its first location; GeekAPI records the caller as its catering.admin in GeekOAuth. */
 export async function createBusiness(
   accessToken: string,
-  write: { name: string; slug: string; locationName: string },
+  write: { name: string; slug: string; locationName: string; timeZone: string },
 ): Promise<BusinessResult<{ business: { id: string; name: string } }>> {
   const response = await fetch(new URL("/api/catering/businesses", `${oauthConfig.geekApiUrl}/`), {
     method: "POST",

@@ -33,7 +33,7 @@ export interface TenantBrand {
 export interface GuestBusiness {
   businessId: string;
   brand: TenantBrand;
-  locations: { id: string; name: string }[];
+  locations: { id: string; name: string; timeZone: string | null }[];
 }
 
 /**

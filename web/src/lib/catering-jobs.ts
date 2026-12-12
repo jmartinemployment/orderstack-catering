@@ -52,6 +52,7 @@ export interface CateringQuoteSummary {
   venue: string;
   deliverByAt: string;
   version: number;
+  locationId: string;
 }
 
 export interface CateringQuote {

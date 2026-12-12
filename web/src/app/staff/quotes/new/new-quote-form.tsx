@@ -3,14 +3,16 @@ import { LocationChoice } from "@/app/staff/location-choice";
 import { EventFields } from "@/app/staff/event-form";
 import { createDraftQuote } from "@/app/staff/quotes/actions";
 import { listItems, listLocations, chooseLocation } from "@/lib/catering-api";
-import { stampInput, type CateringLine } from "@/lib/catering-jobs";
+import type { CateringLine } from "@/lib/catering-jobs";
+import { todayIn } from "@/lib/local-time";
+import { addDays } from "@/app/staff/staff-format";
+import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { sampleOn } from "@/lib/sample-mode";
 import { readSession } from "@/lib/session";
 
-function demoClock(offset: number, clock: string): string {
-  const now = new Date();
-  const [hour, minute] = clock.split(":").map(Number);
-  return stampInput(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + offset, hour, minute, 0)).toISOString());
+/** A demo default clock: <paramref name="offset"/> days after the location's today, at <paramref name="clock"/> local time. */
+function demoClock(zone: string, offset: number, clock: string): string {
+  return `${addDays(todayIn(zone), offset)}T${clock}`;
 }
 
 export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ notice?: string | string[]; location?: string | string[] }> }) {
@@ -23,6 +25,7 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
   if (locations.value.length === 0) return <p role="alert">GeekAPI returned no catering location.</p>;
   const location = chooseLocation(locations.value, typeof params.location === "string" ? params.location : null);
   if (!location) return <LocationChoice path="/quotes/new" locations={locations.value} />;
+  if (!location.timeZone) return <TimeZoneNotice names={[location.name]} />;
   const items = await listItems(session.accessToken, location.id);
   if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
   const demo = await sampleOn();
@@ -56,10 +59,10 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
           serviceStyle: "drop_off",
           venue: "Taipa Kendall, West Kendall",
           dietaryNotes: "Gluten-free starch.",
-          kitchenReadyAt: demoClock(6, "17:00"),
-          driverPickupAt: demoClock(6, "17:15"),
-          deliverByAt: demoClock(6, "17:30"),
-          serveEndAt: demoClock(6, "19:00"),
+          kitchenReadyAt: demoClock(location.timeZone, 6, "17:00"),
+          driverPickupAt: demoClock(location.timeZone, 6, "17:15"),
+          deliverByAt: demoClock(location.timeZone, 6, "17:30"),
+          serveEndAt: demoClock(location.timeZone, 6, "19:00"),
         } : undefined}
       />
       <button type="submit" className="h-10 w-fit rounded-full bg-foreground px-4 text-sm text-background">Save draft</button>

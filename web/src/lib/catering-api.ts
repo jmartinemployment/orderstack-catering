@@ -1,4 +1,5 @@
 import "server-only";
+import { isTimeZone } from "@/lib/local-time";
 import { businessHeader } from "@/lib/active-business";
 import { oauthConfig } from "@/lib/env";
 import { sampleItems, sampleLocations, sampleZones } from "@/lib/sample-book";
@@ -10,6 +11,8 @@ export interface CateringLocation {
   taxRatePpm: number | null;
   dailyGuestCap: number | null;
   version: number;
+  /** IANA zone (1.1); null until set, and then no times are shown for the location. */
+  timeZone: string | null;
 }
 
 export interface CateringDeliveryZone {
@@ -76,7 +79,7 @@ export async function updateLocation(
   accessToken: string,
   id: string,
   version: number,
-  write: { taxRatePpm: number | null; dailyGuestCap: number | null },
+  write: { taxRatePpm: number | null; dailyGuestCap: number | null; timeZone: string | null },
 ): Promise<CateringResult<CateringLocation>> {
   const response = await geekApi(`/api/catering/locations/${id}`, accessToken, {
     method: "PUT",
@@ -145,13 +148,18 @@ export async function deleteZone(accessToken: string, id: string): Promise<Cater
   return { ok: true, value: (await response.json()) as CateringDeliveryZone };
 }
 
-export function parseLocationWrite(form: FormData): { ok: true; value: { taxRatePpm: number | null; dailyGuestCap: number | null } } | { ok: false; detail: string } {
+export function parseLocationWrite(
+  form: FormData,
+): { ok: true; value: { taxRatePpm: number | null; dailyGuestCap: number | null; timeZone: string | null } } | { ok: false; detail: string } {
   const tax = taxPpm(String(form.get("taxPercent") ?? ""));
   if (typeof tax === "string") return { ok: false, detail: tax };
+  const zoneRaw = String(form.get("timeZone") ?? "").trim();
+  if (zoneRaw && !isTimeZone(zoneRaw)) return { ok: false, detail: "Choose a time zone from the list, such as America/New_York." };
+  const timeZone = zoneRaw || null;
   const capRaw = String(form.get("dailyGuestCap") ?? "").trim();
-  if (!capRaw) return { ok: true, value: { taxRatePpm: tax, dailyGuestCap: null } };
+  if (!capRaw) return { ok: true, value: { taxRatePpm: tax, dailyGuestCap: null, timeZone } };
   if (!/^[1-9]\d*$/.test(capRaw)) return { ok: false, detail: "A daily guest cap is a positive whole number, or empty." };
-  return { ok: true, value: { taxRatePpm: tax, dailyGuestCap: Number(capRaw) } };
+  return { ok: true, value: { taxRatePpm: tax, dailyGuestCap: Number(capRaw), timeZone } };
 }
 
 export function parseZoneWrite(form: FormData): { ok: true; value: { locationId: string; name: string; minimumSubtotalCents: number; feeCents: number } } | { ok: false; detail: string } {

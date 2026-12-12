@@ -1,18 +1,27 @@
 import "server-only";
 import type { CateringItem } from "@/lib/catering-api";
-import { utcStamp, type CateringEventWrite } from "@/lib/catering-jobs";
+import type { CateringEventWrite } from "@/lib/catering-jobs";
+import { fromLocalInput, TIME_ZONE_MISSING } from "@/lib/local-time";
 
-export function parseEvent(form: FormData, items: CateringItem[], locationId: string, requireLines = true): { ok: true; value: CateringEventWrite } | { ok: false; detail: string } {
+/** The four clocks are typed in the location's own time (1.1); <paramref name="zone"/> is null when the location has none set. */
+export function parseEvent(
+  form: FormData,
+  items: CateringItem[],
+  locationId: string,
+  zone: string | null,
+  requireLines = true,
+): { ok: true; value: CateringEventWrite } | { ok: false; detail: string } {
+  if (!zone) return { ok: false, detail: TIME_ZONE_MISSING };
   const guestCount = Number(form.get("guestCount"));
   if (!Number.isInteger(guestCount) || guestCount < 1) return { ok: false, detail: "Guest count must be at least 1." };
   const venue = String(form.get("venue") ?? "").trim();
   if (!venue) return { ok: false, detail: "A venue is required." };
-  const kitchenReadyAt = utcStamp(String(form.get("kitchenReadyAt") ?? ""));
-  const driverPickupAt = utcStamp(String(form.get("driverPickupAt") ?? ""));
-  const deliverByAt = utcStamp(String(form.get("deliverByAt") ?? ""));
-  const serveEndAt = utcStamp(String(form.get("serveEndAt") ?? ""));
+  const kitchenReadyAt = fromLocalInput(String(form.get("kitchenReadyAt") ?? ""), zone);
+  const driverPickupAt = fromLocalInput(String(form.get("driverPickupAt") ?? ""), zone);
+  const deliverByAt = fromLocalInput(String(form.get("deliverByAt") ?? ""), zone);
+  const serveEndAt = fromLocalInput(String(form.get("serveEndAt") ?? ""), zone);
   if (!kitchenReadyAt || !driverPickupAt || !deliverByAt || !serveEndAt) {
-    return { ok: false, detail: "The four clocks are required, as UTC." };
+    return { ok: false, detail: "The four clocks are required." };
   }
   const lines: CateringEventWrite["lines"] = [];
   for (const item of items) {

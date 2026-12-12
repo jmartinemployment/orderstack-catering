@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { listLocations } from "@/lib/catering-api";
 import { listJobs, type CateringJobSummary } from "@/lib/catering-jobs";
+import { locationZones, todayIn } from "@/lib/local-time";
+import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { readSession } from "@/lib/session";
 import { dayKey, dayLabel, statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
 import { BookRow } from "@/app/staff/staff-ticket";
@@ -8,13 +11,13 @@ import { BookRow } from "@/app/staff/staff-ticket";
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C83803]";
 
-function parseMonth(raw: string | undefined): { year: number; month: number } {
+function parseMonth(raw: string | undefined, today: string): { year: number; month: number } {
   if (raw && /^\d{4}-\d{2}$/.test(raw)) {
     const [year, month] = raw.split("-").map(Number);
     if (month >= 1 && month <= 12 && year >= 2000 && year <= 2100) return { year, month };
   }
-  const now = new Date();
-  return { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 };
+  const [year, month] = today.split("-").map(Number);
+  return { year, month };
 }
 
 function shiftMonth(year: number, month: number, delta: number): string {
@@ -44,23 +47,27 @@ export async function MonthBoard({
 }) {
   const params = await searchParams;
   const raw = typeof params.month === "string" ? params.month : undefined;
-  const { year, month } = parseMonth(raw);
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
-  const jobs = await listJobs(session.accessToken);
+  const [locations, jobs] = await Promise.all([listLocations(session.accessToken), listJobs(session.accessToken)]);
+  if (!locations.ok) return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
   if (!jobs.ok) return <p role="alert">GeekAPI refused the jobs ({jobs.status}): {jobs.detail}</p>;
+  const zones = locationZones(locations.value);
+  if (zones.missing.length > 0 || !zones.first) return <TimeZoneNotice names={zones.missing} />;
+  const zoneOf = (locationId: string) => zones.zoneOf(locationId) ?? zones.first!;
+  const { year, month } = parseMonth(raw, todayIn(zones.first));
 
   const prefix = `${year}-${String(month).padStart(2, "0")}`;
-  const inMonth = byTime(jobs.value.filter((job) => dayKey(job.deliverByAt).startsWith(prefix)));
+  const inMonth = byTime(jobs.value.filter((job) => dayKey(job.deliverByAt, zoneOf(job.locationId)).startsWith(prefix)));
   const byDay = new Map<string, CateringJobSummary[]>();
   for (const job of inMonth) {
-    const day = dayKey(job.deliverByAt);
+    const day = dayKey(job.deliverByAt, zoneOf(job.locationId));
     const list = byDay.get(day);
     if (list) list.push(job);
     else byDay.set(day, [job]);
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayIn(zones.first);
   const title = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", year: "numeric" }).format(
     new Date(Date.UTC(year, month - 1, 1)),
   );
@@ -94,7 +101,7 @@ export async function MonthBoard({
                 <BookRow
                   key={job.id}
                   href={`/jobs/${job.id}`}
-                  when={when(job.deliverByAt)}
+                  when={when(job.deliverByAt, zoneOf(job.locationId), day)}
                   title={who(job)}
                   detail={`${job.venue}, ${job.guestCount} guests, ${words(job.serviceStyle)}`}
                   status={statusLabel[job.status] ?? words(job.status)}
@@ -133,7 +140,7 @@ export async function MonthBoard({
                         href={`/jobs/${job.id}`}
                         className={`mt-1 block truncate border-l-2 pl-1 text-sm no-underline ${focus} ${statusTone[job.status] ?? "border-black/30"}`}
                       >
-                        <span className="font-semibold text-[#0B162A]">{when(job.deliverByAt)}</span>{" "}
+                        <span className="font-semibold text-[#0B162A]">{when(job.deliverByAt, zoneOf(job.locationId))}</span>{" "}
                         <span className="text-[#0B162A]">{who(job)}</span>
                       </Link>
                     </li>

@@ -3,9 +3,11 @@ import { cookies } from "next/headers";
 import { EventFields } from "@/app/staff/event-form";
 import { saveJob } from "@/app/staff/jobs/actions";
 import { sendInvoiceToBooks, takeDeposit, voidDeposit } from "@/app/staff/jobs/money-actions";
-import { dollars } from "@/lib/catering-api";
+import { dollars, listLocations } from "@/lib/catering-api";
 import { jobBooks, jobDocuments, jobMoney } from "@/lib/catering-ledger";
-import { getJob, stampInput } from "@/lib/catering-jobs";
+import { getJob } from "@/lib/catering-jobs";
+import { locationZones, toLocalInput } from "@/lib/local-time";
+import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { readSession } from "@/lib/session";
 import { dayKey, dayLabel, statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
 import { LedgerRows, MenuLines, SheetHeading } from "@/app/staff/staff-ticket";
@@ -41,6 +43,12 @@ export async function JobDetail({
   const documents = await jobDocuments(session.accessToken, id);
   const books = await jobBooks(session.accessToken, id);
   const row = job.value;
+  const placeLocations = await listLocations(session.accessToken);
+  if (!placeLocations.ok) return <p role="alert">GeekAPI refused the location list ({placeLocations.status}): {placeLocations.detail}</p>;
+  const placeZones = locationZones(placeLocations.value);
+  const zone = placeZones.zoneOf(row.locationId);
+  if (!zone) return <TimeZoneNotice names={placeZones.missing} />;
+  const day = dayKey(row.deliverByAt, zone);
   const sentThisRevision = books.ok
     ? books.value.documents.find((document) => document.kind === "invoice" && document.revision === row.revision)
     : undefined;
@@ -49,14 +57,14 @@ export async function JobDetail({
       {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
       <div className={`border-l-4 pl-4 ${statusTone[row.status] ?? "border-black/30"}`}>
         <p className="font-[var(--font-sora)] text-3xl font-black leading-[0.95] text-[#0B162A]">{who(row)}</p>
-        <p className="mt-2">{dayLabel(dayKey(row.deliverByAt))}, {statusLabel[row.status] ?? words(row.status)}</p>
+        <p className="mt-2">{dayLabel(day)}, {statusLabel[row.status] ?? words(row.status)}</p>
         <p className="mt-1 text-sm">{row.venue}, {row.guestCount} guests, {words(row.serviceStyle)}, {words(row.channel)}</p>
       </div>
       <div className="grid grid-cols-2 divide-x divide-y divide-black/10 border border-black/10 sm:grid-cols-4 sm:divide-y-0">
-        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.kitchenReadyAt)}</span><span className="mt-1 block text-sm">Kitchen ready</span></p>
-        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.driverPickupAt)}</span><span className="mt-1 block text-sm">Driver pickup</span></p>
-        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.deliverByAt)}</span><span className="mt-1 block text-sm">Deliver by</span></p>
-        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.serveEndAt)}</span><span className="mt-1 block text-sm">Serve ends</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.kitchenReadyAt, zone, day)}</span><span className="mt-1 block text-sm">Kitchen ready</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.driverPickupAt, zone, day)}</span><span className="mt-1 block text-sm">Driver pickup</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.deliverByAt, zone, day)}</span><span className="mt-1 block text-sm">Deliver by</span></p>
+        <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.serveEndAt, zone, day)}</span><span className="mt-1 block text-sm">Serve ends</span></p>
       </div>
       {row.dietaryNotes ? <p>{row.dietaryNotes}</p> : null}
       {row.accountId ? (
@@ -184,10 +192,10 @@ export async function JobDetail({
             serviceStyle: row.serviceStyle,
             venue: row.venue,
             dietaryNotes: row.dietaryNotes,
-            kitchenReadyAt: stampInput(row.kitchenReadyAt),
-            driverPickupAt: stampInput(row.driverPickupAt),
-            deliverByAt: stampInput(row.deliverByAt),
-            serveEndAt: stampInput(row.serveEndAt),
+            kitchenReadyAt: toLocalInput(row.kitchenReadyAt, zone),
+            driverPickupAt: toLocalInput(row.driverPickupAt, zone),
+            deliverByAt: toLocalInput(row.deliverByAt, zone),
+            serveEndAt: toLocalInput(row.serveEndAt, zone),
           }}
         />
         <button type="submit" className="btn btn-primary">Save job</button>
