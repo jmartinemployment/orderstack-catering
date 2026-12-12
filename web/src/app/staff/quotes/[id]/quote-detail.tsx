@@ -3,24 +3,14 @@ import { StaffNotice } from "@/app/staff/connect-books-notice";
 import { cookies } from "next/headers";
 import { EventFields } from "@/app/staff/event-form";
 import { confirmDraft, reviseDraft, sendDraft } from "@/app/staff/quotes/actions";
-import { dollars, listItems, listLocations, type CateringResult } from "@/lib/catering-api";
+import { listItems, listLocations, type CateringResult } from "@/lib/catering-api";
 import { proposalDocuments, type CateringDocumentInfo } from "@/lib/catering-ledger";
-import { getQuote, type CateringLine } from "@/lib/catering-jobs";
+import { getQuote } from "@/lib/catering-jobs";
 import { locationZones, toLocalInput } from "@/lib/local-time";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { readSession } from "@/lib/session";
 import { dayKey, dayLabel, quoteTone, when, who, words } from "@/app/staff/staff-format";
-import { MenuLines, SheetHeading } from "@/app/staff/staff-ticket";
-
-function menuRows(lines: CateringLine[]) {
-  return lines.map((line) => ({
-    id: line.id,
-    quantity: line.quantity,
-    name: line.name,
-    detail: `${line.pricingMode === "per_person" ? "Per person" : "Fixed"}, $${dollars(line.unitPriceCents)} each`,
-    amount: `$${dollars(Math.round(line.quantity * line.unitPriceCents))}`,
-  }));
-}
+import { MenuLines, menuRows, SheetHeading } from "@/app/staff/staff-ticket";
 
 function Papers({ papers }: { papers: CateringResult<CateringDocumentInfo[]> }) {
   return (
@@ -148,6 +138,7 @@ export async function QuoteDetail({
         <input type="hidden" name="id" value={row.id} />
         <input type="hidden" name="version" value={row.current.version} />
         <EventFields
+          taxRatePpm={placeLocations.value.find((l) => l.id === row.locationId)?.taxRatePpm ?? null}
           items={items.value}
           selected={row.current.lines}
           showPeople={false}

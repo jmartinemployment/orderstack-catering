@@ -13,6 +13,26 @@ export interface CateringLine {
   servings: number | null;
   quantity: number;
   unitPriceCents: number;
+  /** Sprint 2.4: a per-person quantity that follows the guest count, the line's status, section and notes. */
+  followsGuests?: boolean;
+  status?: LineStatus;
+  section?: string | null;
+  clientNote?: string | null;
+  kitchenNote?: string | null;
+}
+
+/** Included lines are in the total; optional lines are offered and not in it; internal lines are the kitchen's only. */
+export type LineStatus = "included" | "optional" | "internal";
+
+/** A line as the line editor sends it. A null quantity on a per-person line follows the guest count; a price reprices it. */
+export interface CateringLineWrite {
+  cateringItemId: string;
+  quantity: number | null;
+  unitPriceCents?: number | null;
+  status?: LineStatus;
+  section?: string | null;
+  clientNote?: string | null;
+  kitchenNote?: string | null;
 }
 
 export interface CateringJobSummary {
@@ -121,7 +141,7 @@ export interface CateringEventWrite {
   driverPickupAt: string;
   deliverByAt: string;
   serveEndAt: string;
-  lines: { cateringItemId: string; quantity: number | null }[];
+  lines: CateringLineWrite[];
   deliveryZoneId: string | null;
 }
 

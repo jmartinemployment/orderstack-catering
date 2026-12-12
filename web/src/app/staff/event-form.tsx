@@ -4,6 +4,7 @@ import type { CateringLine } from "@/lib/catering-jobs";
 import type { ClockRules } from "@/lib/clock-rules";
 import { ClockStrip } from "@/app/staff/clock-strip";
 import { CustomerPicker } from "@/app/staff/customer-picker";
+import { LineEditor } from "@/app/staff/line-editor";
 import type { CateringCustomer } from "@/lib/catering-ledger";
 
 export function EventFields({
@@ -17,6 +18,7 @@ export function EventFields({
   clockRules,
   customers,
   defaultCustomerId,
+  taxRatePpm,
 }: {
   items: CateringItem[];
   selected?: CateringLine[];
@@ -46,8 +48,9 @@ export function EventFields({
   /** The business's Geek-Accounting customers to choose from (P2.3); absent when it has not connected Geek-Accounting. */
   customers?: CateringCustomer[] | null;
   defaultCustomerId?: string | null;
+  /** The location's tax rate, for the line editor's footer (Sprint 2.4). */
+  taxRatePpm?: number | null;
 }) {
-  const chosen = new Map((selected ?? []).map((line) => [line.cateringItemId, line]));
   return (
     <>
       {eventOnly || !showPeople ? null : (
@@ -137,32 +140,7 @@ export function EventFields({
         </>
       )}
       {eventOnly ? null : (
-        <fieldset className="grid gap-2">
-          <legend className="text-sm font-medium">Menu</legend>
-          <p className="text-sm text-zinc-500">Per-person quantities follow the guest count. A fixed item keeps the quantity you type and the menu price at save.</p>
-          {/* Inactive items are not offered (Sprint 2.3), except on a line that already has one. */}
-          {items.filter((item) => item.active !== false || chosen.has(item.id)).map((item) => {
-            const existing = chosen.get(item.id);
-            return (
-              <label key={item.id} className="flex items-center justify-between gap-3 text-sm">
-                <span>
-                  {item.name} · {item.pricingMode === "per_person" ? `per person, serves ${item.servings}` : "fixed"} · ${dollars(item.unitPriceCents)}
-                </span>
-                {item.pricingMode === "per_person" ? (
-                  <input type="checkbox" name={`per-${item.id}`} defaultChecked={existing !== undefined} />
-                ) : (
-                  <input
-                    name={`fixed-${item.id}`}
-                    inputMode="numeric"
-                    placeholder="Qty"
-                    defaultValue={existing?.quantity ?? ""}
-                    className="h-10 w-20 rounded border border-black/10 px-2 dark:border-white/15"
-                  />
-                )}
-              </label>
-            );
-          })}
-        </fieldset>
+        <LineEditor items={items} selected={selected} initialGuests={defaults?.guestCount ?? 1} zones={zones} taxRatePpm={taxRatePpm} />
       )}
     </>
   );

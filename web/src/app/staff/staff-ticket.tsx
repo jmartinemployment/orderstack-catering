@@ -1,27 +1,57 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { dollars } from "@/lib/catering-api";
+import type { CateringLine } from "@/lib/catering-jobs";
 
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C83803]";
 
-export function MenuLines({
-  lines,
-}: {
-  lines: { id: string; quantity: number; name: string; detail: string; amount: string }[];
-}) {
+type MenuRow = { id: string; quantity: string; name: string; detail: string; amount: string; section: string | null; notes: string[] };
+
+/** Saved lines as the job and quote sheets show them (Sprint 2.4): a starred quantity follows guests; optional lines are not in the total. */
+export function menuRows(lines: CateringLine[]): MenuRow[] {
+  return lines.map((line) => {
+    const follows = line.followsGuests ?? line.pricingMode === "per_person";
+    const status = line.status ?? "included";
+    return {
+      id: line.id,
+      quantity: `${line.quantity}${line.pricingMode === "per_person" && follows ? "*" : ""}`,
+      name: line.name,
+      detail: [
+        line.pricingMode === "per_person" ? `Per person, serves ${line.servings ?? 1}` : "Fixed",
+        `$${dollars(line.unitPriceCents)} each`,
+        status === "optional" ? "optional" : status === "internal" ? "internal, kitchen only" : null,
+      ].filter(Boolean).join(", "),
+      amount: status === "included" ? `$${dollars(Math.round(line.quantity * line.unitPriceCents))}` : "not in total",
+      section: line.section ?? null,
+      notes: [line.clientNote ? `Client: ${line.clientNote}` : null, line.kitchenNote ? `Kitchen: ${line.kitchenNote}` : null].filter((n): n is string => !!n),
+    };
+  });
+}
+
+export function MenuLines({ lines }: { lines: MenuRow[] }) {
   if (lines.length === 0) return <p>Nothing is on the menu yet.</p>;
+  const sections = [...new Set(lines.map((line) => line.section))];
   return (
-    <ul className="border-t border-black/10">
-      {lines.map((line) => (
-        <li key={line.id} className="flex gap-4 border-b border-black/10 py-3">
-          <span className="w-12 shrink-0 font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{line.quantity}</span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-semibold text-[#0B162A]">{line.name}</span>
-            <span className="mt-1 block text-sm">{line.detail}</span>
-          </span>
-          <span className="shrink-0 font-semibold text-[#0B162A]">{line.amount}</span>
-        </li>
+    <div className="flex flex-col gap-3">
+      {sections.map((section) => (
+        <div key={section ?? "(none)"}>
+          {section ? <p className="pb-1 text-sm font-bold uppercase tracking-wide">{section}</p> : null}
+          <ul className="border-t border-black/10">
+            {lines.filter((line) => line.section === section).map((line) => (
+              <li key={line.id} className="flex gap-4 border-b border-black/10 py-3">
+                <span className="w-12 shrink-0 font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{line.quantity}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-[#0B162A]">{line.name}</span>
+                  <span className="mt-1 block text-sm">{line.detail}</span>
+                  {line.notes.map((note) => <span key={note} className="block text-sm">└ {note}</span>)}
+                </span>
+                <span className="shrink-0 font-semibold text-[#0B162A]">{line.amount}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       ))}
-    </ul>
+    </div>
   );
 }
 

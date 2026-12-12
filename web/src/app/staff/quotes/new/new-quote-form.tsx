@@ -54,6 +54,7 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
         <p className="text-sm">This quote stays a lead. Sending or confirming it needs Geek-Accounting, where it becomes a customer.</p>
       )}
       <EventFields
+        taxRatePpm={location.taxRatePpm}
         items={items.value}
         includeContactSource
         selected={selected}

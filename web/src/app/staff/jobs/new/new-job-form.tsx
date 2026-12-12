@@ -58,6 +58,7 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<{ not
       <p className="text-sm">{location.taxRatePpm == null ? "No tax rate is set for this location." : `Location tax ${formatTaxPercent(location.taxRatePpm)}%.`}</p>
       {!zones.ok ? <p role="alert">GeekAPI refused the zones ({zones.status}): {zones.detail}</p> : null}
       <EventFields
+        taxRatePpm={location.taxRatePpm}
         items={items.value}
         zones={zones.ok ? zones.value : []}
         clockRules={clockRulesFor(location, zones.ok ? zones.value : [])}

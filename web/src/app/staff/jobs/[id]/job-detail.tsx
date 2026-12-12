@@ -10,8 +10,7 @@ import { locationZones, toLocalInput } from "@/lib/local-time";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { readSession } from "@/lib/session";
 import { dayKey, dayLabel, jobStatus, statusTone, when, who, words } from "@/app/staff/staff-format";
-import { LedgerRows, MenuLines, SheetHeading } from "@/app/staff/staff-ticket";
-import type { CateringLine } from "@/lib/catering-jobs";
+import { LedgerRows, MenuLines, menuRows, SheetHeading } from "@/app/staff/staff-ticket";
 
 // Delivered and Completed are set by the system (1.3), so they are not offered; a job already in one keeps it listed.
 const statuses = ["draft", "confirmed", "in_production", "out_for_delivery", "cancelled"];
@@ -27,16 +26,6 @@ function paymentState(payment: CateringPayment, booksConnected: boolean): string
     return `Customer advance in Geek-Accounting; $${dollars(payment.accountGoUnappliedCents)} is applied once the invoice is issued`;
   }
   return "In Geek-Accounting, applied to the invoice";
-}
-
-function menuRows(lines: CateringLine[]) {
-  return lines.map((line) => ({
-    id: line.id,
-    quantity: line.quantity,
-    name: line.name,
-    detail: `${line.pricingMode === "per_person" ? "Per person" : "Fixed"}, $${dollars(line.unitPriceCents)} each`,
-    amount: `$${dollars(Math.round(line.quantity * line.unitPriceCents))}`,
-  }));
 }
 
 export async function JobDetail({
