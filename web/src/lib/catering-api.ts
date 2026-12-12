@@ -442,6 +442,17 @@ export interface AccountingStatus {
   defaultTaxId: string | null;
   /** Geek-Accounting sends this business its changes as they happen (P2.2). */
   eventsOn: boolean;
+  /** Accounts and contacts from before customers lived in Geek-Accounting, still to be brought over (P2.3). */
+  earlierCustomers?: number;
+}
+
+/** What staff see when a customer, an order or a proposal needs Geek-Accounting and the business has not connected it (P2.3). */
+export const CONNECT_FIRST = "Connect Geek-Accounting in Settings first.";
+
+export async function importEarlierCustomers(accessToken: string): Promise<CateringResult<AccountingStatus>> {
+  const response = await geekApi("/api/catering/business/accounting/earlier-customers", accessToken, { method: "POST" });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as AccountingStatus };
 }
 
 export async function subscribeAccountingEvents(accessToken: string): Promise<CateringResult<AccountingStatus>> {

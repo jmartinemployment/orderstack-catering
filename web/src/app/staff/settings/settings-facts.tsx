@@ -6,6 +6,7 @@ import {
   removeZone,
   saveAccountingTax,
   subscribeAccountingEventsAction,
+  importEarlierCustomersAction,
   saveBusinessName,
   saveClocks,
   saveFileRetention,
@@ -90,6 +91,15 @@ export async function SettingsFacts({
                   <button type="submit" className="font-semibold text-[#0B162A]">Turn on updates</button>
                 </form>
               )}
+              {accounting.value.earlierCustomers ? (
+                <form action={importEarlierCustomersAction} className="flex w-full flex-wrap items-center gap-3">
+                  <p className="text-sm">
+                    {accounting.value.earlierCustomers} earlier {accounting.value.earlierCustomers === 1 ? "customer is" : "customers are"} not in
+                    Geek-Accounting yet.
+                  </p>
+                  <button type="submit" className="font-semibold text-[#0B162A]">Bring them over</button>
+                </form>
+              ) : null}
               {taxes && !taxes.ok ? <p role="alert" className="w-full">Geek-Accounting refused the tax list ({taxes.status}): {taxes.detail}</p> : null}
               {taxes && taxes.ok ? (
                 <form action={saveAccountingTax} className="flex w-full flex-wrap items-end gap-3">

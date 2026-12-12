@@ -47,6 +47,8 @@ export interface GuestBusiness {
   businessId: string;
   brand: TenantBrand;
   locations: { id: string; name: string; timeZone: string | null; quoteReplyTime?: string | null }[];
+  /** False while the business cannot take online orders yet (P2.3); /quote is always open. Absent means open. */
+  orderingOpen?: boolean;
 }
 
 /**

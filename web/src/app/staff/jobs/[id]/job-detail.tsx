@@ -71,11 +71,12 @@ export async function JobDetail({
         <p className="p-3"><span className="block font-[var(--font-sora)] text-2xl font-black leading-none text-[#0B162A]">{when(row.serveEndAt, zone, day)}</span><span className="mt-1 block text-sm">Serve ends</span></p>
       </div>
       {row.dietaryNotes ? <p>{row.dietaryNotes}</p> : null}
-      {row.accountId ? (
+      {row.customerId ? (
         <p>
-          <Link href={`/accounts/${row.accountId}`} className="font-semibold text-[#0B162A] no-underline">
-            {row.accountName || "Account"}
+          <Link href={`/accounts/${row.customerId}`} className="font-semibold text-[#0B162A] no-underline">
+            {row.accountName || "Customer"}
           </Link>
+          {row.contactName && row.contactName !== row.accountName ? <span className="ml-2 text-sm">{row.contactName}</span> : null}
         </p>
       ) : null}
       <section className="flex flex-col gap-4">
@@ -160,8 +161,8 @@ export async function JobDetail({
             )}
             {!books.value.connected ? (
               <p className="text-sm">Geek-Accounting is not set up yet, so nothing can be sent.</p>
-            ) : !row.accountId ? (
-              <p className="text-sm">This job has no account to bill.</p>
+            ) : !row.customerId ? (
+              <p className="text-sm">This job has no customer to bill.</p>
             ) : row.status === "cancelled" ? (
               <p className="text-sm">A cancelled job is not invoiced.</p>
             ) : sentThisRevision ? (

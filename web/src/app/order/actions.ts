@@ -65,6 +65,8 @@ export async function placeGuestOrder(_previous: GuestOrderState, form: FormData
     dietaryNotes: null,
   });
   // A 503 that starts "The order is saved" means the order is in and only its kitchen PDF waits; the guest is done either way.
+  // 412: the business cannot take online orders yet (it has not connected its books, P2.3); the guest is offered /quote instead.
+  if (!saved.ok && saved.status === 412) return refuse(NOT_OPEN);
   if (!saved.ok && !saved.detail.startsWith("The order is saved")) return saved.status === 400 ? refuse(saved.detail) : refuse(TRY_AGAIN);
   return { error: null, placed: true };
 }

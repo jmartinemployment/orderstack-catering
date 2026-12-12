@@ -2,46 +2,94 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { linkAccountToBooks, updateAccount } from "@/lib/catering-ledger";
+import { CONNECT_FIRST } from "@/lib/catering-api";
+import { saveCustomer, saveCustomerContact, saveCustomerSettings } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 
-function notice(id: string, message: string): never {
-  redirect(`/accounts/${id}?notice=${encodeURIComponent(message.slice(0, 300))}`);
+/** A Geek-Accounting customer id (cus_...). Customers live there (P2.3); catering never makes up an id. */
+const CUSTOMER_ID = /^cus_[A-Za-z0-9_-]{1,80}$/;
+const CONTACT_ID = /^cont_[A-Za-z0-9_-]{1,80}$/;
+
+function notice(path: string, message: string): never {
+  redirect(`${path}${path.includes("?") ? "&" : "?"}notice=${encodeURIComponent(message.slice(0, 300))}`);
 }
 
-function cents(raw: string): number | null {
-  if (raw === "") return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return null;
-  const [dollars, fraction = ""] = raw.split(".");
-  return Number(dollars) * 100 + Number(fraction.padEnd(2, "0"));
+function refused(path: string, what: string, status: number, detail: string): never {
+  notice(path, status === 412 ? CONNECT_FIRST : `GeekAPI refused ${what} (${status}): ${detail}`);
 }
 
-export async function saveAccount(form: FormData) {
-  const id = String(form.get("id") ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect("/accounts?notice=That%20account%20is%20missing.");
+function text(form: FormData, name: string): string | null {
+  return String(form.get(name) ?? "").trim() || null;
+}
+
+async function accessToken(path: string): Promise<string> {
   const session = await readSession(await cookies());
-  if (!session) notice(id, "The staff session is missing. Sign in again.");
-  const limit = cents(String(form.get("creditLimit") ?? "").trim());
-  if (String(form.get("creditLimit") ?? "").trim() !== "" && limit === null) notice(id, "The credit limit is not an amount.");
-  const expires = String(form.get("taxCertificateExpiresOn") ?? "").trim();
-  if (expires !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(expires)) notice(id, "The certificate expiry is not a date.");
-  const saved = await updateAccount(session.accessToken, id, {
-    terms: String(form.get("terms") ?? "").trim() || null,
-    creditLimitCents: limit,
+  if (!session) notice(path, "The staff session is missing. Sign in again.");
+  return session.accessToken;
+}
+
+function customerPath(form: FormData): { id: string; path: string } {
+  const id = String(form.get("id") ?? "");
+  if (!CUSTOMER_ID.test(id)) redirect("/accounts?notice=That%20customer%20is%20missing.");
+  return { id, path: `/accounts/${id}` };
+}
+
+/** A new customer, created in the business's Geek-Accounting workspace. */
+export async function createCustomer(form: FormData) {
+  const name = text(form, "name");
+  if (!name) notice("/accounts", "Enter the customer's name.");
+  const token = await accessToken("/accounts");
+  const saved = await saveCustomer(token, null, { name, email: text(form, "email"), phone: text(form, "phone") });
+  if (!saved.ok) refused("/accounts", "the customer", saved.status, saved.detail);
+  notice(`/accounts/${saved.value.id}`, `${saved.value.name} is a customer in Geek-Accounting.`);
+}
+
+/** Name, email and phone: Geek-Accounting's, so the change is sent there. */
+export async function saveCustomerDetails(form: FormData) {
+  const { id, path } = customerPath(form);
+  const name = text(form, "name");
+  if (!name) notice(path, "Enter the customer's name.");
+  const token = await accessToken(path);
+  const saved = await saveCustomer(token, id, { name, email: text(form, "email"), phone: text(form, "phone") });
+  if (!saved.ok) refused(path, "the customer", saved.status, saved.detail);
+  notice(path, "Saved in Geek-Accounting.");
+}
+
+/** What catering alone keeps about the customer. */
+export async function saveSettings(form: FormData) {
+  const { id, path } = customerPath(form);
+  const expires = text(form, "taxCertificateExpiresOn");
+  if (expires && !/^\d{4}-\d{2}-\d{2}$/.test(expires)) notice(path, "The certificate expiry is not a date.");
+  const token = await accessToken(path);
+  const saved = await saveCustomerSettings(token, id, {
     taxExempt: form.get("taxExempt") === "on",
-    taxCertificate: String(form.get("taxCertificate") ?? "").trim() || null,
-    taxCertificateExpiresOn: expires || null,
+    taxCertificate: text(form, "taxCertificate"),
+    taxCertificateExpiresOn: expires,
+    poRequired: form.get("poRequired") === "on",
+    costCenterRequired: form.get("costCenterRequired") === "on",
+    payLater: form.get("payLater") === "on",
+    defaultDeliveryNotes: text(form, "defaultDeliveryNotes"),
   });
-  if (!saved.ok) notice(id, `GeekAPI refused the account (${saved.status}): ${saved.detail}`);
-  notice(id, "The account terms are saved. A job revision was not changed.");
+  if (!saved.ok) refused(path, "the settings", saved.status, saved.detail);
+  notice(path, "The customer's catering settings are saved. A job revision was not changed.");
 }
 
-export async function linkToBooks(form: FormData) {
-  const id = String(form.get("id") ?? "");
-  if (!/^[0-9a-f-]{36}$/i.test(id)) redirect("/accounts?notice=That%20account%20is%20missing.");
-  const session = await readSession(await cookies());
-  if (!session) notice(id, "The staff session is missing. Sign in again.");
-  const linked = await linkAccountToBooks(session.accessToken, id);
-  if (!linked.ok) notice(id, `Geek-Accounting did not take the customer (${linked.status}): ${linked.detail}`);
-  notice(id, `This account bills to Geek-Accounting customer ${linked.value.accountGoCustomerId ?? ""}.`.trim());
+/** Adds a contact (no contactId) or changes one, in Geek-Accounting. */
+export async function saveContact(form: FormData) {
+  const { id, path } = customerPath(form);
+  const contactId = text(form, "contactId");
+  if (contactId && !CONTACT_ID.test(contactId)) notice(path, "That contact is missing.");
+  const name = text(form, "name");
+  if (!name) notice(path, "Enter the contact's name.");
+  const token = await accessToken(path);
+  const saved = await saveCustomerContact(token, id, {
+    id: contactId,
+    name,
+    email: text(form, "email"),
+    phone: text(form, "phone"),
+    isPrimary: form.get("isPrimary") === "on",
+    isBillTo: form.get("isBillTo") === "on",
+  });
+  if (!saved.ok) refused(path, "the contact", saved.status, saved.detail);
+  notice(path, contactId ? "The contact is saved in Geek-Accounting." : `${name} is added in Geek-Accounting.`);
 }

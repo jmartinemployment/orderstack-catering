@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AccountDetail } from "@/app/staff/accounts/[id]/account-detail";
+import { LiveUpdates } from "@/app/staff/live-updates";
 import { StaffPage } from "@/app/staff/staff-page";
 
 export default function AccountPage({
@@ -10,8 +11,9 @@ export default function AccountPage({
   searchParams: Promise<{ notice?: string | string[] }>;
 }) {
   return (
-    <StaffPage title="Account">
-      <Suspense fallback={<p className="text-base">Loading the account…</p>}>
+    <StaffPage title="Customer">
+      <LiveUpdates />
+      <Suspense fallback={<p className="text-base">Loading the customer…</p>}>
         <AccountDetail params={params} searchParams={searchParams} />
       </Suspense>
     </StaffPage>

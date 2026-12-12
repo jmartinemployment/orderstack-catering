@@ -2,21 +2,40 @@ import "server-only";
 import { businessHeader } from "@/lib/active-business";
 import { oauthConfig } from "@/lib/env";
 import type { CateringResult } from "@/lib/catering-api";
-import { sampleAccount, sampleAccounts, sampleJobDocuments, sampleMoney, sampleProposalDocuments } from "@/lib/sample-book";
+import { sampleCustomer, sampleCustomers, sampleJobDocuments, sampleMoney, sampleProposalDocuments } from "@/lib/sample-book";
 import { sampleOn } from "@/lib/sample-mode";
 
-export interface CateringAccount {
-  id: string;
-  locationId: string;
-  name: string;
-  billingEmail: string | null;
-  terms: string | null;
-  creditLimitCents: number | null;
+/** What catering alone keeps about a Geek-Accounting customer (P2.3). */
+export interface CateringCustomerSettings {
   taxExempt: boolean;
   taxCertificate: string | null;
   taxCertificateExpiresOn: string | null;
-  /** The Geek-Accounting customer this account bills to (cus_...). Absent until it is created there. */
-  accountGoCustomerId?: string | null;
+  poRequired: boolean;
+  costCenterRequired: boolean;
+  payLater: boolean;
+  defaultDeliveryNotes: string | null;
+}
+
+export interface CateringCustomerContact {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  isPrimary: boolean;
+  isBillTo: boolean;
+}
+
+/** A Geek-Accounting customer (cus_...): name, terms and contacts from Geek-Accounting, settings from catering. */
+export interface CateringCustomer {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  terms: string | null;
+  creditLimitCents: number | null;
+  archived: boolean;
+  settings: CateringCustomerSettings;
+  contacts: CateringCustomerContact[];
 }
 
 /** An invoice GeekAPI created in Geek-Accounting for one job revision. */
@@ -89,27 +108,54 @@ async function call<T>(path: string, accessToken: string, init?: RequestInit): P
   return { ok: true, value: JSON.parse(text) as T };
 }
 
-export async function listAccounts(accessToken: string) {
-  if (await sampleOn()) return { ok: true as const, value: sampleAccounts() };
-  return call<CateringAccount[]>("/api/catering/accounts", accessToken);
+export async function listCustomers(accessToken: string, search?: string) {
+  if (await sampleOn()) return { ok: true as const, value: sampleCustomers(search) };
+  const query = search?.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+  return call<CateringCustomer[]>(`/api/catering/customers${query}`, accessToken);
 }
 
-export async function getAccount(accessToken: string, id: string) {
-  if (await sampleOn()) return sampleAccount(id);
-  return call<CateringAccount>(`/api/catering/accounts/${id}`, accessToken);
+/** Whether this business can create customers and take orders yet: it has connected Geek-Accounting (P2.3). The demo always can. */
+export async function customersConnected(accessToken: string): Promise<CateringResult<boolean>> {
+  if (await sampleOn()) return { ok: true, value: true };
+  const answer = await call<{ connected: boolean }>("/api/catering/customers-connection", accessToken);
+  return answer.ok ? { ok: true, value: answer.value.connected } : answer;
 }
 
-export function updateAccount(accessToken: string, id: string, body: {
-  terms: string | null;
-  creditLimitCents: number | null;
-  taxExempt: boolean;
-  taxCertificate: string | null;
-  taxCertificateExpiresOn: string | null;
-}) {
-  return call<CateringAccount>(`/api/catering/accounts/${id}`, accessToken, {
-    method: "PUT",
+export async function getCustomer(accessToken: string, id: string) {
+  if (await sampleOn()) return sampleCustomer(id);
+  return call<CateringCustomer>(`/api/catering/customers/${encodeURIComponent(id)}`, accessToken);
+}
+
+/** Creates (no id) or changes a customer in Geek-Accounting. */
+export function saveCustomer(accessToken: string, id: string | null, body: { name: string; email: string | null; phone: string | null }) {
+  return call<CateringCustomer>(id ? `/api/catering/customers/${encodeURIComponent(id)}` : "/api/catering/customers", accessToken, {
+    method: id ? "PUT" : "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+  });
+}
+
+export function saveCustomerSettings(accessToken: string, id: string, settings: CateringCustomerSettings) {
+  return call<CateringCustomer>(`/api/catering/customers/${encodeURIComponent(id)}/settings`, accessToken, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(settings),
+  });
+}
+
+/** Adds (no id) or changes one of the customer's contacts in Geek-Accounting. */
+export function saveCustomerContact(accessToken: string, customerId: string, contact: {
+  id: string | null;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  isPrimary: boolean;
+  isBillTo: boolean;
+}) {
+  return call<CateringCustomer>(`/api/catering/customers/${encodeURIComponent(customerId)}/contacts`, accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(contact),
   });
 }
 
@@ -141,11 +187,6 @@ export async function jobDocuments(accessToken: string, id: string) {
     return { ok: true as const, value: sampleJobDocuments(id) };
   }
   return call<CateringDocumentInfo[]>(`/api/catering/jobs/${id}/documents`, accessToken);
-}
-
-/** Creates the account's customer in Geek-Accounting, or answers the one it already has. */
-export function linkAccountToBooks(accessToken: string, id: string) {
-  return call<CateringAccount>(`/api/catering/accounts/${id}/books`, accessToken, { method: "POST" });
 }
 
 export async function jobBooks(accessToken: string, id: string) {

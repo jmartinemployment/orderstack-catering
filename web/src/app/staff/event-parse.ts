@@ -35,6 +35,11 @@ export function parseEvent(
     }
   }
   if (requireLines && lines.length === 0) return { ok: false, detail: "Choose at least one menu item." };
+  // A Geek-Accounting customer and contact chosen from the list (P2.3); empty means a new one from the fields below.
+  const customerId = String(form.get("customerId") ?? "").trim();
+  if (customerId && !/^cus_[A-Za-z0-9_-]{1,80}$/.test(customerId)) return { ok: false, detail: "That customer is not a customer." };
+  const contactId = String(form.get("contactId") ?? "").trim();
+  if (contactId && !/^cont_[A-Za-z0-9_-]{1,80}$/.test(contactId)) return { ok: false, detail: "That contact is not a contact." };
   const zoneRaw = String(form.get("deliveryZoneId") ?? "").trim();
   if (zoneRaw && !/^[0-9a-f-]{36}$/i.test(zoneRaw)) return { ok: false, detail: "That delivery zone is not a zone." };
   const blank = (name: string) => {
@@ -45,6 +50,8 @@ export function parseEvent(
     ok: true,
     value: {
       locationId,
+      customerId: customerId || null,
+      contactId: customerId ? contactId || null : null,
       accountName: blank("accountName"),
       contactName: blank("contactName"),
       contactEmail: blank("contactEmail"),

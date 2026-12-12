@@ -31,7 +31,9 @@ export interface CateringJobSummary {
 }
 
 export interface CateringJob extends CateringJobSummary {
-  accountId: string | null;
+  /** The job's Geek-Accounting customer (cus_...) and contact (cont_...), P2.3. */
+  customerId: string | null;
+  contactId: string | null;
   locationId: string;
   dietaryNotes: string | null;
   kitchenReadyAt: string;
@@ -77,6 +79,11 @@ export interface CateringQuote {
   source: string | null;
   notes: string | null;
   request?: CateringQuoteRequest | null;
+  /** The quote's Geek-Accounting customer and contact; null while it is still a lead (P2.3). */
+  customerId?: string | null;
+  contactId?: string | null;
+  /** What the person asking gave, kept only until the customer is created in Geek-Accounting. */
+  requester?: { name: string | null; email: string | null; phone: string | null; company: string | null } | null;
   /** A short quote request's draft leaves what the guest did not say null until staff fill it in (1.5). */
   current: {
     id: string;
@@ -97,6 +104,9 @@ export interface CateringQuote {
 
 export interface CateringEventWrite {
   locationId: string;
+  /** An existing Geek-Accounting customer and contact; when absent, accountName and the contact fields describe a new one. */
+  customerId?: string | null;
+  contactId?: string | null;
   accountName: string | null;
   contactName: string | null;
   contactEmail: string | null;
@@ -164,7 +174,7 @@ export function updateJob(
   accessToken: string,
   id: string,
   version: number,
-  body: Omit<CateringEventWrite, "locationId" | "accountName" | "contactName" | "contactEmail" | "contactPhone" | "source" | "notes" | "lines" | "deliveryZoneId"> & { status: string },
+  body: Omit<CateringEventWrite, "locationId" | "customerId" | "contactId" | "accountName" | "contactName" | "contactEmail" | "contactPhone" | "source" | "notes" | "lines" | "deliveryZoneId"> & { status: string },
 ) {
   return call<CateringJob>(accessToken, `/api/catering/jobs/${id}`, {
     method: "PUT",

@@ -3,6 +3,8 @@ import { dollars, SERVICE_STYLES as styles } from "@/lib/catering-api";
 import type { CateringLine } from "@/lib/catering-jobs";
 import type { ClockRules } from "@/lib/clock-rules";
 import { ClockStrip } from "@/app/staff/clock-strip";
+import { CustomerPicker } from "@/app/staff/customer-picker";
+import type { CateringCustomer } from "@/lib/catering-ledger";
 
 export function EventFields({
   items,
@@ -13,6 +15,8 @@ export function EventFields({
   showPeople = true,
   zones,
   clockRules,
+  customers,
+  defaultCustomerId,
 }: {
   items: CateringItem[];
   selected?: CateringLine[];
@@ -39,19 +43,23 @@ export function EventFields({
   zones?: CateringDeliveryZone[];
   /** When given (the job form and /jobs/new, 1.2), the clocks are a strip that derives three of them from deliver-by. */
   clockRules?: ClockRules | null;
+  /** The business's Geek-Accounting customers to choose from (P2.3); absent when it has not connected Geek-Accounting. */
+  customers?: CateringCustomer[] | null;
+  defaultCustomerId?: string | null;
 }) {
   const chosen = new Map((selected ?? []).map((line) => [line.cateringItemId, line]));
   return (
     <>
       {eventOnly || !showPeople ? null : (
         <>
+      {customers ? <CustomerPicker customers={customers} defaultCustomerId={defaultCustomerId} /> : null}
       <label className="grid gap-1 text-sm">
-        Account name
+        {customers ? "New customer: company (leave empty for a person)" : "Company"}
         <input name="accountName" defaultValue={defaults?.accountName ?? ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
       </label>
       <label className="grid gap-1 text-sm">
         Contact name
-        <input name="contactName" defaultValue={defaults?.contactName ?? ""} required={includeContactSource} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
+        <input name="contactName" defaultValue={defaults?.contactName ?? ""} required={includeContactSource && !customers} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
       </label>
       <label className="grid gap-1 text-sm">
         Contact email

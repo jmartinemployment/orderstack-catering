@@ -27,7 +27,7 @@ export async function createDraftQuote(form: FormData) {
   if (!items.ok) notice("/quotes/new", `GeekAPI refused the menu (${items.status}): ${items.detail}`);
   const parsed = parseEvent(form, items.value, location.id, location.timeZone);
   if (!parsed.ok) notice("/quotes/new", parsed.detail);
-  if (!parsed.value.contactName) notice("/quotes/new", "A contact name is required.");
+  if (!parsed.value.customerId && !parsed.value.contactName) notice("/quotes/new", "Choose the customer, or enter a contact name.");
   const saved = await createQuote(accessToken, parsed.value);
   if (!saved.ok) notice("/quotes/new", `GeekAPI refused the quote (${saved.status}): ${saved.detail}`);
   redirect(`/quotes/${saved.value.id}`);

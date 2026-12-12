@@ -17,7 +17,7 @@ const groups = [
     links: [
       { href: "/jobs", label: "Jobs" },
       { href: "/quotes", label: "Quotes" },
-      { href: "/accounts", label: "Accounts" },
+      { href: "/accounts", label: "Customers" },
     ],
   },
   {

@@ -17,6 +17,7 @@ import {
   setAccountingTax,
   startAccountingConnect,
   subscribeAccountingEvents,
+  importEarlierCustomers,
   startLogoUpload,
   updateBusinessSettings,
   updateLocation,
@@ -168,6 +169,13 @@ export async function saveAccountingTax(form: FormData) {
   const saved = await setAccountingTax(await accessToken(), taxId);
   if (!saved.ok) notice(`Geek-Accounting refused the tax (${saved.status}): ${saved.detail}`);
   notice(taxId ? "Saved the Geek-Accounting tax for taxed jobs." : "Cleared the Geek-Accounting tax. Taxed jobs cannot be invoiced until one is chosen.");
+}
+
+/** Brings over earlier accounts and contacts that connecting did not finish (P2.3). */
+export async function importEarlierCustomersAction() {
+  const done = await importEarlierCustomers(await accessToken());
+  if (!done.ok) notice(`Geek-Accounting did not take every earlier customer (${done.status}): ${done.detail}`);
+  notice("Every earlier customer is now in Geek-Accounting, with its jobs.");
 }
 
 /** Turns on Geek-Accounting's events for a business connected before events were set up (P2.2). */

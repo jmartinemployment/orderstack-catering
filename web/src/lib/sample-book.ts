@@ -1,6 +1,6 @@
 import type { CateringDeliveryZone, CateringItem, CateringLocation } from "@/lib/catering-api";
 import type { CateringJob, CateringLine, CateringQuote, CateringQuoteSummary } from "@/lib/catering-jobs";
-import type { CateringAccount, CateringDocumentInfo, CateringJobMoney } from "@/lib/catering-ledger";
+import type { CateringCustomer, CateringDocumentInfo, CateringJobMoney } from "@/lib/catering-ledger";
 import type { CateringDriverStop, CateringKitchenStop, CateringKitchenTask, CateringRecipe, CateringStation } from "@/lib/catering-production";
 import { fromLocalInput, localDay, todayIn } from "@/lib/local-time";
 
@@ -61,11 +61,47 @@ const items: CateringItem[] = menuCards.map((item) => ({
   version: 1,
 }));
 
-const accounts: CateringAccount[] = [
-  { id: "a1111111-1111-4111-8111-111111111111", locationId: westId, name: "Westchester Dental Group", billingEmail: "office@westchester-dental.example", terms: "Due when the table closes.", creditLimitCents: 250000, taxExempt: false, taxCertificate: "FL-12-44811", taxCertificateExpiresOn: "2027-12-31" },
-  { id: "a2222222-2222-4222-8222-222222222222", locationId: westId, name: "Hammocks Youth Soccer", billingEmail: "team@hammocks-soccer.example", terms: "Paid when the order is placed.", creditLimitCents: 50000, taxExempt: false, taxCertificate: "FL-12-44812", taxCertificateExpiresOn: "2027-06-30" },
-  { id: "a3333333-3333-4333-8333-333333333333", locationId: westId, name: "Bird Road Realty", billingEmail: "events@birdroad-realty.example", terms: "Paid before the driver leaves.", creditLimitCents: 75000, taxExempt: true, taxCertificate: "FL-12-44821", taxCertificateExpiresOn: "2027-12-31" },
-  { id: "a4444444-4444-4444-8444-444444444444", locationId: downtownId, name: "Brickell Law Partners", billingEmail: "events@brickell-law.example", terms: "Due when the table closes.", creditLimitCents: 200000, taxExempt: false, taxCertificate: "FL-12-44831", taxCertificateExpiresOn: "2027-09-30" },
+/** The demo's made-up customers, as Geek-Accounting would hold them (P2.3). Never the Taipa restaurants. */
+function customer(
+  id: string,
+  name: string,
+  email: string,
+  terms: string,
+  contact: { name: string; phone: string },
+  settings: Partial<CateringCustomer["settings"]>,
+): CateringCustomer {
+  return {
+    id,
+    name,
+    email,
+    phone: null,
+    terms,
+    creditLimitCents: null,
+    archived: false,
+    settings: {
+      taxExempt: false,
+      taxCertificate: null,
+      taxCertificateExpiresOn: null,
+      poRequired: false,
+      costCenterRequired: false,
+      payLater: false,
+      defaultDeliveryNotes: null,
+      ...settings,
+    },
+    contacts: [{ id: `${id.replace("cus_", "cont_")}_1`, name: contact.name, email, phone: contact.phone, isPrimary: true, isBillTo: true }],
+  };
+}
+
+const accounts: CateringCustomer[] = [
+  customer("cus_demo_westchester", "Westchester Dental Group", "office@westchester-dental.example", "Due when the table closes.",
+    { name: "Host stand", phone: "305-555-0148" }, { payLater: true, defaultDeliveryNotes: "Front desk, suite 200." }),
+  customer("cus_demo_hammocks", "Hammocks Youth Soccer", "team@hammocks-soccer.example", "Paid when the order is placed.",
+    { name: "Team parent", phone: "305-555-0171" }, {}),
+  customer("cus_demo_birdroad", "Bird Road Realty", "events@birdroad-realty.example", "Paid before the driver leaves.",
+    { name: "Dispatch", phone: "305-555-0194" },
+    { taxExempt: true, taxCertificate: "FL-12-44821", taxCertificateExpiresOn: "2027-12-31", poRequired: true }),
+  customer("cus_demo_brickell_law", "Brickell Law Partners", "events@brickell-law.example", "Due when the table closes.",
+    { name: "Office manager", phone: "305-555-0133" }, { costCenterRequired: true }),
 ];
 
 const zones: CateringDeliveryZone[] = [
@@ -174,13 +210,14 @@ function build(): Built[] {
       quantity: line.quantity,
       unitPriceCents: line.unitPriceCents,
     }));
-    const exempt = account.taxExempt;
+    const exempt = account.settings.taxExempt;
     const taxCents = exempt ? 0 : order.taxCents;
     const due = order.subtotalCents + taxCents + order.deliveryFeeCents;
     const applied = order.paid ? due : 0;
     const job: CateringJob = {
       id: order.id,
-      accountId: account.id,
+      customerId: account.id,
+      contactId: null,
       accountName: account.name,
       contactName: lead,
       channel: "storefront",
@@ -257,13 +294,16 @@ export function sampleMenu(locationId: string): MenuCard[] {
   return menuCards.filter((item) => item.locationId === locationId);
 }
 
-export function sampleAccounts(): CateringAccount[] {
-  return accounts;
+export function sampleCustomers(search?: string): CateringCustomer[] {
+  const term = search?.trim().toLowerCase();
+  if (!term) return accounts;
+  return accounts.filter((row) =>
+    [row.name, row.email, row.phone, ...row.contacts.flatMap((c) => [c.name, c.email, c.phone])].some((value) => value?.toLowerCase().includes(term)));
 }
 
-export function sampleAccount(id: string) {
-  const account = accounts.find((row) => row.id === id);
-  return account ? { ok: true as const, value: account } : missing("That account does not exist.");
+export function sampleCustomer(id: string) {
+  const found = accounts.find((row) => row.id === id);
+  return found ? { ok: true as const, value: found } : missing("That customer is not in Geek-Accounting.");
 }
 
 export function sampleJobList(status?: string, channel?: string) {

@@ -9,6 +9,8 @@ import { addDays } from "@/app/staff/staff-format";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { sampleOn } from "@/lib/sample-mode";
 import { readSession } from "@/lib/session";
+import { StaffNotice } from "@/app/staff/connect-books-notice";
+import { customersConnected, listCustomers } from "@/lib/catering-ledger";
 
 /** A demo default clock: <paramref name="offset"/> days after the location's today, at <paramref name="clock"/> local time. */
 function demoClock(zone: string, offset: number, clock: string): string {
@@ -20,6 +22,9 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
   const notice = typeof params.notice === "string" ? params.notice : null;
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
+  // A quote for someone new is a lead and needs no Geek-Accounting; choosing an existing customer does (P2.3).
+  const connected = await customersConnected(session.accessToken);
+  const customers = connected.ok && connected.value ? await listCustomers(session.accessToken) : null;
   const locations = await listLocations(session.accessToken);
   if (!locations.ok) return <p role="alert">GeekAPI refused the locations ({locations.status}): {locations.detail}</p>;
   if (locations.value.length === 0) return <p role="alert">GeekAPI returned no catering location.</p>;
@@ -43,11 +48,15 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
   return (
     <form action={createDraftQuote} className="grid gap-3">
       <input type="hidden" name="locationId" value={location.id} />
-      {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
+      <StaffNotice notice={notice} />
+      {customers ? null : (
+        <p className="text-sm">This quote stays a lead. Sending or confirming it needs Geek-Accounting, where it becomes a customer.</p>
+      )}
       <EventFields
         items={items.value}
         includeContactSource
         selected={selected}
+        customers={customers?.ok ? customers.value : null}
         defaults={demo ? {
           accountName: "Bird Road Realty",
           contactName: "Dispatch",

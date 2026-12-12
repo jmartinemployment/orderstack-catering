@@ -21,7 +21,7 @@ export const siteNav = [
     label: "Accounts",
     links: [
       { href: "/quotes", label: "Quotes" },
-      { href: "/accounts", label: "Accounts" },
+      { href: "/accounts", label: "Customers" },
       { href: "/settings", label: "Settings" },
     ],
   },

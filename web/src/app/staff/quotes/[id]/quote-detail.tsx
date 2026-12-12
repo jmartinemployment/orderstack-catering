@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StaffNotice } from "@/app/staff/connect-books-notice";
 import { cookies } from "next/headers";
 import { EventFields } from "@/app/staff/event-form";
 import { confirmDraft, reviseDraft, sendDraft } from "@/app/staff/quotes/actions";
@@ -78,6 +79,23 @@ export async function QuoteDetail({
           {row.current.serviceStyle ? words(row.current.serviceStyle) : "style to choose"}, version {row.current.versionNumber}
         </p>
       </div>
+      {row.customerId ? (
+        <p>
+          <Link href={`/accounts/${row.customerId}`} className="font-semibold text-[#0B162A] no-underline">{row.accountName || row.contactName || "Customer"}</Link>
+          {row.contactName && row.contactName !== row.accountName ? <span className="ml-2 text-sm">{row.contactName}</span> : null}
+        </p>
+      ) : row.requester ? (
+        <section className="flex flex-col gap-2">
+          <SheetHeading>Who asked</SheetHeading>
+          <dl className="grid gap-1 text-sm sm:grid-cols-[10rem_1fr]">
+            <dt className="font-semibold">Name</dt><dd>{row.requester.name ?? "Not given"}</dd>
+            {row.requester.company ? <><dt className="font-semibold">Company</dt><dd>{row.requester.company}</dd></> : null}
+            <dt className="font-semibold">Email</dt><dd>{row.requester.email ?? "Not given"}</dd>
+            <dt className="font-semibold">Phone</dt><dd>{row.requester.phone ?? "Not given"}</dd>
+          </dl>
+          <p className="text-sm">A lead. Sending the proposal or confirming the quote makes them a customer in Geek-Accounting.</p>
+        </section>
+      ) : null}
       {row.request ? (
         <section className="flex flex-col gap-2">
           <SheetHeading>What the guest asked for</SheetHeading>
@@ -119,7 +137,7 @@ export async function QuoteDetail({
   if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
   return (
     <div className="flex flex-col gap-8">
-      {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
+      <StaffNotice notice={notice} />
       {link ? <p className="text-sm">The guest link is <span className="font-mono">/p/{link}</span> on the restaurant site. Sending again revokes it.</p> : null}
       {face}
       <Papers papers={papers} />

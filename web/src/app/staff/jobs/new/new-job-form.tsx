@@ -8,6 +8,8 @@ import { todayIn } from "@/lib/local-time";
 import { addDays } from "@/app/staff/staff-format";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { sampleOn } from "@/lib/sample-mode";
+import { ConnectBooksLink, StaffNotice } from "@/app/staff/connect-books-notice";
+import { customersConnected, listCustomers } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 
 /** A demo default clock: <paramref name="offset"/> days after the location's today, at <paramref name="clock"/> local time. */
@@ -20,6 +22,12 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<{ not
   const notice = typeof params.notice === "string" ? params.notice : null;
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
+  // Every order is for a customer in the business's Geek-Accounting workspace (P2.3).
+  const connected = await customersConnected(session.accessToken);
+  if (!connected.ok) return <p role="alert">GeekAPI refused the customer check ({connected.status}): {connected.detail}</p>;
+  if (!connected.value) return <p role="status"><ConnectBooksLink /></p>;
+  const customers = await listCustomers(session.accessToken);
+  if (!customers.ok) return <p role="alert">GeekAPI refused the customers ({customers.status}): {customers.detail}</p>;
   const locations = await listLocations(session.accessToken);
   if (!locations.ok) return <p role="alert">GeekAPI refused the locations ({locations.status}): {locations.detail}</p>;
   if (locations.value.length === 0) return <p role="alert">GeekAPI returned no catering location.</p>;
@@ -45,7 +53,7 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<{ not
   return (
     <form action={createPhoneJob} className="grid gap-3">
       <input type="hidden" name="locationId" value={location.id} />
-      {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
+      <StaffNotice notice={notice} />
       <p className="text-sm">{location.taxRatePpm == null ? "No tax rate is set for this location." : `Location tax ${formatTaxPercent(location.taxRatePpm)}%.`}</p>
       {!zones.ok ? <p role="alert">GeekAPI refused the zones ({zones.status}): {zones.detail}</p> : null}
       <EventFields
@@ -53,6 +61,8 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<{ not
         zones={zones.ok ? zones.value : []}
         clockRules={clockRulesFor(location, zones.ok ? zones.value : [])}
         selected={selected}
+        customers={customers.value}
+        defaultCustomerId={demo ? customers.value[0]?.id : undefined}
         defaults={demo ? {
           accountName: "Westchester Dental Group",
           contactName: "Host stand",
