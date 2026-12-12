@@ -9,10 +9,11 @@ import { getJob } from "@/lib/catering-jobs";
 import { locationZones, toLocalInput } from "@/lib/local-time";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { readSession } from "@/lib/session";
-import { dayKey, dayLabel, statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
+import { dayKey, dayLabel, jobStatus, statusTone, when, who, words } from "@/app/staff/staff-format";
 import { LedgerRows, MenuLines, SheetHeading } from "@/app/staff/staff-ticket";
 import type { CateringLine } from "@/lib/catering-jobs";
 
+// Delivered and Completed are set by the system (1.3), so they are not offered; a job already in one keeps it listed.
 const statuses = ["draft", "confirmed", "in_production", "out_for_delivery", "cancelled"];
 
 function menuRows(lines: CateringLine[]) {
@@ -60,7 +61,7 @@ export async function JobDetail({
       {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
       <div className={`border-l-4 pl-4 ${statusTone[row.status] ?? "border-black/30"}`}>
         <p className="font-[var(--font-sora)] text-3xl font-black leading-[0.95] text-[#0B162A]">{who(row)}</p>
-        <p className="mt-2">{dayLabel(day)}, {statusLabel[row.status] ?? words(row.status)}</p>
+        <p className="mt-2">{dayLabel(day)}, {jobStatus(row.status, row.serviceStyle)}</p>
         <p className="mt-1 text-sm">{row.venue}, {row.guestCount} guests, {words(row.serviceStyle)}, {words(row.channel)}</p>
       </div>
       <div className="grid grid-cols-2 divide-x divide-y divide-black/10 border border-black/10 sm:grid-cols-4 sm:divide-y-0">
@@ -179,8 +180,8 @@ export async function JobDetail({
         <label className="grid gap-1 text-sm">
           Status
           <select name="status" defaultValue={row.status} className="h-10 rounded border border-black/10 px-2 dark:border-white/15">
-            {statuses.map((status) => (
-              <option key={status} value={status}>{statusLabel[status] ?? words(status)}</option>
+            {(statuses.includes(row.status) ? statuses : [...statuses, row.status]).map((status) => (
+              <option key={status} value={status}>{jobStatus(status, row.serviceStyle)}</option>
             ))}
           </select>
         </label>

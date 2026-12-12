@@ -10,7 +10,7 @@ import {
   dayLabel,
   quoteTone,
   railDay,
-  statusLabel,
+  jobStatus,
   statusTone,
   weekRange,
   when,
@@ -71,7 +71,7 @@ function JobTicket({ job, zone, day, cents }: { job: CateringJobSummary; zone: s
       when={when(job.deliverByAt, zone, day)}
       title={who(job)}
       detail={`${job.venue}, ${job.guestCount} guests, ${words(job.serviceStyle)}`}
-      status={statusLabel[job.status] ?? words(job.status)}
+      status={jobStatus(job.status, job.serviceStyle)}
       tone={statusTone[job.status] ?? "border-black/30"}
       aside={money.aside}
       asideClass={money.asideClass}

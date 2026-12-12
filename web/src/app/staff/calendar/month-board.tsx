@@ -5,7 +5,7 @@ import { listJobs, type CateringJobSummary } from "@/lib/catering-jobs";
 import { locationZones, todayIn } from "@/lib/local-time";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { readSession } from "@/lib/session";
-import { dayKey, dayLabel, statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
+import { dayKey, dayLabel, jobStatus, statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
 import { BookRow } from "@/app/staff/staff-ticket";
 
 const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -104,7 +104,7 @@ export async function MonthBoard({
                   when={when(job.deliverByAt, zoneOf(job.locationId), day)}
                   title={who(job)}
                   detail={`${job.venue}, ${job.guestCount} guests, ${words(job.serviceStyle)}`}
-                  status={statusLabel[job.status] ?? words(job.status)}
+                  status={jobStatus(job.status, job.serviceStyle)}
                   tone={statusTone[job.status] ?? "border-black/30"}
                 />
               ))}

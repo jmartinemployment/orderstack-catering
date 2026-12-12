@@ -5,8 +5,16 @@ export const statusLabel: Record<string, string> = {
   confirmed: "Confirmed",
   in_production: "In production",
   out_for_delivery: "Out for delivery",
+  delivered: "Delivered",
+  completed: "Completed",
   cancelled: "Cancelled",
 };
+
+/** A job's status in words. A pickup's `out_for_delivery` reads "Ready for pickup"; the stored value does not change (1.3). */
+export function jobStatus(status: string, serviceStyle: string): string {
+  if (status === "out_for_delivery" && serviceStyle === "pickup") return "Ready for pickup";
+  return statusLabel[status] ?? words(status);
+}
 
 export function words(value: string): string {
   return value.replaceAll("_", " ");
@@ -26,6 +34,8 @@ export const statusTone: Record<string, string> = {
   confirmed: "border-brand-blue",
   in_production: "border-[#C83803]",
   out_for_delivery: "border-brand-ocean-blue",
+  delivered: "border-brand-delivered-green",
+  completed: "border-dashed border-black/30",
   cancelled: "border-black/30",
 };
 

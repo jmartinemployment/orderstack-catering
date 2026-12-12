@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { dayKey, railDay, statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
+import { dayKey, railDay, jobStatus, statusTone, when, who, words } from "@/app/staff/staff-format";
 import { BookRow } from "@/app/staff/staff-ticket";
 import { listLocations } from "@/lib/catering-api";
 import { locationZones, todayIn } from "@/lib/local-time";
@@ -13,6 +13,8 @@ const statuses = [
   { id: "confirmed", label: "Confirmed" },
   { id: "in_production", label: "In production" },
   { id: "out_for_delivery", label: "Out for delivery" },
+  { id: "delivered", label: "Delivered" },
+  { id: "completed", label: "Completed" },
   { id: "draft", label: "Draft" },
   { id: "cancelled", label: "Cancelled" },
 ];
@@ -88,7 +90,7 @@ export async function JobsList({
               when={railDay(dayKey(job.deliverByAt, zoneOf(job.locationId)))}
               title={who(job)}
               detail={`${words(job.channel)}, ${when(job.deliverByAt, zoneOf(job.locationId))}, ${job.guestCount} guests, ${words(job.serviceStyle)}`}
-              status={statusLabel[job.status] ?? words(job.status)}
+              status={jobStatus(job.status, job.serviceStyle)}
               tone={statusTone[job.status] ?? "border-black/30"}
             />
           ))}

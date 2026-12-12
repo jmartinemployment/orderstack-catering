@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { dayKey, dayLabel, statusLabel, statusTone, when, who, words } from "@/app/staff/staff-format";
+import { dayKey, dayLabel, jobStatus, statusTone, when, who, words } from "@/app/staff/staff-format";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { listLocations } from "@/lib/catering-api";
 import { locationZones } from "@/lib/local-time";
@@ -53,7 +53,7 @@ export async function DayBoard({ params }: { params: Promise<{ date: string }> }
               when={when(job.deliverByAt, zoneOf(job.locationId), date)}
               title={who(job)}
               detail={`${job.venue}, ${job.guestCount} guests, ${words(job.serviceStyle)}`}
-              status={statusLabel[job.status] ?? words(job.status)}
+              status={jobStatus(job.status, job.serviceStyle)}
               tone={statusTone[job.status] ?? "border-black/30"}
             />
           ))}
