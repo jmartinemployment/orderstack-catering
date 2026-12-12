@@ -6,7 +6,7 @@ import { StaffPage } from "@/app/staff/staff-page";
 export default function QuotesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ notice?: string | string[] }>;
+  searchParams: Promise<{ notice?: string | string[]; q?: string | string[] }>;
 }) {
   return (
     <StaffPage

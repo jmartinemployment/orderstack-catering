@@ -48,6 +48,11 @@ export interface CateringJobSummary {
   deliverByAt: string;
   version: number;
   locationId: string;
+  /** Sprint 2.7: total, balance after payments, past due (owed after deliver-by), and when the job was made. */
+  totalCents?: number;
+  balanceCents?: number;
+  pastDue?: boolean;
+  createdAt?: string;
 }
 
 /** One allergen or dietary need (Sprint 2.5): how many guests, what they need, and the allergen when it is one. */
@@ -187,9 +192,15 @@ async function call<T>(accessToken: string, path: string, init?: RequestInit): P
   return { ok: true, value: (await response.json()) as T };
 }
 
-export async function listJobs(accessToken: string, status?: string, channel?: string) {
-  if (await sampleOn()) return { ok: true as const, value: sampleJobList(status, channel) };
+export async function listJobs(accessToken: string, status?: string, channel?: string, q?: string) {
+  if (await sampleOn()) {
+    const term = q?.toLowerCase();
+    const rows = sampleJobList(status, channel).filter((job) =>
+      !term || [job.accountName, job.contactName, job.venue].some((v) => v?.toLowerCase().includes(term)) || job.id.startsWith(term));
+    return { ok: true as const, value: rows };
+  }
   const query = new URLSearchParams();
+  if (q) query.set("q", q);
   if (status) query.set("status", status);
   if (channel) query.set("channel", channel);
   const suffix = query.toString();

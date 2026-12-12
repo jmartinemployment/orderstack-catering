@@ -6,7 +6,7 @@ import { StaffPage } from "@/app/staff/staff-page";
 export default function JobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string | string[]; channel?: string | string[]; notice?: string | string[] }>;
+  searchParams: Promise<{ status?: string | string[]; channel?: string | string[]; notice?: string | string[]; q?: string | string[]; sort?: string | string[] }>;
 }) {
   return (
     <StaffPage
