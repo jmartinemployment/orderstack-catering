@@ -1,8 +1,15 @@
 import { notFound } from "next/navigation";
 import { acceptLink } from "@/app/p/[token]/actions";
-import { openProposal } from "@/lib/catering-public";
-import { dollars } from "@/lib/catering-api";
+import { openProposal, publicBusiness } from "@/lib/catering-public";
 
+const money = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const percent = (ppm: number) => `${(ppm / 10000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "")}%`;
+
+/**
+ * The proposal link (blueprint 1.6): the business's name and logo, the lines with their totals ("Lomo Saltado tray … 4 × $85.00 …
+ * $340.00"), the totals block (food, delivery, tax, total, per guest), and the terms and cancellation policy. The amounts and terms are
+ * what was frozen on this version when it was sent; the name and logo are the business's current ones.
+ */
 export async function Proposal({
   params,
   searchParams,
@@ -14,20 +21,67 @@ export async function Proposal({
   const query = await searchParams;
   const notice = typeof query.notice === "string" ? query.notice : null;
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return <p role="alert">That link does not exist.</p>;
-  const proposal = await openProposal(token);
+  const [proposal, business] = await Promise.all([openProposal(token), publicBusiness()]);
   // A host that serves no business, or a link that belongs to another business's host, is simply not found.
   if (!proposal.ok && proposal.status === 404) notFound();
-  if (!proposal.ok) return <p role="alert">{proposal.detail}</p>;
+  if (!proposal.ok) return <p role="alert">This proposal could not be opened right now. Please try again in a moment.</p>;
   const row = proposal.value;
+  const brand = business.ok ? business.value.brand : null;
+  const totals = row.money;
   return (
-    <div className="flex flex-col gap-4">
-      {notice ? <p role="status" className="rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15">{notice}</p> : null}
-      <p className="text-sm text-zinc-500">Version {row.versionNumber} for {row.guestCount} guests at {row.venue}.</p>
-      <ul className="flex flex-col gap-1 text-sm">
-        {row.lines.map((line) => (
-          <li key={line.id}>{line.quantity} × {line.name} · {dollars(line.unitPriceCents)}</li>
-        ))}
-      </ul>
+    <div className="flex flex-col gap-8">
+      {notice ? <p role="status" className="rounded border border-white/30 px-3 py-2 text-sm">{notice}</p> : null}
+
+      <header className="flex items-center gap-4">
+        {brand?.logoUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed link to the business's own logo
+          <img src={brand.logoUrl} alt="" className="h-16 w-auto rounded bg-white p-1" />
+        ) : null}
+        <div>
+          {brand ? <p className="text-2xl font-semibold">{brand.displayName}</p> : null}
+          <p className="text-sm opacity-80">Proposal, version {row.versionNumber}, for {row.guestCount} guests at {row.venue}</p>
+        </div>
+      </header>
+
+      <table className="w-full text-left tabular-nums">
+        <thead className="text-sm opacity-80">
+          <tr>
+            <th className="py-1 font-normal">Item</th>
+            <th className="py-1 text-right font-normal">Quantity</th>
+            <th className="py-1 text-right font-normal">Amount</th>
+          </tr>
+        </thead>
+        <tbody>
+          {row.lines.map((line) => (
+            <tr key={line.id} className="border-t border-white/20">
+              <td className="py-2">{line.name}</td>
+              <td className="py-2 text-right">{line.quantity} × {money(line.unitPriceCents)}</td>
+              <td className="py-2 text-right">{money(line.quantity * line.unitPriceCents)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {totals ? (
+        <dl className="ml-auto grid w-full max-w-sm gap-1 tabular-nums">
+          <div className="flex justify-between"><dt>Food</dt><dd>{money(totals.subtotalCents)}</dd></div>
+          <div className="flex justify-between"><dt>Delivery</dt><dd>{money(totals.deliveryFeeCents)}</dd></div>
+          <div className="flex justify-between">
+            <dt>{totals.taxRatePpm === null ? "Tax" : `Tax (${percent(totals.taxRatePpm)})`}</dt>
+            <dd>{money(totals.taxCents)}</dd>
+          </div>
+          <div className="flex justify-between border-t border-white/30 pt-1 text-lg font-semibold"><dt>Total</dt><dd>{money(totals.totalCents)}</dd></div>
+          <div className="flex justify-between text-sm"><dt>Per guest</dt><dd>{money(totals.perGuestCents)}</dd></div>
+        </dl>
+      ) : null}
+
+      {row.terms ? (
+        <details className="rounded border border-white/30 px-4 py-3">
+          <summary className="cursor-pointer font-semibold">Terms and cancellation policy</summary>
+          <p className="mt-3 whitespace-pre-line text-sm">{row.terms}</p>
+        </details>
+      ) : null}
+
       {row.refusal ? <p role="alert">{row.refusal}</p> : (
         <form action={acceptLink}>
           <input type="hidden" name="token" value={token} />

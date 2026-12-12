@@ -1,6 +1,16 @@
 import { cookies } from "next/headers";
-import { addZone, removeZone, saveClocks, saveFileRetention, saveLocation, saveZone } from "@/app/staff/settings/actions";
-import { dollars, formatTaxPercent, getFileRetention, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
+import {
+  addZone,
+  removeZone,
+  saveBusinessName,
+  saveClocks,
+  saveFileRetention,
+  saveLocation,
+  saveProposalTerms,
+  saveZone,
+} from "@/app/staff/settings/actions";
+import { LogoUpload } from "@/app/staff/settings/logo-upload";
+import { dollars, formatTaxPercent, getBusinessSettings, getFileRetention, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
 import { readSession } from "@/lib/session";
 import { SheetHeading } from "@/app/staff/staff-ticket";
 import { TimeZoneSelect } from "@/app/staff/time-zone-select";
@@ -19,13 +29,51 @@ export async function SettingsFacts({
     return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
   }
   if (locations.value.length === 0) return <p role="alert">Catering has no location.</p>;
-  const [zones, retention] = await Promise.all([
+  const [zones, retention, business] = await Promise.all([
     Promise.all(locations.value.map((location) => listZones(session.accessToken, location.id))),
     getFileRetention(session.accessToken),
+    getBusinessSettings(session.accessToken),
   ]);
   return (
     <div className="flex flex-col gap-8">
       {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
+      <section className="flex flex-col gap-4">
+        <SheetHeading>Business</SheetHeading>
+        {!business.ok ? <p role="alert">GeekAPI refused the business ({business.status}): {business.detail}</p> : (
+          <>
+            <form action={saveBusinessName} className="flex flex-wrap items-end gap-3">
+              <label className="grid gap-1 text-sm">
+                Business name
+                <input name="businessName" defaultValue={business.value.name} maxLength={120} className="h-10 w-72 rounded border border-black/10 px-2" />
+              </label>
+              <button type="submit" className="btn btn-primary w-fit">Save name</button>
+            </form>
+            <LogoUpload logoUrl={business.value.logoUrl} />
+            <p className="text-sm">Guests see the name and logo on the order and quote pages and on every proposal link.</p>
+          </>
+        )}
+      </section>
+      <section className="flex flex-col gap-4">
+        <SheetHeading>Papers</SheetHeading>
+        {business.ok ? (
+          <form action={saveProposalTerms} className="grid gap-3">
+            <label className="grid gap-1 text-sm">
+              Terms and cancellation policy
+              <textarea
+                name="proposalTerms"
+                defaultValue={business.value.proposalTerms ?? ""}
+                rows={6}
+                maxLength={20000}
+                className="rounded border border-black/10 px-2 py-2"
+              />
+            </label>
+            <p className="text-sm">
+              A proposal keeps the terms it was sent with. A change here applies to proposals sent from now on, never to one already sent.
+            </p>
+            <button type="submit" className="btn btn-primary w-fit">Save terms</button>
+          </form>
+        ) : null}
+      </section>
       {locations.value.map((location, index) => {
         const zoneList = zones[index];
         return (

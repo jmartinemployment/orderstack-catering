@@ -385,3 +385,47 @@ export function chooseLocation(locations: CateringLocation[], chosen: string | n
   if (locations.length === 1) return locations[0];
   return locations.find((l) => l.id === chosen) ?? null;
 }
+
+/** The active business's own settings (1.6): its name and logo (Settings › Location) and its proposal terms (Settings › Papers). */
+export interface BusinessSettings {
+  name: string;
+  logoKey: string | null;
+  logoUrl: string | null;
+  proposalTerms: string | null;
+}
+
+export async function getBusinessSettings(accessToken: string): Promise<CateringResult<BusinessSettings>> {
+  const response = await geekApi("/api/catering/business/settings", accessToken);
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as BusinessSettings };
+}
+
+/** A null field is left as it is; an empty logo key or terms clears it. */
+export async function updateBusinessSettings(
+  accessToken: string,
+  write: { name: string | null; logoKey: string | null; proposalTerms: string | null },
+): Promise<CateringResult<BusinessSettings>> {
+  const response = await geekApi("/api/catering/business/settings", accessToken, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(write),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as BusinessSettings };
+}
+
+export const LOGO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/svg+xml"] as const;
+
+/** A signed upload for a new logo (P1.5): the browser PUTs the file to uploadUrl, then the key is saved on the business. */
+export async function startLogoUpload(
+  accessToken: string,
+  contentType: string,
+): Promise<CateringResult<{ key: string; uploadUrl: string; contentType: string }>> {
+  const response = await geekApi("/api/catering/files/uploads", accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ purpose: "logo", contentType }),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as { key: string; uploadUrl: string; contentType: string } };
+}

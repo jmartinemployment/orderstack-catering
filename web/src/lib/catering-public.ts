@@ -20,6 +20,19 @@ export interface PublicProposal {
   serveEndAt: string;
   bookingVersion: number;
   lines: CateringLine[];
+  /** Frozen on the version when it was sent (1.6). */
+  money: ProposalMoney | null;
+  terms: string | null;
+}
+
+/** A sent proposal's money (1.6): food, delivery, tax at the frozen rate (null: no tax), total, and total per guest, in cents. */
+export interface ProposalMoney {
+  subtotalCents: number;
+  deliveryFeeCents: number;
+  taxRatePpm: number | null;
+  taxCents: number;
+  totalCents: number;
+  perGuestCents: number;
 }
 
 export interface TenantBrand {

@@ -13,7 +13,10 @@ import {
   parseLocationWrite,
   parseZoneWrite,
   setFileRetention,
+  startLogoUpload,
+  updateBusinessSettings,
   updateLocation,
+  LOGO_TYPES,
 } from "@/lib/catering-api";
 import { readSession } from "@/lib/session";
 
@@ -101,4 +104,39 @@ export async function saveZone(form: FormData) {
   const saved = await updateZone(await accessToken(), id, { travelMinutes: travel, postalCodes });
   if (!saved.ok) notice(`GeekAPI refused the zone (${saved.status}): ${saved.detail}`);
   notice(`Saved zone ${saved.value.name}.`);
+}
+
+/** The business's name (1.6). The logo is saved by the uploader once its file is in the bucket. */
+export async function saveBusinessName(form: FormData) {
+  const name = String(form.get("businessName") ?? "").trim();
+  if (!name) notice("A business name is required.");
+  const saved = await updateBusinessSettings(await accessToken(), { name, logoKey: null, proposalTerms: null });
+  if (!saved.ok) notice(`GeekAPI refused the business (${saved.status}): ${saved.detail}`);
+  notice(`Saved the business name ${saved.value.name}.`);
+}
+
+/** Settings › Papers (1.6): the terms and cancellation text frozen onto each proposal version when it is sent. Empty clears it. */
+export async function saveProposalTerms(form: FormData) {
+  const terms = String(form.get("proposalTerms") ?? "");
+  if (terms.length > 20000) notice("Terms are at most 20,000 characters.");
+  const saved = await updateBusinessSettings(await accessToken(), { name: null, logoKey: null, proposalTerms: terms });
+  if (!saved.ok) notice(`GeekAPI refused the terms (${saved.status}): ${saved.detail}`);
+  notice(saved.value.proposalTerms ? "Saved the terms. Proposals sent from now on carry them." : "Cleared the terms.");
+}
+
+/** Step one of a logo upload: a signed PUT link for a file of this type. */
+export async function beginLogoUpload(contentType: string): Promise<{ ok: true; key: string; uploadUrl: string } | { ok: false; detail: string }> {
+  if (!(LOGO_TYPES as readonly string[]).includes(contentType)) return { ok: false, detail: "A logo is a JPEG, PNG, WebP or SVG image." };
+  const session = await readSession(await cookies());
+  if (!session) return { ok: false, detail: "The staff session is missing. Sign in again." };
+  const started = await startLogoUpload(session.accessToken, contentType);
+  return started.ok ? { ok: true, key: started.value.key, uploadUrl: started.value.uploadUrl } : { ok: false, detail: started.detail };
+}
+
+/** Step two: the file is in the bucket, so the business now shows it. An empty key removes the logo. */
+export async function finishLogoUpload(key: string): Promise<{ ok: true } | { ok: false; detail: string }> {
+  const session = await readSession(await cookies());
+  if (!session) return { ok: false, detail: "The staff session is missing. Sign in again." };
+  const saved = await updateBusinessSettings(session.accessToken, { name: null, logoKey: key, proposalTerms: null });
+  return saved.ok ? { ok: true } : { ok: false, detail: saved.detail };
 }
