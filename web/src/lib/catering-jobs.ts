@@ -364,7 +364,7 @@ export function updateBooking(accessToken: string, bookingId: string, showPartSu
 
 /** One row of Today's "Needs action" queue (Sprint 3.7). */
 export interface ActionRow {
-  kind: "confirm" | "overdue" | "collect" | "installment_due" | "installment_past_due";
+  kind: "confirm" | "overdue" | "collect" | "installment_due" | "installment_past_due" | "dispute";
   jobId: string;
   locationId: string;
   clientName: string | null;
@@ -375,6 +375,8 @@ export interface ActionRow {
   balanceCents: number;
   /** Sprint 4.8: the installment's label on an installment row. */
   installment?: string | null;
+  /** Track P3.4: a dispute's reason, in the provider's words. */
+  note?: string | null;
 }
 
 /** Today's queue for a location (or all), by due time. In the demo book it is derived from the sample jobs. */

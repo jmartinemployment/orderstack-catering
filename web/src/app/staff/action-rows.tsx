@@ -10,6 +10,10 @@ function sentence(row: ActionRow): string {
   if (row.kind === "confirm") return `${who}, ${row.guestCount} guests, is a draft waiting to be confirmed.`;
   if (row.kind === "overdue") return `${who} is past its deliver-by and not delivered.`;
   if (row.kind === "installment_past_due") return `${row.installment ?? "Balance"} past due · ${who} · $${dollars(row.balanceCents)}`;
+  if (row.kind === "dispute") {
+    const reason = row.note ? row.note.replaceAll("_", " ").toLowerCase() : "no reason given";
+    return `Dispute opened · ${who} · $${dollars(row.balanceCents)} · ${reason}`;
+  }
   if (row.kind === "installment_due") return `${row.installment ?? "Balance"} due today · ${who} · $${dollars(row.balanceCents)}`;
   return `${who} was delivered and owes $${dollars(row.balanceCents)}.`;
 }
@@ -24,15 +28,15 @@ export function ActionRows({ rows, zoneOf }: { rows: ActionRow[]; zoneOf: (locat
     <ul className="border-t border-black/10">
       {rows.map((row) => {
         const zone = zoneOf(row.locationId);
-        const late = row.kind === "overdue" || row.kind === "installment_past_due";
-        const money = row.kind === "collect" || row.kind === "installment_due" || row.kind === "installment_past_due";
+        const late = row.kind === "overdue" || row.kind === "installment_past_due" || row.kind === "dispute";
+        const money = row.kind === "collect" || row.kind === "installment_due" || row.kind === "installment_past_due" || row.kind === "dispute";
         return (
           <li key={`${row.kind}-${row.jobId}`} className="grid gap-2 border-b border-black/10 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
             <div>
               <p className={late ? "font-semibold text-[#8C2703]" : "font-semibold text-[#0B162A]"}>{sentence(row)}</p>
               <p className="text-sm">
                 <Link href={`/jobs/${row.jobId}`} className="text-[#0B162A]">Job {row.jobId.slice(0, 8)}</Link>
-                {" · "}{row.kind === "collect" ? "Delivered" : row.kind === "installment_past_due" ? "Since" : "Due"} {dayLabel(dayKey(row.dueAt, zone))}, {when(row.dueAt, zone)}
+                {" · "}{row.kind === "collect" ? "Delivered" : row.kind === "installment_past_due" ? "Since" : row.kind === "dispute" ? "Answer by" : "Due"} {dayLabel(dayKey(row.dueAt, zone))}, {when(row.dueAt, zone)}
               </p>
             </div>
             {row.kind === "confirm" ? (

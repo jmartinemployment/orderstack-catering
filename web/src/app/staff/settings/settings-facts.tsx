@@ -26,6 +26,7 @@ import {
   formatTaxPercent,
   getAccountingStatus,
   getBusinessSettings,
+  getPaymentsStatus,
   getSetup,
   getTaxSettings,
   listAccountingTaxes,
@@ -52,12 +53,13 @@ export async function SettingsFacts({
     return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
   }
   if (locations.value.length === 0) return <p role="alert">Catering has no location.</p>;
-  const [zones, retention, business, accounting, setup] = await Promise.all([
+  const [zones, retention, business, accounting, setup, payments] = await Promise.all([
     Promise.all(locations.value.map((location) => listZones(session.accessToken, location.id))),
     getFileRetention(session.accessToken),
     getBusinessSettings(session.accessToken),
     getAccountingStatus(session.accessToken),
     getSetup(session.accessToken),
+    getPaymentsStatus(session.accessToken),
   ]);
   // Sprint 4.2: Settings › Tax maps each category to a Geek-Accounting tax (opening it refreshes the tax copy).
   const taxSettings = accounting.ok && accounting.value.connected ? await getTaxSettings(session.accessToken) : null;
@@ -150,6 +152,32 @@ export async function SettingsFacts({
               </p>
               <button type="submit" className="btn btn-primary w-fit">Connect Geek-Accounting</button>
             </form>
+          )
+        )}
+      </section>
+      {/* Track P3.3: payments go through Geek-POS into the business's own PayPal account. */}
+      <section id="payments" className="flex flex-col gap-4">
+        <SheetHeading>Payments</SheetHeading>
+        {!payments.ok ? <p role="alert">GeekAPI refused the payments status ({payments.status}): {payments.detail}</p> : (
+          !payments.value.configured ? (
+            <p className="text-sm">Payments are not set up on GeekAPI yet, so this business cannot take payments online.</p>
+          ) : payments.value.ready ? (
+            <p className="text-sm">
+              Card and PayPal payments go to this business&apos;s own PayPal account through Geek-POS. To stop them, revoke Geek-Cater on the
+              merchant&apos;s page in Geek-POS.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm">
+                {payments.value.connected
+                  ? `Geek-POS knows this business. ${payments.value.detail ?? "Connect the PayPal account to take payments."}`
+                  : "Connect payments to take deposits and balances by card or PayPal into this business's own PayPal account. The owner approves Geek-Cater in Geek-POS, then connects PayPal."}
+              </p>
+              <form action="/settings/payments/connect" method="post" target="_blank">
+                <button type="submit" className="btn btn-primary w-fit">{payments.value.connected ? "Connect PayPal" : "Connect payments"}</button>
+              </form>
+              <p className="text-xs">It opens in a new tab; this step turns done here as soon as PayPal says the account is ready.</p>
+            </div>
           )
         )}
       </section>

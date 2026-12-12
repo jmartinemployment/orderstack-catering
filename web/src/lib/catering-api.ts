@@ -659,6 +659,40 @@ export async function setAccountingTax(accessToken: string, taxId: string | null
   return { ok: true, value: (await response.json()) as AccountingStatus };
 }
 
+/** Track P3: whether this business takes payments through Geek-POS, and whether its payment account is ready. */
+export interface PaymentsStatus {
+  configured: boolean;
+  connected: boolean;
+  merchantId: string | null;
+  status: string | null;
+  detail: string | null;
+  ready: boolean;
+}
+
+export async function getPaymentsStatus(accessToken: string): Promise<CateringResult<PaymentsStatus>> {
+  if (await sampleOn()) return { ok: true, value: { configured: false, connected: false, merchantId: null, status: null, detail: null, ready: false } };
+  const response = await geekApi("/api/catering/payments", accessToken);
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as PaymentsStatus };
+}
+
+/** The next step to connect payments: where to send the admin (Geek-POS to approve, or PayPal), or null when ready. */
+export async function connectPayments(accessToken: string, returnUrl: string): Promise<CateringResult<{ redirectUrl: string | null; status: PaymentsStatus }>> {
+  const response = await geekApi("/api/catering/payments/connect", accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ returnUrl }),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as { redirectUrl: string | null; status: PaymentsStatus } };
+}
+
+export async function refreshPayments(accessToken: string): Promise<CateringResult<PaymentsStatus>> {
+  const response = await geekApi("/api/catering/payments/refresh", accessToken, { method: "POST" });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as PaymentsStatus };
+}
+
 export async function getAccountingStatus(accessToken: string): Promise<CateringResult<AccountingStatus>> {
   const response = await geekApi("/api/catering/business/accounting", accessToken);
   if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
