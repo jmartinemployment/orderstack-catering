@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   createZone,
@@ -13,6 +13,8 @@ import {
   parseLocationWrite,
   parseZoneWrite,
   setFileRetention,
+  disconnectAccounting,
+  startAccountingConnect,
   startLogoUpload,
   updateBusinessSettings,
   updateLocation,
@@ -139,4 +141,21 @@ export async function finishLogoUpload(key: string): Promise<{ ok: true } | { ok
   if (!session) return { ok: false, detail: "The staff session is missing. Sign in again." };
   const saved = await updateBusinessSettings(session.accessToken, { name: null, logoKey: key, proposalTerms: null });
   return saved.ok ? { ok: true } : { ok: false, detail: saved.detail };
+}
+
+/** Settings › Geek-Accounting (P2.1): opens the consent handshake and sends the admin to Geek-Accounting to approve it. */
+export async function connectAccounting() {
+  const host = (await headers()).get("x-forwarded-host") ?? (await headers()).get("host");
+  if (!host) notice("The staff address could not be read.");
+  const proto = (await headers()).get("x-forwarded-proto") ?? (host.startsWith("staff.localhost") || host.startsWith("localhost") ? "http" : "https");
+  const opened = await startAccountingConnect(await accessToken(), `${proto}://${host}/settings/accounting`);
+  if (!opened.ok) notice(`Geek-Accounting could not start the connection (${opened.status}): ${opened.detail}`);
+  redirect(opened.value.approveUrl);
+}
+
+/** Revokes this business's grant in Geek-Accounting and forgets the workspace. */
+export async function disconnectAccountingAction() {
+  const done = await disconnectAccounting(await accessToken());
+  if (!done.ok) notice(`Geek-Accounting could not be disconnected (${done.status}): ${done.detail}`);
+  notice("Disconnected from Geek-Accounting.");
 }

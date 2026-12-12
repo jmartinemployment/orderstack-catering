@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import {
   addZone,
+  connectAccounting,
+  disconnectAccountingAction,
   removeZone,
   saveBusinessName,
   saveClocks,
@@ -10,7 +12,16 @@ import {
   saveZone,
 } from "@/app/staff/settings/actions";
 import { LogoUpload } from "@/app/staff/settings/logo-upload";
-import { dollars, formatTaxPercent, getBusinessSettings, getFileRetention, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
+import {
+  dollars,
+  formatTaxPercent,
+  getAccountingStatus,
+  getBusinessSettings,
+  getFileRetention,
+  listLocations,
+  listZones,
+  SERVICE_STYLES,
+} from "@/lib/catering-api";
 import { readSession } from "@/lib/session";
 import { SheetHeading } from "@/app/staff/staff-ticket";
 import { TimeZoneSelect } from "@/app/staff/time-zone-select";
@@ -29,10 +40,11 @@ export async function SettingsFacts({
     return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
   }
   if (locations.value.length === 0) return <p role="alert">Catering has no location.</p>;
-  const [zones, retention, business] = await Promise.all([
+  const [zones, retention, business, accounting] = await Promise.all([
     Promise.all(locations.value.map((location) => listZones(session.accessToken, location.id))),
     getFileRetention(session.accessToken),
     getBusinessSettings(session.accessToken),
+    getAccountingStatus(session.accessToken),
   ]);
   return (
     <div className="flex flex-col gap-8">
@@ -51,6 +63,31 @@ export async function SettingsFacts({
             <LogoUpload logoUrl={business.value.logoUrl} />
             <p className="text-sm">Guests see the name and logo on the order and quote pages and on every proposal link.</p>
           </>
+        )}
+      </section>
+      <section id="geek-accounting" className="flex flex-col gap-4">
+        <SheetHeading>Geek-Accounting</SheetHeading>
+        {!accounting.ok ? <p role="alert">GeekAPI refused the Geek-Accounting status ({accounting.status}): {accounting.detail}</p> : (
+          !accounting.value.configured ? (
+            <p className="text-sm">Geek-Accounting is not set up on GeekAPI yet, so this business cannot be connected.</p>
+          ) : accounting.value.connected ? (
+            <div className="flex flex-wrap items-center gap-4">
+              <p className="text-sm">
+                Customers and invoices go to the Geek-Accounting workspace <span className="font-semibold text-[#0B162A]">{accounting.value.orgName}</span>.
+              </p>
+              <form action={disconnectAccountingAction}>
+                <button type="submit" className="font-semibold text-[#0B162A]">Disconnect</button>
+              </form>
+            </div>
+          ) : (
+            <form action={connectAccounting} className="grid gap-2">
+              <p className="text-sm">
+                Connect this business to your own Geek-Accounting workspace. You approve it in Geek-Accounting, signed in as yourself, in a
+                workspace you own or administer.
+              </p>
+              <button type="submit" className="btn btn-primary w-fit">Connect Geek-Accounting</button>
+            </form>
+          )
         )}
       </section>
       <section className="flex flex-col gap-4">

@@ -429,3 +429,47 @@ export async function startLogoUpload(
   if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
   return { ok: true, value: (await response.json()) as { key: string; uploadUrl: string; contentType: string } };
 }
+
+/** Settings › Geek-Accounting (P2.1): which workspace this business reaches, if any. */
+export interface AccountingStatus {
+  configured: boolean;
+  connected: boolean;
+  companyId: string | null;
+  orgSlug: string | null;
+  orgName: string | null;
+  connectedAt: string | null;
+}
+
+export async function getAccountingStatus(accessToken: string): Promise<CateringResult<AccountingStatus>> {
+  const response = await geekApi("/api/catering/business/accounting", accessToken);
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as AccountingStatus };
+}
+
+/** Opens a connect request in Geek-Accounting for the signed-in admin; answers the page they approve it on. */
+export async function startAccountingConnect(accessToken: string, returnUrl: string): Promise<CateringResult<{ approveUrl: string }>> {
+  const response = await geekApi("/api/catering/business/accounting/connect", accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ returnUrl }),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as { approveUrl: string } };
+}
+
+/** After Geek-Accounting sends the admin back: GeekAPI reads the outcome from Geek-Accounting and records the granted workspace. */
+export async function completeAccountingConnect(accessToken: string, requestId: string): Promise<CateringResult<AccountingStatus>> {
+  const response = await geekApi("/api/catering/business/accounting/complete", accessToken, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ requestId }),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as AccountingStatus };
+}
+
+export async function disconnectAccounting(accessToken: string): Promise<CateringResult<AccountingStatus>> {
+  const response = await geekApi("/api/catering/business/accounting", accessToken, { method: "DELETE" });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as AccountingStatus };
+}
