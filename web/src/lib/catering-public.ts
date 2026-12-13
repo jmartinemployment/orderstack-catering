@@ -92,8 +92,25 @@ export function publicBusiness() {
   return call<GuestBusiness>("/api/catering/public/business");
 }
 
-export function publicMenu(locationId?: string | null) {
-  return call<CateringItem[]>(at("/api/catering/public/menu", locationId));
+/** Sprint 5.8: through a special menu's link, only that menu's items. */
+export function publicMenu(locationId?: string | null, menu?: string | null) {
+  const path = at("/api/catering/public/menu", locationId);
+  return call<CateringItem[]>(menu ? `${path}${path.includes("?") ? "&" : "?"}menu=${encodeURIComponent(menu)}` : path);
+}
+
+/** A special menu as guests see it (Sprint 5.8). Dates are local "YYYY-MM-DD"; dates reads "Sun Dec 20 to Thu Dec 31". */
+export interface GuestSpecialMenu {
+  name: string;
+  slug: string;
+  startsOn: string;
+  endsOn: string;
+  mode: "add" | "replace";
+  itemIds: string[];
+  dates: string;
+}
+
+export function publicSpecialMenus(locationId?: string | null) {
+  return call<GuestSpecialMenu[]>(at("/api/catering/public/special-menus", locationId));
 }
 
 export function publicZones(locationId?: string | null) {
@@ -119,6 +136,8 @@ export interface GuestOrderWrite {
   contactEmail: string | null;
   contactPhone: string | null;
   dietaryNotes: string | null;
+  /** Sprint 5.8: the special menu's link the guest ordered from. */
+  menu?: string | null;
 }
 
 
@@ -176,8 +195,9 @@ export interface GuestSlotDay {
   slotMinutes: number;
 }
 
-export function publicSlots(locationId: string, date: string, delivery: boolean, orderCents: number) {
+export function publicSlots(locationId: string, date: string, delivery: boolean, orderCents: number, menu?: string | null) {
   const query = new URLSearchParams({ locationId, date, delivery: String(delivery), orderCents: String(Math.max(0, Math.round(orderCents))) });
+  if (menu) query.set("menu", menu);
   return call<GuestSlotDay>(`/api/catering/public/slots?${query}`);
 }
 

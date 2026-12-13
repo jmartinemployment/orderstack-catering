@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { checkHouseCode, loadSlots, placeCheckout, sendHouseCode, type CheckoutResult } from "@/app/order/actions";
 import { GuestCard } from "@/app/order/guest-card";
 import { choicesFor, choiceText, choosePrompt, priceChange, type ChoiceGroup, type LinePick } from "@/lib/choices";
-import type { CheckoutAnswer, GuestSlot, GuestSlotDay } from "@/lib/catering-public";
+import type { CheckoutAnswer, GuestSlot, GuestSlotDay, GuestSpecialMenu } from "@/lib/catering-public";
 import { formatDay, formatTime, localDay } from "@/lib/local-time";
 import { normalizePostalCode, zoneForPostalCode } from "@/lib/postal-codes";
 
@@ -24,6 +24,22 @@ export interface StorefrontItem {
   minQty: number | null;
   maxQty: number | null;
   choiceGroups: ChoiceGroup[];
+  /** On the default storefront; an item that is not appears only through a special menu. */
+  onStorefront: boolean;
+}
+
+/**
+ * The items a guest can order on a day (Sprint 5.8, as GeekAPI decides it): through a special menu's link, that menu's items on its
+ * dates; otherwise the storefront's items plus every add menu's on that day, or only a replace menu's items on its days.
+ */
+function offeredOn(items: StorefrontItem[], specials: GuestSpecialMenu[], menu: GuestSpecialMenu | null, date: string): Set<string> {
+  if (menu) return new Set(date && (date < menu.startsOn || date > menu.endsOn) ? [] : menu.itemIds);
+  const on = date ? specials.filter((m) => m.startsOn <= date && date <= m.endsOn) : [];
+  const replace = on.find((m) => m.mode === "replace");
+  if (replace) return new Set(replace.itemIds);
+  const offered = new Set(items.filter((i) => i.onStorefront).map((i) => i.id));
+  for (const add of on) add.itemIds.forEach((id) => offered.add(id));
+  return offered;
 }
 
 export interface StorefrontZone {
@@ -83,6 +99,8 @@ export function Storefront({
   items,
   zones,
   start,
+  menu,
+  specials,
 }: {
   locationId: string;
   timeZone: string;
@@ -94,6 +112,8 @@ export function Storefront({
   items: StorefrontItem[];
   zones: StorefrontZone[];
   start: StorefrontStart | null;
+  menu: GuestSpecialMenu | null;
+  specials: GuestSpecialMenu[];
 }) {
   const router = useRouter();
   const deliveryOnline = styles.includes("drop_off");
@@ -135,15 +155,19 @@ export function Storefront({
   const fee = zone?.feeCents ?? 0;
   const underMinimum = zone !== null && food > 0 && food < zone.minimumSubtotalCents;
 
-  /** Why an item cannot be had at the chosen time: inside its own notice. Null when it can, or no time is chosen yet. */
+  // Sprint 5.8: what is on the menu for the chosen day.
+  const offered = offeredOn(items, specials, menu, slot ? date : "");
+
+  /** Why an item cannot be had at the chosen time: off that day's menu, or inside its own notice. Null when it can. */
   const unavailable = (item: StorefrontItem) =>
-    minutesAhead !== null && item.leadTimeMinutes > 0 && minutesAhead < item.leadTimeMinutes ? `Needs ${notice(item.leadTimeMinutes)} notice` : null;
+    !offered.has(item.id) ? "Not on the menu that day"
+      : minutesAhead !== null && item.leadTimeMinutes > 0 && minutesAhead < item.leadTimeMinutes ? `Needs ${notice(item.leadTimeMinutes)} notice` : null;
 
   // The day's slots, asked once each time the guest changes the date or the service (5.2).
   useEffect(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
     let current = true;
-    loadSlots(locationId, date, delivery, 0).then((result) => {
+    loadSlots(locationId, date, delivery, 0, menu?.slug ?? null).then((result) => {
       if (!current) return;
       if (!result.ok) {
         setSlotDay(null);
@@ -162,7 +186,7 @@ export function Storefront({
     return () => {
       current = false;
     };
-  }, [date, delivery, locationId, reload]);
+  }, [date, delivery, locationId, reload, menu]);
 
   const choose = (s: GuestSlot) => {
     setSlot(s);
@@ -186,7 +210,7 @@ export function Storefront({
     setCart(quantity <= 0 ? cart.filter((line) => line.itemId !== itemId) : cart.map((line) => (line.itemId === itemId ? { ...line, quantity } : line)));
 
   const categories = [...new Set(items.map((i) => i.category).filter((c): c is string => !!c))];
-  const shown = category ? items.filter((i) => i.category === category) : items;
+  const shown = (category ? items.filter((i) => i.category === category) : items).filter((i) => offered.has(i.id));
   const blockedLines = cart.filter((line) => { const item = byId.get(line.itemId); return item ? unavailable(item) !== null : false; });
 
   if (!deliveryOnline && !pickupOnline) {
@@ -205,7 +229,8 @@ export function Storefront({
       setZip={setZip}
       zone={zone}
       code={code}
-      today={today}
+      today={menu && menu.startsOn > today ? menu.startsOn : today}
+      lastDay={menu?.endsOn ?? null}
       date={date}
       setDate={(d) => { setDate(d); if (slot) wanted.current = slot.time; setSlot(null); setSlotDay(null); }}
       slotDay={slotDay}
@@ -220,6 +245,11 @@ export function Storefront({
 
   return (
     <div className="grid gap-6">
+      {menu ? (
+        <p className="rounded border border-[var(--guest-line)] bg-[var(--guest-card)] px-3 py-2">
+          <strong>{menu.name}</strong> · offered {menu.dates}. <Link href="/order" className="underline">See the everyday menu</Link>
+        </p>
+      ) : null}
       {start ? <p className="rounded border border-[var(--guest-line)] bg-[var(--guest-card)] px-3 py-2 text-sm">Ordering again from order {start.againNumber}: the same cart, one week later. Check the time and the menu below.</p> : null}
       <ol className="flex gap-4 text-sm font-semibold" aria-label="Steps">
         {(["where", "menu", "checkout"] as const).map((s, i) => (
@@ -334,6 +364,7 @@ export function Storefront({
             deliverByAt: slot?.startsAt ?? "",
             guestCount: guests,
             lines: cart.map((line) => ({ cateringItemId: line.itemId, quantity: line.quantity, choices: line.picks })),
+            menu: menu?.slug ?? null,
             contactName: null,
             contactEmail: null,
             contactPhone: null,
@@ -372,6 +403,7 @@ function WhenWhere(props: {
   zone: StorefrontZone | null;
   code: string | null;
   today: string;
+  lastDay: string | null;
   date: string;
   setDate: (d: string) => void;
   slotDay: GuestSlotDay | null;
@@ -415,7 +447,7 @@ function WhenWhere(props: {
       ) : null}
 
       <div className="grid gap-3 sm:grid-cols-[12rem_8rem]">
-        <label className="grid gap-1 text-sm">Date<input type="date" min={props.today} value={props.date} onChange={(e) => props.setDate(e.target.value)} className={field} /></label>
+        <label className="grid gap-1 text-sm">Date<input type="date" min={props.today} max={props.lastDay ?? undefined} value={props.date} onChange={(e) => props.setDate(e.target.value)} className={field} /></label>
         <label className="grid gap-1 text-sm">Guests
           <input type="number" min={1} value={props.guests || ""} onChange={(e) => props.setGuests(Math.max(0, Math.round(Number(e.target.value) || 0)))} className={field} />
         </label>

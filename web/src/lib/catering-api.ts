@@ -788,3 +788,60 @@ export async function disconnectAccounting(accessToken: string): Promise<Caterin
   if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
   return { ok: true, value: (await response.json()) as AccountingStatus };
 }
+
+/** Settings › Special menus (Sprint 5.8). Dates are local "YYYY-MM-DD"; times "HH:mm:ss". */
+export interface SpecialMenuOverrides {
+  opensAt?: string | null;
+  closesAt?: string | null;
+  leadHours?: number | null;
+  capacityKind?: "orders" | "dollars" | null;
+  capacityPerSlot?: number | null;
+}
+
+export interface SpecialMenu {
+  id: string;
+  locationId: string;
+  name: string;
+  slug: string;
+  startsOn: string;
+  endsOn: string;
+  mode: "add" | "replace";
+  itemIds: string[];
+  overrides: SpecialMenuOverrides;
+  version: number;
+}
+
+export interface SpecialMenuWrite {
+  id: string | null;
+  locationId: string;
+  name: string;
+  slug: string;
+  startsOn: string;
+  endsOn: string;
+  mode: "add" | "replace";
+  itemIds: string[];
+  overrides: SpecialMenuOverrides | null;
+}
+
+export async function listSpecialMenus(accessToken: string, locationId: string): Promise<CateringResult<SpecialMenu[]>> {
+  const response = await geekApi(`/api/catering/special-menus?locationId=${encodeURIComponent(locationId)}`, accessToken);
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as SpecialMenu[] };
+}
+
+/** Creates (id null) or replaces a special menu; a replace sends its version as If-Match. */
+export async function saveSpecialMenu(accessToken: string, menu: SpecialMenuWrite, version: number | null): Promise<CateringResult<SpecialMenu>> {
+  const response = await geekApi("/api/catering/special-menus", accessToken, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...(version !== null ? { "If-Match": `"${version}"` } : {}) },
+    body: JSON.stringify(menu),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as SpecialMenu };
+}
+
+export async function deleteSpecialMenu(accessToken: string, id: string): Promise<CateringResult<SpecialMenu>> {
+  const response = await geekApi(`/api/catering/special-menus/${encodeURIComponent(id)}`, accessToken, { method: "DELETE" });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as SpecialMenu };
+}

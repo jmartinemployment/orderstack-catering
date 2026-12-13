@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { GuestLocationChoice } from "@/app/guest-location";
 import { GuestShell } from "@/app/guest-shell";
 import { Storefront, type StorefrontStart } from "@/app/order/storefront";
-import { guestLocation, guestOrder, publicBusiness, publicMenu, publicZones } from "@/lib/catering-public";
+import { guestLocation, guestOrder, publicBusiness, publicMenu, publicSpecialMenus, publicZones } from "@/lib/catering-public";
 import { localDay, todayIn, toLocalInput } from "@/lib/local-time";
 
 /** A week after a local date ("2026-12-18" → "2026-12-25"). */
@@ -17,7 +17,7 @@ function weekAfter(date: string): string {
  * /order for the business that owns this host. "Order again" (?again=link) starts from that order: the same service, place, guests and
  * cart, one week later at the same time. Nothing here names a staff field or a system.
  */
-export async function OrderForm({ searchParams }: { searchParams: Promise<{ location?: string | string[]; again?: string | string[] }> }) {
+export async function OrderForm({ searchParams }: { searchParams: Promise<{ location?: string | string[]; again?: string | string[]; menu?: string | string[] }> }) {
   const params = await searchParams;
   const business = await publicBusiness();
   if (!business.ok && business.status === 404) notFound();
@@ -42,7 +42,13 @@ export async function OrderForm({ searchParams }: { searchParams: Promise<{ loca
   if (!location.timeZone) {
     return <GuestShell brand={brand}><p role="status">Online ordering isn&apos;t open yet. Call us or <Link href="/quote" className="underline">request a quote</Link>.</p></GuestShell>;
   }
-  const [menu, zones] = await Promise.all([publicMenu(locationId), publicZones(locationId)]);
+  // Sprint 5.8: a special menu's own link shows only that menu, only on its dates.
+  const slug = typeof params.menu === "string" && /^[a-z0-9-]{2,42}$/i.test(params.menu) ? params.menu.toLowerCase() : null;
+  const [menu, zones, specials] = await Promise.all([publicMenu(locationId, slug), publicZones(locationId), publicSpecialMenus(locationId)]);
+  if (slug && !menu.ok && menu.status === 404) {
+    return <GuestShell brand={brand}><p role="status">That menu isn&apos;t offered any more. <Link href="/order" className="underline">See the menu</Link>.</p></GuestShell>;
+  }
+  const special = slug && specials.ok ? specials.value.find((m) => m.slug === slug) ?? null : null;
   if (!menu.ok) return <GuestShell brand={brand}><p role="alert">The menu is not available right now. Please try again in a moment, or call us.</p></GuestShell>;
 
   let start: StorefrontStart | null = null;
@@ -89,7 +95,10 @@ export async function OrderForm({ searchParams }: { searchParams: Promise<{ loca
           minQty: item.minQty,
           maxQty: item.maxQty,
           choiceGroups: item.choiceGroups ?? [],
+          onStorefront: item.onStorefront !== false,
         }))}
+        menu={special}
+        specials={specials.ok ? specials.value : []}
         zones={zones.ok ? zones.value.map(({ id, name, minimumSubtotalCents, feeCents, postalCodes }) => ({ id, name, minimumSubtotalCents, feeCents, postalCodes: postalCodes ?? [] })) : []}
         start={start}
       />

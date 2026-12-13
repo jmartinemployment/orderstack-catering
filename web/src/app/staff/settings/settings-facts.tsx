@@ -19,10 +19,13 @@ import {
 import { LogoUpload } from "@/app/staff/settings/logo-upload";
 import { DepositRules } from "@/app/staff/settings/deposit-rules";
 import { OrderingSettingsForm } from "@/app/staff/settings/ordering-settings";
+import { SpecialMenus } from "@/app/staff/settings/special-menus";
 import { SetupChecklist } from "@/app/staff/setup-checklist";
 import { ChargesEditor } from "@/app/staff/jobs/[id]/charges-editor";
 import { saveAllergenList } from "@/app/staff/menu/actions";
 import {
+  listSpecialMenus,
+  listItems,
   dollars,
   formatTaxPercent,
   getAccountingStatus,
@@ -54,13 +57,16 @@ export async function SettingsFacts({
     return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
   }
   if (locations.value.length === 0) return <p role="alert">Catering has no location.</p>;
-  const [zones, retention, business, accounting, setup, payments] = await Promise.all([
+  const [zones, retention, business, accounting, setup, payments, specials, menus] = await Promise.all([
     Promise.all(locations.value.map((location) => listZones(session.accessToken, location.id))),
     getFileRetention(session.accessToken),
     getBusinessSettings(session.accessToken),
     getAccountingStatus(session.accessToken),
     getSetup(session.accessToken),
     getPaymentsStatus(session.accessToken),
+    // Sprint 5.8: each location's special menus, and its items to choose from.
+    Promise.all(locations.value.map((location) => listSpecialMenus(session.accessToken, location.id))),
+    Promise.all(locations.value.map((location) => listItems(session.accessToken, location.id))),
   ]);
   // Sprint 4.2: Settings › Tax maps each category to a Geek-Accounting tax (opening it refreshes the tax copy).
   const taxSettings = accounting.ok && accounting.value.connected ? await getTaxSettings(session.accessToken) : null;
@@ -303,6 +309,18 @@ export async function SettingsFacts({
             <div id={index === 0 ? "ordering" : undefined} className="grid gap-3">
               <h3 className="font-semibold text-[#0B162A]">Ordering</h3>
               <OrderingSettingsForm locationId={location.id} version={location.version} settings={location.ordering ?? null} styles={SERVICE_STYLES} />
+            </div>
+            <div id={index === 0 ? "special-menus" : undefined} className="grid gap-3">
+              <h3 className="font-semibold text-[#0B162A]">Special menus</h3>
+              {specials[index].ok && menus[index].ok ? (
+                <SpecialMenus
+                  locationId={location.id}
+                  menus={specials[index].value}
+                  items={menus[index].value.filter((i) => i.active !== false).map(({ id, name }) => ({ id, name }))}
+                />
+              ) : (
+                <p role="alert" className="text-sm">The special menus could not be read. Reload Settings.</p>
+              )}
             </div>
             <div className="grid gap-3">
               <h3 className="font-semibold text-[#0B162A]">Deposits</h3>

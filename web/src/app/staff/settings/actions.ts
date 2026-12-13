@@ -24,6 +24,9 @@ import {
   LOGO_TYPES,
   updateDepositRules,
   updateOrdering,
+  saveSpecialMenu,
+  deleteSpecialMenu,
+  type SpecialMenuWrite,
   setTaxCategory,
   type DepositRule,
   type OrderingSettings,
@@ -243,4 +246,28 @@ export async function saveOrdering(form: FormData) {
   if (!saved.ok && saved.status === 409) notice("Someone changed this location first. Settings now shows it as it is.");
   if (!saved.ok) notice(saved.status === 400 ? saved.detail : `GeekAPI refused the ordering settings (${saved.status}): ${saved.detail}`);
   notice("Ordering saved. The storefront's times follow it now.");
+}
+
+/** Settings › Special menus (Sprint 5.8): create, or replace under its version. */
+export async function saveSpecialMenuForm(form: FormData) {
+  const versionRaw = String(form.get("version") ?? "");
+  let menu: SpecialMenuWrite;
+  try {
+    menu = JSON.parse(String(form.get("menu") ?? "{}")) as SpecialMenuWrite;
+  } catch {
+    notice("The special menu could not be read. Reload Settings.");
+  }
+  if (menu.id !== null && !/^\d+$/.test(versionRaw)) notice("The special menu's version is missing. Reload Settings.");
+  const saved = await saveSpecialMenu(await accessToken(), menu, menu.id === null ? null : Number(versionRaw));
+  if (!saved.ok && saved.status === 409) notice(saved.detail || "Someone changed this special menu first. Settings now shows it as it is.");
+  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `GeekAPI refused the special menu (${saved.status}): ${saved.detail}`);
+  notice(`${saved.value.name} saved. Its link is /order?menu=${saved.value.slug}.`);
+}
+
+export async function deleteSpecialMenuForm(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notice("That special menu is missing. Reload Settings.");
+  const deleted = await deleteSpecialMenu(await accessToken(), id);
+  if (!deleted.ok) notice(`GeekAPI refused the delete (${deleted.status}): ${deleted.detail}`);
+  notice(`${deleted.value.name} is deleted; its link no longer works.`);
 }

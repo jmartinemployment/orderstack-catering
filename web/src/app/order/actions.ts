@@ -19,9 +19,10 @@ const NOT_OPEN = "Online ordering isn't open yet. Call us or request a quote.";
 export type SlotsResult = { ok: true; day: GuestSlotDay } | { ok: false; message: string };
 
 /** The day's slots (Sprint 5.2), asked once each time the guest changes the date, the service, or the cart's size. */
-export async function loadSlots(locationId: string, date: string, delivery: boolean, orderCents: number): Promise<SlotsResult> {
+export async function loadSlots(locationId: string, date: string, delivery: boolean, orderCents: number, menu: string | null = null): Promise<SlotsResult> {
   if (!ID.test(locationId) || !DATE.test(date)) return { ok: false, message: "Pick a date." };
-  const day = await publicSlots(locationId, date, delivery, Number.isFinite(orderCents) ? orderCents : 0);
+  const slug = menu && /^[a-z0-9-]{2,42}$/.test(menu) ? menu : null;
+  const day = await publicSlots(locationId, date, delivery, Number.isFinite(orderCents) ? orderCents : 0, slug);
   if (day.ok) return { ok: true, day: day.value };
   return { ok: false, message: day.status === 412 ? NOT_OPEN : day.status === 400 ? day.detail : TRY_AGAIN };
 }

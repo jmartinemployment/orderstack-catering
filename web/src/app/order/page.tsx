@@ -6,7 +6,7 @@ import { OrderForm } from "@/app/order/order-form";
 export default function OrderPage({
   searchParams,
 }: {
-  searchParams: Promise<{ location?: string | string[]; again?: string | string[] }>;
+  searchParams: Promise<{ location?: string | string[]; again?: string | string[]; menu?: string | string[] }>;
 }) {
   return (
     <Suspense fallback={<GuestShell brand={null}><p>Loading the menu…</p></GuestShell>}>
