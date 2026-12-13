@@ -1,4 +1,5 @@
 import "server-only";
+import type { LineChoice, LinePick } from "@/lib/choices";
 import { businessHeader } from "@/lib/active-business";
 import { oauthConfig } from "@/lib/env";
 import type { CateringResult } from "@/lib/catering-api";
@@ -22,6 +23,8 @@ export interface CateringLine {
   section?: string | null;
   clientNote?: string | null;
   kitchenNote?: string | null;
+  /** Sprint 5.3: every choice group the item had, with what this line picked. */
+  choices?: LineChoice[] | null;
 }
 
 /** Included lines are in the total; optional lines are offered and not in it; internal lines are the kitchen's only. */
@@ -36,6 +39,8 @@ export interface CateringLineWrite {
   section?: string | null;
   clientNote?: string | null;
   kitchenNote?: string | null;
+  /** Sprint 5.3: picks per group; null keeps a saved line's picks. */
+  choices?: LinePick[] | null;
 }
 
 export interface CateringJobSummary {

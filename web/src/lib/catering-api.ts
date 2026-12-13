@@ -1,4 +1,5 @@
 import "server-only";
+import type { ChoiceGroup } from "@/lib/choices";
 import type { Charges } from "@/lib/catering-jobs";
 import { isTimeZone } from "@/lib/local-time";
 import { businessHeader } from "@/lib/active-business";
@@ -69,6 +70,8 @@ export interface CateringItem {
   active?: boolean;
   /** Sprint 4.5: what one unit costs the business; staff-only. */
   unitCostCents?: number | null;
+  /** Sprint 5.3: the item's choice groups ("Sides, choose 2"). */
+  choiceGroups?: ChoiceGroup[] | null;
 }
 
 /** An item's details (Sprint 2.3). Allergens come from the business's allergen list (Settings › Lists). */
@@ -82,6 +85,8 @@ export interface MenuItemDetails {
   onStorefront: boolean;
   active: boolean;
   unitCostCents: number | null;
+  /** Sprint 5.3: the item's choice groups, replaced as a whole. */
+  choiceGroups: ChoiceGroup[];
 }
 
 export interface MenuLists {
@@ -374,9 +379,20 @@ export function parseMenuWrite(form: FormData): { ok: true; value: MenuWrite } |
         onStorefront: form.get("onStorefront") === "on",
         active: form.get("active") === "on",
         unitCostCents: costCents(String(form.get("unitCost") ?? "")),
+        choiceGroups: choiceGroupsOf(String(form.get("choiceGroups") ?? "[]")),
       },
     },
   };
+}
+
+/** The Choices section's groups (Sprint 5.3); GeekAPI checks names, bounds and options. */
+function choiceGroupsOf(raw: string): ChoiceGroup[] {
+  try {
+    const parsed = JSON.parse(raw) as ChoiceGroup[];
+    return Array.isArray(parsed) ? parsed.slice(0, 10) : [];
+  } catch {
+    return [];
+  }
 }
 
 /** A cost typed in dollars; empty or not an amount is "not known". */

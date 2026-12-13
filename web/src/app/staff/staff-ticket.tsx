@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { dollars } from "@/lib/catering-api";
 import type { CateringLine } from "@/lib/catering-jobs";
+import { choiceProgress, choiceText } from "@/lib/choices";
 
 const focus = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C83803]";
 
@@ -23,7 +24,12 @@ export function menuRows(lines: CateringLine[]): MenuRow[] {
       ].filter(Boolean).join(", "),
       amount: status === "included" ? `$${dollars(Math.round(line.quantity * line.unitPriceCents))}` : "not in total",
       section: line.section ?? null,
-      notes: [line.clientNote ? `Client: ${line.clientNote}` : null, line.kitchenNote ? `Kitchen: ${line.kitchenNote}` : null].filter((n): n is string => !!n),
+      notes: [
+        // Sprint 5.3: the picks under the line, with "1 of 2 picked" while a group is unfinished.
+        ...(line.choices ?? []).map((c) => (choiceProgress(c) ? `${choiceText(c)} (${choiceProgress(c)})` : choiceText(c))),
+        line.clientNote ? `Client: ${line.clientNote}` : null,
+        line.kitchenNote ? `Kitchen: ${line.kitchenNote}` : null,
+      ].filter((n): n is string => !!n),
     };
   });
 }

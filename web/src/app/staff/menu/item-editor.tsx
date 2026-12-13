@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState, useTransition } from "react";
 import { beginMenuPhotoUpload, saveMenuItem, type MenuSaveState } from "@/app/staff/menu/actions";
 import type { CateringItem, MenuLists, MenuWrite } from "@/lib/catering-api";
+import { ChoiceGroupsEditor } from "@/app/staff/menu/choice-groups";
 
 const field = "h-10 rounded border border-black/15 px-2";
 
@@ -240,6 +241,11 @@ export function ItemEditor({
               ))}
             </div>
           </div>
+        </fieldset>
+
+        <fieldset className="grid gap-3">
+          <legend className="text-sm font-bold uppercase tracking-wide text-black/60">Choices</legend>
+          <ChoiceGroupsEditor key={version ?? "new"} initial={conflict ? conflict.submitted.details.choiceGroups : item?.choiceGroups ?? []} />
         </fieldset>
 
         <fieldset className="grid gap-3">

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { CateringDeliveryZone, CateringItem } from "@/lib/catering-api";
 import type { CateringLine, LineStatus } from "@/lib/catering-jobs";
+import { choiceProgress, choicesFor, choiceText, choosePrompt, priceChange, type ChoiceGroup, type LineChoice, type LinePick } from "@/lib/choices";
 
 const field = "h-10 rounded border border-black/10 px-2 dark:border-white/15";
 
@@ -23,18 +24,27 @@ interface Line {
   kitchenNote: string;
   /** Sprint 4.2: the Geek-Accounting tax rate (percent) the line was saved with; null for a line not saved yet. */
   taxRate: number | null;
+  /** Sprint 5.3: the item's choice groups, the picks, and the choices as the line was saved (null for a new line). */
+  groups: ChoiceGroup[];
+  picks: LinePick[];
+  saved: LineChoice[] | null;
+  /** True once someone changes a saved line's picks; a new line always sends them. */
+  picksChanged: boolean;
 }
 
 const cents = (value: number) => `$${(value / 100).toFixed(2)}`;
 const follows = (line: Line) => line.pricingMode === "per_person" && line.typedQuantity === null;
 const quantityOf = (line: Line, guests: number) =>
   follows(line) ? Math.ceil(Math.max(guests, 1) / Math.max(line.servings ?? 1, 1)) : (line.typedQuantity ?? 1);
-const priceOf = (line: Line) => line.repriceCents ?? line.basePriceCents;
+/** The line's choices as they stand: the saved ones until someone changes the picks. */
+const choicesOf = (line: Line): LineChoice[] => (line.saved && !line.picksChanged ? line.saved : choicesFor(line.groups, line.picks));
+/** A saved price already holds its saved picks' changes; new picks move it by the difference. */
+const priceOf = (line: Line) => line.repriceCents ?? line.basePriceCents + priceChange(choicesOf(line)) - priceChange(line.saved ?? []);
 
 let counter = 0;
 const nextKey = () => `line-${++counter}`;
 
-function fromSaved(line: CateringLine): Line {
+function fromSaved(line: CateringLine, groups: ChoiceGroup[]): Line {
   const followsGuests = line.followsGuests ?? line.pricingMode === "per_person";
   return {
     key: nextKey(),
@@ -50,6 +60,10 @@ function fromSaved(line: CateringLine): Line {
     clientNote: line.clientNote ?? "",
     kitchenNote: line.kitchenNote ?? "",
     taxRate: line.taxId ? line.taxRate ?? 0 : 0,
+    groups,
+    picks: (line.choices ?? []).map((c) => ({ groupId: c.groupId, optionIds: c.picks.map((p) => p.id) })),
+    saved: line.choices ?? [],
+    picksChanged: false,
   };
 }
 
@@ -68,6 +82,10 @@ function fromItem(item: CateringItem, section: string | null): Line {
     clientNote: "",
     kitchenNote: "",
     taxRate: null,
+    groups: item.choiceGroups ?? [],
+    picks: [],
+    saved: null,
+    picksChanged: false,
   };
 }
 
@@ -89,7 +107,8 @@ export function LineEditor({
   zones?: CateringDeliveryZone[];
 }) {
   const root = useRef<HTMLDivElement>(null);
-  const [lines, setLines] = useState<Line[]>(() => (selected ?? []).map(fromSaved));
+  const [lines, setLines] = useState<Line[]>(() =>
+    (selected ?? []).map((line) => fromSaved(line, items.find((item) => item.id === line.cateringItemId)?.choiceGroups ?? [])));
   const [extraSections, setExtraSections] = useState<string[]>([]);
   const [guests, setGuests] = useState(initialGuests);
   const [zoneId, setZoneId] = useState<string | null>(null);
@@ -192,6 +211,8 @@ export function LineEditor({
       section: line.section,
       clientNote: line.clientNote.trim() || null,
       kitchenNote: line.kitchenNote.trim() || null,
+      // Sprint 5.3: null keeps a saved line's picks.
+      choices: line.saved && !line.picksChanged ? null : line.picks,
     })),
   );
 
@@ -332,6 +353,12 @@ export function LineEditor({
                       <span className="w-24 text-right tabular-nums">{inTotal ? cents(quantity * priceOf(line)) : "not in total"}</span>
                       <button type="button" onClick={() => setOpen(open === line.key ? null : line.key)} aria-expanded={open === line.key} aria-label={`Edit ${line.name}`} className="px-2">✎</button>
                     </div>
+                    {choicesOf(line).map((choice) => (
+                      <p key={choice.groupId} className="pl-6 text-xs">
+                        └ {choiceText(choice)}
+                        {choiceProgress(choice) ? <strong className="ml-2 text-[#8a4b00] dark:text-amber-300">⚠ {choiceProgress(choice)}</strong> : null}
+                      </p>
+                    ))}
                     {line.kitchenNote.trim() ? <p className="pl-6 text-xs">└ Kitchen: {line.kitchenNote}</p> : null}
                     {line.clientNote.trim() ? <p className="pl-6 text-xs">└ Client: {line.clientNote}</p> : null}
                     {open === line.key ? (
@@ -384,6 +411,31 @@ function LinePanel({
 }) {
   return (
     <div className="mt-2 grid gap-2 rounded bg-black/[0.03] p-3 sm:grid-cols-2">
+      {line.groups.map((group) => {
+        const ids = line.picks.find((p) => p.groupId === group.id)?.optionIds ?? [];
+        const pick = (optionId: string, on: boolean) => {
+          const next = on ? [...ids, optionId] : ids.filter((id) => id !== optionId);
+          onChange({
+            picks: [...line.picks.filter((p) => p.groupId !== group.id), { groupId: group.id, optionIds: next }],
+            picksChanged: true,
+          });
+        };
+        return (
+          <fieldset key={group.id} className="grid gap-1 sm:col-span-2">
+            <legend className="font-semibold">{group.name}, {choosePrompt(group).toLowerCase()} · {ids.length} of {group.min || group.max} picked</legend>
+            <div className="flex flex-wrap gap-3">
+              {group.options.map((option) => (
+                <label key={option.id} className="flex items-center gap-2">
+                  <input type="checkbox" checked={ids.includes(option.id)} disabled={!ids.includes(option.id) && ids.length >= group.max}
+                    onChange={(event) => pick(option.id, event.target.checked)} />
+                  {option.name}
+                  {option.priceChangeCents ? <span className="text-xs">{option.priceChangeCents > 0 ? "+" : "−"}{cents(Math.abs(option.priceChangeCents))}</span> : null}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        );
+      })}
       <label className="grid gap-1">
         Quantity{line.pricingMode === "per_person" && line.typedQuantity === null ? " (follows guests)" : ""}
         <span className="flex gap-2">

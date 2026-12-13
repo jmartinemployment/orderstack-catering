@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { acceptLink } from "@/app/p/[token]/actions";
 import { openProposal, publicBusiness } from "@/lib/catering-public";
+import { choiceText } from "@/lib/choices";
 
 const money = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const percent = (ppm: number) => `${(ppm / 10000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "")}%`;
@@ -66,7 +67,10 @@ export async function Proposal({
         <tbody>
           {row.lines.map((line) => (
             <tr key={line.id} className="border-t border-white/20">
-              <td className="py-2">{line.name}</td>
+              <td className="py-2">
+                {line.name}
+                {(line.choices ?? []).map((choice) => <span key={choice.groupId} className="block text-sm opacity-80">{choiceText(choice)}</span>)}
+              </td>
               <td className="py-2 text-right">{line.quantity} × {money(line.unitPriceCents)}</td>
               <td className="py-2 text-right">{money(line.quantity * line.unitPriceCents)}</td>
             </tr>
