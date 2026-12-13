@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { confirmFromToday } from "@/app/staff/today-actions";
+import { acceptFromToday, confirmFromToday, declineFromToday } from "@/app/staff/today-actions";
 import { dayKey, dayLabel, when } from "@/app/staff/staff-format";
 import { dollars } from "@/lib/catering-api";
 import type { ActionRow } from "@/lib/catering-jobs";
@@ -7,6 +7,7 @@ import type { ActionRow } from "@/lib/catering-jobs";
 /** A row's one sentence (Sprint 3.7). */
 function sentence(row: ActionRow): string {
   const who = row.clientName ?? "A job";
+  if (row.kind === "accept_order") return `Storefront order · ${who} · ${row.guestCount} guests · over the auto-accept limit`;
   if (row.kind === "confirm") return `${who}, ${row.guestCount} guests, is a draft waiting to be confirmed.`;
   if (row.kind === "overdue") return `${who} is past its deliver-by and not delivered.`;
   if (row.kind === "installment_past_due") return `${row.installment ?? "Balance"} past due · ${who} · $${dollars(row.balanceCents)}`;
@@ -39,7 +40,29 @@ export function ActionRows({ rows, zoneOf }: { rows: ActionRow[]; zoneOf: (locat
                 {" · "}{row.kind === "collect" ? "Delivered" : row.kind === "installment_past_due" ? "Since" : row.kind === "dispute" ? "Answer by" : "Due"} {dayLabel(dayKey(row.dueAt, zone))}, {when(row.dueAt, zone)}
               </p>
             </div>
-            {row.kind === "confirm" ? (
+            {row.kind === "accept_order" ? (
+              <div className="flex flex-wrap items-start gap-2">
+                <form action={acceptFromToday}>
+                  <input type="hidden" name="jobId" value={row.jobId} />
+                  <input type="hidden" name="version" value={row.version} />
+                  <input type="hidden" name="client" value={row.clientName ?? "The guest"} />
+                  <button type="submit" className="btn btn-primary">Accept</button>
+                </form>
+                <details>
+                  <summary className="btn cursor-pointer list-none border border-black/15 bg-white text-[#0B162A]">Decline</summary>
+                  <form action={declineFromToday} className="mt-2 grid gap-2">
+                    <input type="hidden" name="jobId" value={row.jobId} />
+                    <input type="hidden" name="version" value={row.version} />
+                    <input type="hidden" name="client" value={row.clientName ?? "The guest"} />
+                    <label className="grid gap-1 text-sm">
+                      Why? The guest is emailed this.
+                      <input name="reason" required maxLength={500} placeholder="We're fully booked that day." className="h-10 rounded border border-black/15 px-2" />
+                    </label>
+                    <button type="submit" className="btn border border-black/15 bg-white text-[#8C2703]">Decline and refund</button>
+                  </form>
+                </details>
+              </div>
+            ) : row.kind === "confirm" ? (
               <form action={confirmFromToday}>
                 <input type="hidden" name="jobId" value={row.jobId} />
                 <input type="hidden" name="version" value={row.version} />

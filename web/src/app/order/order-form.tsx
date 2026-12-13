@@ -1,34 +1,98 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GuestLocationChoice } from "@/app/guest-location";
-import { GuestOrderForm } from "@/app/order/guest-order-form";
-import { guestLocation, publicBusiness, publicMenu, publicZones } from "@/lib/catering-public";
-import { todayIn } from "@/lib/local-time";
+import { GuestShell } from "@/app/guest-shell";
+import { Storefront, type StorefrontStart } from "@/app/order/storefront";
+import { guestLocation, guestOrder, publicBusiness, publicMenu, publicZones } from "@/lib/catering-public";
+import { localDay, todayIn, toLocalInput } from "@/lib/local-time";
 
-/** /order (blueprint 1.4): the guest's own form, for the business that owns this host. Nothing here names a staff field or a system. */
-export async function OrderForm({ searchParams }: { searchParams: Promise<{ location?: string | string[] }> }) {
+/** A week after a local date ("2026-12-18" → "2026-12-25"). */
+function weekAfter(date: string): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 7);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * /order for the business that owns this host. "Order again" (?again=link) starts from that order: the same service, place, guests and
+ * cart, one week later at the same time. Nothing here names a staff field or a system.
+ */
+export async function OrderForm({ searchParams }: { searchParams: Promise<{ location?: string | string[]; again?: string | string[] }> }) {
   const params = await searchParams;
   const business = await publicBusiness();
   if (!business.ok && business.status === 404) notFound();
-  if (!business.ok) return <p role="alert">Ordering is not available right now. Please try again in a moment, or call us.</p>;
+  if (!business.ok) {
+    return <GuestShell brand={null}><p role="alert">Ordering is not available right now. Please try again in a moment, or call us.</p></GuestShell>;
+  }
+  const brand = business.value.brand;
   if (business.value.orderingOpen === false) {
     return (
-      <p role="status">
-        Online ordering isn&apos;t open yet. Call us or <Link href="/quote" className="underline">request a quote</Link>.
-      </p>
+      <GuestShell brand={brand}>
+        <p role="status">Online ordering isn&apos;t open yet. Call us or <Link href="/quote" className="underline">request a quote</Link>.</p>
+      </GuestShell>
     );
   }
-  const locationId = guestLocation(business.value, typeof params.location === "string" ? params.location : null);
-  if (!locationId) return <GuestLocationChoice path="/order" business={business.value} />;
-  const zone = business.value.locations.find((place) => place.id === locationId)?.timeZone ?? null;
+
+  const again = typeof params.again === "string" ? await guestOrder(params.again) : null;
+  const previous = again?.ok ? again.value : null;
+  const chosen = previous?.locationId ?? (typeof params.location === "string" ? params.location : null);
+  const locationId = guestLocation(business.value, chosen);
+  if (!locationId) return <GuestShell brand={brand}><GuestLocationChoice path="/order" business={business.value} /></GuestShell>;
+  const location = business.value.locations.find((place) => place.id === locationId)!;
+  if (!location.timeZone) {
+    return <GuestShell brand={brand}><p role="status">Online ordering isn&apos;t open yet. Call us or <Link href="/quote" className="underline">request a quote</Link>.</p></GuestShell>;
+  }
   const [menu, zones] = await Promise.all([publicMenu(locationId), publicZones(locationId)]);
-  if (!menu.ok) return <p role="alert">The menu is not available right now. Please try again in a moment, or call us.</p>;
+  if (!menu.ok) return <GuestShell brand={brand}><p role="alert">The menu is not available right now. Please try again in a moment, or call us.</p></GuestShell>;
+
+  let start: StorefrontStart | null = null;
+  if (previous) {
+    const date = localDay(previous.deliverByAt, location.timeZone);
+    const zip = previous.venue.match(/(\d{5})(?:-\d{4})?\s*$/)?.[1] ?? "";
+    start = {
+      delivery: previous.delivery,
+      address: previous.delivery ? previous.venue.replace(/,?\s*\d{5}(?:-\d{4})?\s*$/, "") : "",
+      zip,
+      date: weekAfter(date),
+      time: toLocalInput(previous.deliverByAt, location.timeZone).slice(11, 16),
+      guests: previous.guestCount,
+      cart: previous.lines.map((line) => ({
+        itemId: line.cateringItemId,
+        quantity: line.quantity,
+        picks: line.choices.map((c) => ({ groupId: c.groupId, optionIds: c.picks.map((p) => p.id) })),
+      })),
+      againNumber: previous.number,
+    };
+  }
+
   return (
-    <GuestOrderForm
-      locationId={locationId}
-      items={menu.value.map(({ id, name, pricingMode, servings, unitPriceCents }) => ({ id, name, pricingMode, servings, unitPriceCents }))}
-      zones={zones.ok ? zones.value.map(({ id, name, minimumSubtotalCents, feeCents, postalCodes }) => ({ id, name, minimumSubtotalCents, feeCents, postalCodes })) : []}
-      today={zone ? todayIn(zone) : new Date().toISOString().slice(0, 10)}
-    />
+    <GuestShell brand={brand}>
+      <Storefront
+        locationId={locationId}
+        timeZone={location.timeZone}
+        today={todayIn(location.timeZone)}
+        styles={location.onlineStyles ?? ["pickup", "drop_off"]}
+        leadHours={location.leadHours ?? 24}
+        cardPayments={business.value.cardPayments === true}
+        businessName={brand.displayName}
+        items={menu.value.map((item) => ({
+          id: item.id,
+          name: item.name,
+          category: item.category ?? null,
+          description: item.description ?? null,
+          photoUrl: item.photoUrl ?? null,
+          dietaryTags: item.dietaryTags ?? [],
+          pricingMode: item.pricingMode,
+          servings: item.servings,
+          unitPriceCents: item.unitPriceCents,
+          leadTimeMinutes: item.leadTimeMinutes,
+          minQty: item.minQty,
+          maxQty: item.maxQty,
+          choiceGroups: item.choiceGroups ?? [],
+        }))}
+        zones={zones.ok ? zones.value.map(({ id, name, minimumSubtotalCents, feeCents, postalCodes }) => ({ id, name, minimumSubtotalCents, feeCents, postalCodes: postalCodes ?? [] })) : []}
+        start={start}
+      />
+    </GuestShell>
   );
 }

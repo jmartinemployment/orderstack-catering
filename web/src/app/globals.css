@@ -325,3 +325,37 @@ html, body {
     }
   }
 }
+
+/* TenantBrand (P1.3, Sprint 5): guest pages (/order, /quote, /p, /pay) read only these tokens. A business's own accent overrides
+   --tenant-accent on the page; every other value is the platform palette until White label sets them per business. */
+.guest {
+  --tenant-accent: #0b162a;
+  --tenant-accent-hover: color-mix(in oklab, var(--tenant-accent) 82%, black);
+  --tenant-on-accent: #ffffff;
+  --guest-bg: #ffffff;
+  --guest-fg: #14171f;
+  --guest-muted: #555c69;
+  --guest-card: #f5f6f8;
+  --guest-line: rgb(0 0 0 / 14%);
+  --guest-field: #ffffff;
+  --guest-ok: #1f6b3a;
+  --guest-warn: #8a4b00;
+  --guest-bad: #8a2702;
+  background: var(--guest-bg);
+  color: var(--guest-fg);
+}
+
+@media (prefers-color-scheme: dark) {
+  .guest {
+    --tenant-accent-hover: color-mix(in oklab, var(--tenant-accent) 82%, white);
+    --guest-bg: #111318;
+    --guest-fg: #eef0f4;
+    --guest-muted: #a9b0bd;
+    --guest-card: #1b1e25;
+    --guest-line: rgb(255 255 255 / 16%);
+    --guest-field: #0c0e12;
+    --guest-ok: #74d394;
+    --guest-warn: #f2b45a;
+    --guest-bad: #ff9473;
+  }
+}

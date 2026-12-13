@@ -78,7 +78,19 @@ export interface EventNotes {
   dietaryNeeds: DietaryNeed[];
 }
 
+/** Sprint 5.6 and 5.7: a storefront order's hold, whether it waits for staff, its guest link and what the guest gave at checkout. */
+export interface StorefrontFacts {
+  awaitingAcceptance: boolean;
+  holdExpiresAt: string | null;
+  guestToken: string | null;
+  poNumber: string | null;
+  costCenter: string | null;
+  taxExemptRequested: boolean;
+}
+
 export interface CateringJob extends CateringJobSummary {
+  /** Sprint 5.6: set on storefront orders only. */
+  storefront?: StorefrontFacts | null;
   /** The job's Geek-Accounting customer (cus_...) and contact (cont_...), P2.3. */
   customerId: string | null;
   contactId: string | null;
@@ -369,7 +381,7 @@ export function updateBooking(accessToken: string, bookingId: string, showPartSu
 
 /** One row of Today's "Needs action" queue (Sprint 3.7). */
 export interface ActionRow {
-  kind: "confirm" | "overdue" | "collect" | "installment_due" | "installment_past_due" | "dispute";
+  kind: "confirm" | "overdue" | "collect" | "installment_due" | "installment_past_due" | "dispute" | "accept_order";
   jobId: string;
   locationId: string;
   clientName: string | null;
@@ -408,6 +420,20 @@ export function moveJobTo(accessToken: string, id: string, version: number, stat
     method: "POST",
     headers: { "Content-Type": "application/json", "If-Match": `"${version}"` },
     body: JSON.stringify({ status }),
+  });
+}
+
+/** Sprint 5.7: accept a storefront order waiting over the auto-accept limit. */
+export function acceptStorefrontOrder(accessToken: string, id: string, version: number) {
+  return call<CateringJob>(accessToken, `/api/catering/jobs/${id}/accept`, { method: "POST", headers: { "If-Match": `"${version}"` } });
+}
+
+/** Sprint 5.7: decline it with a reason the guest is emailed; any payment is refunded. */
+export function declineStorefrontOrder(accessToken: string, id: string, version: number, reason: string) {
+  return call<CateringJob>(accessToken, `/api/catering/jobs/${id}/decline`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "If-Match": `"${version}"` },
+    body: JSON.stringify({ reason }),
   });
 }
 

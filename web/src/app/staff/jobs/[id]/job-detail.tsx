@@ -235,10 +235,21 @@ async function Overview({ job, zone, closed, customer, accessToken }: {
     </div>
   ) : null;
   const contact = customer?.contacts.find((c) => c.id === job.contactId) ?? null;
+  // Sprint 5.6 and 5.7: what the guest gave at checkout, and whether the order still waits for Accept or Decline on Today.
+  const facts = job.storefront;
+  const storefront = facts ? (
+    <div className="grid gap-1 rounded border border-black/10 p-3 text-sm" role="note">
+      <p className="font-bold">Storefront order</p>
+      {facts.awaitingAcceptance ? <p className="font-semibold text-[#8a4b00]">⚠ Over the auto-accept limit: accept or decline it on Today.</p> : null}
+      {facts.holdExpiresAt ? <p>Held while the guest pays.</p> : null}
+      <p>PO {facts.poNumber ?? "none"} · Cost center {facts.costCenter ?? "none"}{facts.taxExemptRequested ? " · Tax-exempt requested: check the certificate" : ""}</p>
+    </div>
+  ) : null;
   if (closed) {
     return (
       <div className="grid gap-3">
         <p>{job.venue}{job.deliveryZoneName ? ` · ${job.deliveryZoneName}` : ""}</p>
+        {storefront}
         {band}
         <NotesSummary kitchenNote={job.dietaryNotes} notes={job.eventNotes} />
       </div>
@@ -249,6 +260,7 @@ async function Overview({ job, zone, closed, customer, accessToken }: {
   const rules = place ? clockRulesFor(place, zones.ok ? zones.value : []) : null;
   return (
     <div className="grid gap-5">
+      {storefront}
       {band}
       {contact && customer ? (
         <SaveBar
