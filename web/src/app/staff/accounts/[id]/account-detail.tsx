@@ -4,6 +4,10 @@ import { StaffNotice } from "@/app/staff/connect-books-notice";
 import { dollars } from "@/lib/catering-api";
 import type { CateringCustomerContact } from "@/lib/catering-ledger";
 import { getCustomer, listCustomers } from "@/lib/catering-ledger";
+import { listLocations } from "@/lib/catering-api";
+import { listPeople, listTasks } from "@/lib/catering-jobs";
+import { locationZones, todayIn } from "@/lib/local-time";
+import { TasksCard } from "@/app/staff/tasks-card";
 import { readSession } from "@/lib/session";
 import { SheetHeading } from "@/app/staff/staff-ticket";
 
@@ -30,7 +34,14 @@ export async function AccountDetail({
   const row = customer.value;
   const settings = row.settings;
   // People other customers have, to add here too (Sprint 2.2: one person, several customers).
-  const all = await listCustomers(session.accessToken);
+  const [all, tasks, people, locations] = await Promise.all([
+    listCustomers(session.accessToken),
+    // Sprint 7.5: the account's tasks, counted in the first location's day.
+    listTasks(session.accessToken, "account", row.id),
+    listPeople(session.accessToken),
+    listLocations(session.accessToken),
+  ]);
+  const firstZone = locations.ok ? locationZones(locations.value).first : null;
   const mine = new Set(row.contacts.map((contact) => contact.id));
   const others = all.ok
     ? [...new Map(all.value
@@ -50,6 +61,13 @@ export async function AccountDetail({
           {row.creditLimitCents == null ? "" : `, limit $${dollars(row.creditLimitCents)}`}
         </p>
       </div>
+
+      {firstZone ? (
+        <div className="sm:max-w-md">
+          <TasksCard subjectKind="account" subjectId={row.id} tasks={tasks} people={people.ok ? people.value : []} me={session.user.sub}
+            today={todayIn(firstZone)} back={`/accounts/${encodeURIComponent(row.id)}`} />
+        </div>
+      ) : null}
 
       <section className="flex flex-col gap-4">
         <SheetHeading>Customer</SheetHeading>

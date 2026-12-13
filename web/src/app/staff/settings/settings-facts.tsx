@@ -23,6 +23,8 @@ import { SpecialMenus } from "@/app/staff/settings/special-menus";
 import { SetupChecklist } from "@/app/staff/setup-checklist";
 import { ChargesEditor } from "@/app/staff/jobs/[id]/charges-editor";
 import { saveAllergenList } from "@/app/staff/menu/actions";
+import { saveQuoteListsAction } from "@/app/staff/settings/actions";
+import { getQuoteLists } from "@/lib/catering-jobs";
 import {
   listSpecialMenus,
   listItems,
@@ -57,7 +59,7 @@ export async function SettingsFacts({
     return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
   }
   if (locations.value.length === 0) return <p role="alert">Catering has no location.</p>;
-  const [zones, retention, business, accounting, setup, payments, specials, menus] = await Promise.all([
+  const [zones, retention, business, accounting, setup, payments, specials, menus, quoteLists] = await Promise.all([
     Promise.all(locations.value.map((location) => listZones(session.accessToken, location.id))),
     getFileRetention(session.accessToken),
     getBusinessSettings(session.accessToken),
@@ -67,6 +69,8 @@ export async function SettingsFacts({
     // Sprint 5.8: each location's special menus, and its items to choose from.
     Promise.all(locations.value.map((location) => listSpecialMenus(session.accessToken, location.id))),
     Promise.all(locations.value.map((location) => listItems(session.accessToken, location.id))),
+    // Sprint 7.1: lost reasons, lead sources and follow-up days.
+    getQuoteLists(session.accessToken),
   ]);
   // Sprint 4.2: Settings › Tax maps each category to a Geek-Accounting tax (opening it refreshes the tax copy).
   const taxSettings = accounting.ok && accounting.value.connected ? await getTaxSettings(session.accessToken) : null;
@@ -241,9 +245,32 @@ export async function SettingsFacts({
               </select>
             </label>
             <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Save list</button>
-            <p className="w-full text-sm">The menu editor offers these allergens. Lost reasons and lead sources join this list later.</p>
+            <p className="w-full text-sm">The menu editor offers these allergens.</p>
           </form>
         ) : null}
+        {quoteLists.ok ? (
+          <form action={saveQuoteListsAction} className="grid gap-4 sm:grid-cols-2">
+            <label className="grid gap-1 text-sm">
+              Why a quote is lost (one a line)
+              <textarea name="lostReasons" rows={6} defaultValue={quoteLists.value.lostReasons.join("\n")} className="rounded border border-black/10 px-2 py-1" />
+              <span>Mark lost needs one of these.</span>
+            </label>
+            <label className="grid gap-1 text-sm">
+              Where leads come from (one a line)
+              <textarea name="leadSources" rows={6} defaultValue={quoteLists.value.leadSources.join("\n")} className="rounded border border-black/10 px-2 py-1" />
+              <span>New quotes choose one.</span>
+            </label>
+            <label className="grid gap-1 text-sm">
+              Follow up a sent quote not opened after (days)
+              <input type="number" name="followUpUnopenedDays" min={1} max={30} required defaultValue={quoteLists.value.followUpUnopenedDays} className="h-10 w-24 rounded border border-black/10 px-2" />
+            </label>
+            <label className="grid gap-1 text-sm">
+              Follow up an opened quote not answered after (days)
+              <input type="number" name="followUpUnansweredDays" min={1} max={30} required defaultValue={quoteLists.value.followUpUnansweredDays} className="h-10 w-24 rounded border border-black/10 px-2" />
+            </label>
+            <button type="submit" className="btn w-fit border border-black/15 bg-white text-[#0B162A]">Save quote lists</button>
+          </form>
+        ) : <p role="alert">GeekAPI refused the quote lists ({quoteLists.status}): {quoteLists.detail}</p>}
       </section>
       <section id="terms" className="flex flex-col gap-4">
         <SheetHeading>Papers</SheetHeading>

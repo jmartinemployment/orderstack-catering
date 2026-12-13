@@ -32,6 +32,7 @@ import {
   type OrderingSettings,
 } from "@/lib/catering-api";
 import { parseCharges } from "@/lib/charges-form";
+import { saveQuoteLists } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
 function notice(message: string): never {
@@ -270,4 +271,27 @@ export async function deleteSpecialMenuForm(form: FormData) {
   const deleted = await deleteSpecialMenu(await accessToken(), id);
   if (!deleted.ok) notice(`GeekAPI refused the delete (${deleted.status}): ${deleted.detail}`);
   notice(`${deleted.value.name} is deleted; its link no longer works.`);
+}
+
+/** One item a line, blanks dropped (Settings › Lists). */
+function lines(form: FormData, name: string): string[] {
+  return String(form.get(name) ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+}
+
+/**
+ * Settings › Lists (Sprint 7.1, 7.7): the reasons a quote can be marked lost, where leads come from, and how many days a sent quote may
+ * go unopened, or an opened one unanswered, before Today asks for a follow-up.
+ */
+export async function saveQuoteListsAction(form: FormData) {
+  const unopened = Number(form.get("followUpUnopenedDays"));
+  const unanswered = Number(form.get("followUpUnansweredDays"));
+  if (!Number.isInteger(unopened) || !Number.isInteger(unanswered)) notice("Follow-up days are whole numbers from 1 to 30.");
+  const saved = await saveQuoteLists(await accessToken(), {
+    lostReasons: lines(form, "lostReasons"),
+    leadSources: lines(form, "leadSources"),
+    followUpUnopenedDays: unopened,
+    followUpUnansweredDays: unanswered,
+  });
+  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `GeekAPI refused the lists (${saved.status}): ${saved.detail}`);
+  notice(`Saved ${saved.value.lostReasons.length} lost reasons, ${saved.value.leadSources.length} lead sources and the follow-up days.`);
 }

@@ -154,6 +154,61 @@ export interface CateringQuoteSummary {
   locationId: string;
   /** The event date the guest asked for on /quote (1.5), "2027-03-04"; null for a quote staff started. */
   eventDate?: string | null;
+  /** Sprint 7.2: the stage and since when, the client's total (null while incomplete), the newest activity and the follow-up day. */
+  stage?: QuoteStage;
+  stageSince?: string | null;
+  valueCents?: number | null;
+  lastActivityAt?: string | null;
+  followUpOn?: string | null;
+  lostReason?: string | null;
+  source?: string | null;
+}
+
+/** Sprint 7.1 (Reference: Quote stage). Sent, Viewed and Accepted are set by the system; Lost needs a reason. */
+export type QuoteStage = "new" | "contacted" | "sent" | "viewed" | "accepted" | "confirmed" | "lost";
+
+/** Where a quote stands (7.1, 7.4): stage and since when, staff's marks, the follow-up day, and the client's earlier jobs. */
+export interface QuotePipeline {
+  stage: QuoteStage;
+  stageSince: string;
+  contactedAt: string | null;
+  lostAt: string | null;
+  lostReason: string | null;
+  followUpOn: string | null;
+  bookedBefore: number;
+  lastBookedAt: string | null;
+}
+
+/** Settings › Lists (7.1, 7.7). */
+export interface QuoteLists {
+  lostReasons: string[];
+  leadSources: string[];
+  followUpUnopenedDays: number;
+  followUpUnansweredDays: number;
+}
+
+/** A staff member of the business, as last seen signing in (7.5). */
+export interface Person {
+  userId: string;
+  name: string;
+  email: string | null;
+}
+
+export type TaskSubject = "quote" | "job" | "account";
+
+/** A task on a quote, a job or an account (7.5). */
+export interface CateringTask {
+  id: string;
+  subjectKind: TaskSubject;
+  subjectId: string;
+  subjectName: string | null;
+  title: string;
+  dueOn: string;
+  ownerId: string;
+  ownerName: string;
+  createdBy: string;
+  createdAt: string;
+  doneAt: string | null;
 }
 
 /** The guest's answers on a short quote request (1.5), exactly as given. serviceStyle is "not_sure" when the guest did not know. */
@@ -199,6 +254,10 @@ export interface CateringQuote {
   };
   /** Sprint 6: versions, the newest link, activity, open change requests and the acceptance. */
   proposal?: QuoteProposalFacts | null;
+  /** Sprint 7: the stage, follow-up and the client's earlier jobs. */
+  pipeline?: QuotePipeline | null;
+  /** When the request or quote came in (7.4). */
+  receivedAt?: string | null;
 }
 
 /** Sprint 6.6: a version on the Versions tab. */
@@ -210,6 +269,10 @@ export interface QuoteVersion {
   sentAt: string | null;
   chosenByClient: boolean;
   totalCents: number | null;
+  /** Sprint 7.4: the first open of a link offering it, whether the client accepted it, and what changed from the version before. */
+  viewedAt?: string | null;
+  accepted?: boolean;
+  changes?: string[] | null;
 }
 
 export interface QuoteActivity {
@@ -433,7 +496,7 @@ export function updateBooking(accessToken: string, bookingId: string, showPartSu
 /** One row of Today's "Needs action" queue (Sprint 3.7). */
 export interface ActionRow {
   kind: "confirm" | "overdue" | "collect" | "installment_due" | "installment_past_due" | "dispute" | "accept_order" | "proposal_accepted"
-    | "change_requested";
+    | "change_requested" | "follow_up";
   jobId: string;
   locationId: string;
   clientName: string | null;
@@ -560,4 +623,83 @@ export function utcStamp(value: string): string | null {
 
 export function stampInput(value: string): string {
   return value.slice(0, 16);
+}
+
+// ---- Sprint 7: the quote pipeline and tasks ----------------------------------------------------------------------------------------
+
+const json = { "Content-Type": "application/json" };
+
+/** Lost reasons, lead sources and follow-up days (Settings › Lists). The demo book uses the starting lists. */
+export async function getQuoteLists(accessToken: string): Promise<CateringResult<QuoteLists>> {
+  if (await sampleOn()) {
+    return {
+      ok: true,
+      value: {
+        lostReasons: ["Price", "Date not available", "Chose another caterer", "Event cancelled", "No reply"],
+        leadSources: ["Website", "Phone", "Email", "Referral", "Repeat client", "Walk-in"],
+        followUpUnopenedDays: 3,
+        followUpUnansweredDays: 2,
+      },
+    };
+  }
+  return call<QuoteLists>(accessToken, "/api/catering/quotes/lists");
+}
+
+/** Saves Settings › Lists (admins). */
+export function saveQuoteLists(accessToken: string, body: Partial<QuoteLists>) {
+  return call<QuoteLists>(accessToken, "/api/catering/quotes/lists", { method: "PUT", headers: json, body: JSON.stringify(body) });
+}
+
+export function markQuoteContacted(accessToken: string, id: string, name: string | null) {
+  return call<CateringQuote>(accessToken, `/api/catering/quotes/${id}/contacted`, { method: "POST", headers: json, body: JSON.stringify({ name }) });
+}
+
+export function markQuoteLost(accessToken: string, id: string, reason: string, note: string | null, name: string | null) {
+  return call<CateringQuote>(accessToken, `/api/catering/quotes/${id}/lost`, { method: "POST", headers: json, body: JSON.stringify({ reason, note, name }) });
+}
+
+export function reopenQuote(accessToken: string, id: string, name: string | null) {
+  return call<CateringQuote>(accessToken, `/api/catering/quotes/${id}/reopen`, { method: "POST", headers: json, body: JSON.stringify({ name }) });
+}
+
+/** The follow-up day ("2026-12-16"), or null to clear it. */
+export function setQuoteFollowUp(accessToken: string, id: string, on: string | null) {
+  return call<CateringQuote>(accessToken, `/api/catering/quotes/${id}/follow-up`, { method: "PUT", headers: json, body: JSON.stringify({ on }) });
+}
+
+export function logQuoteActivity(accessToken: string, id: string, kind: "follow_up" | "call" | "note", body: string | null, name: string | null) {
+  return call<CateringQuote>(accessToken, `/api/catering/quotes/${id}/activity`, { method: "POST", headers: json, body: JSON.stringify({ kind, body, name }) });
+}
+
+export function duplicateQuote(accessToken: string, id: string) {
+  return call<CateringQuote>(accessToken, `/api/catering/quotes/${id}/duplicate`, { method: "POST" });
+}
+
+/** Records the signed-in person so others can give them a task by name (7.5). */
+export function seeMe(accessToken: string, name: string | null, email: string | null) {
+  return call<Person>(accessToken, "/api/catering/people/me", { method: "PUT", headers: json, body: JSON.stringify({ name, email }) });
+}
+
+export async function listPeople(accessToken: string): Promise<CateringResult<Person[]>> {
+  if (await sampleOn()) return { ok: true, value: [] };
+  return call<Person[]>(accessToken, "/api/catering/people");
+}
+
+export async function listTasks(accessToken: string, subjectKind: TaskSubject, subjectId: string): Promise<CateringResult<CateringTask[]>> {
+  if (await sampleOn()) return { ok: true, value: [] };
+  return call<CateringTask[]>(accessToken, `/api/catering/tasks?subjectKind=${subjectKind}&subjectId=${encodeURIComponent(subjectId)}`);
+}
+
+/** My tasks (7.5): the signed-in person's own, due on or before the day (their location's today). */
+export async function myTasks(accessToken: string, through: string): Promise<CateringResult<CateringTask[]>> {
+  if (await sampleOn()) return { ok: true, value: [] };
+  return call<CateringTask[]>(accessToken, `/api/catering/tasks/mine?through=${encodeURIComponent(through)}`);
+}
+
+export function addTask(accessToken: string, body: { subjectKind: TaskSubject; subjectId: string; title: string; dueOn: string; ownerId: string | null; name: string | null }) {
+  return call<CateringTask>(accessToken, "/api/catering/tasks", { method: "POST", headers: json, body: JSON.stringify(body) });
+}
+
+export function setTaskDone(accessToken: string, id: string, done: boolean) {
+  return call<CateringTask>(accessToken, `/api/catering/tasks/${id}/done`, { method: "PUT", headers: json, body: JSON.stringify({ done }) });
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { acceptFromToday, confirmFromToday, declineFromToday } from "@/app/staff/today-actions";
+import { acceptFromToday, confirmFromToday, declineFromToday, followUpFromToday } from "@/app/staff/today-actions";
 import { dayKey, dayLabel, when } from "@/app/staff/staff-format";
 import { dollars } from "@/lib/catering-api";
 import type { ActionRow } from "@/lib/catering-jobs";
@@ -10,6 +10,7 @@ function sentence(row: ActionRow): string {
   if (row.kind === "accept_order") return `Storefront order · ${who} · ${row.guestCount} guests · over the auto-accept limit`;
   if (row.kind === "proposal_accepted") return `Proposal accepted · ${who} · ${row.guestCount} guests${row.note ? ` · ${row.note.toLowerCase()}` : ""}`;
   if (row.kind === "change_requested") return `Change requested · ${who} · “${row.note ?? ""}”`;
+  if (row.kind === "follow_up") return `${row.note ?? "Follow-up due"} · ${row.clientName ?? "A quote"}`;
   if (row.kind === "confirm") return `${who}, ${row.guestCount} guests, is a draft waiting to be confirmed.`;
   if (row.kind === "overdue") return `${who} is past its deliver-by and not delivered.`;
   if (row.kind === "installment_past_due") return `${row.installment ?? "Balance"} past due · ${who} · $${dollars(row.balanceCents)}`;
@@ -38,13 +39,14 @@ export function ActionRows({ rows, zoneOf }: { rows: ActionRow[]; zoneOf: (locat
             <div>
               <p className={late ? "font-semibold text-[#8C2703]" : "font-semibold text-[#0B162A]"}>{sentence(row)}</p>
               <p className="text-sm">
-                {row.kind === "change_requested" ? (
+                {row.kind === "change_requested" || row.kind === "follow_up" ? (
                   <Link href={`/quotes/${row.jobId}`} className="text-[#0B162A]">Quote {row.jobId.slice(0, 8)}</Link>
                 ) : (
                   <Link href={`/jobs/${row.jobId}`} className="text-[#0B162A]">Job {row.jobId.slice(0, 8)}</Link>
                 )}
                 {" · "}{row.kind === "collect" ? "Delivered" : row.kind === "installment_past_due" ? "Since" : row.kind === "dispute" ? "Answer by"
-                  : row.kind === "change_requested" ? "Asked" : row.kind === "proposal_accepted" ? "Event" : "Due"} {dayLabel(dayKey(row.dueAt, zone))}, {when(row.dueAt, zone)}
+                  : row.kind === "change_requested" ? "Asked" : row.kind === "proposal_accepted" ? "Event" : "Due"} {dayLabel(dayKey(row.dueAt, zone))}
+                {row.kind === "follow_up" ? null : `, ${when(row.dueAt, zone)}`}
               </p>
             </div>
             {row.kind === "accept_order" ? (
@@ -78,6 +80,12 @@ export function ActionRows({ rows, zoneOf }: { rows: ActionRow[]; zoneOf: (locat
               </form>
             ) : row.kind === "change_requested" ? (
               <Link href={`/quotes/${row.jobId}`} className="btn border border-black/15 bg-white text-[#0B162A] no-underline">Open quote</Link>
+            ) : row.kind === "follow_up" ? (
+              <form action={followUpFromToday}>
+                <input type="hidden" name="quoteId" value={row.jobId} />
+                <input type="hidden" name="client" value={row.clientName ?? "The quote"} />
+                <button type="submit" className="btn btn-primary">Follow up</button>
+              </form>
             ) : row.kind === "confirm" ? (
               <form action={confirmFromToday}>
                 <input type="hidden" name="jobId" value={row.jobId} />

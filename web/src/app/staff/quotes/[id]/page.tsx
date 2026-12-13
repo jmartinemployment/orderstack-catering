@@ -7,7 +7,7 @@ export default function QuotePage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string | string[]; link?: string | string[] }>;
+  searchParams: Promise<{ notice?: string | string[]; link?: string | string[]; tab?: string | string[]; use?: string | string[] }>;
 }) {
   return (
     <StaffPage title="Quote">

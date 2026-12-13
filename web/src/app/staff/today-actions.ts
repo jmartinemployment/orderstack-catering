@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { acceptStorefrontOrder, declineStorefrontOrder, moveJobTo } from "@/lib/catering-jobs";
+import { acceptStorefrontOrder, declineStorefrontOrder, logQuoteActivity, moveJobTo, setTaskDone } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
 function today(message: string): never {
@@ -54,4 +54,28 @@ export async function declineFromToday(form: FormData) {
   if (!declined.ok && declined.status === 409) today("Someone changed that order first. Today now shows it as it is.");
   if (!declined.ok) today(declined.status === 502 ? declined.detail : `GeekAPI refused the decline (${declined.status}): ${declined.detail}`);
   today(`${client}'s order is declined. The guest is emailed the reason, and any payment is refunded.`);
+}
+
+/** Sprint 7.7: [Follow up] on a quote's Today row logs the follow-up, which moves its date forward, so the row leaves Today. */
+export async function followUpFromToday(form: FormData) {
+  const id = String(form.get("quoteId") ?? "");
+  const client = String(form.get("client") ?? "The quote").slice(0, 120);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) today("That quote is missing. Reload Today.");
+  const session = await readSession(await cookies());
+  if (!session) today("The staff session is missing. Sign in again.");
+  const logged = await logQuoteActivity(session.accessToken, id, "follow_up", null, session.user.name ?? session.user.email ?? null);
+  if (!logged.ok) today(`GeekAPI refused the follow-up (${logged.status}): ${logged.detail}`);
+  const next = logged.value.pipeline?.followUpOn;
+  today(next ? `Followed up with ${client}. The next follow-up is ${next}.` : `Followed up with ${client}.`);
+}
+
+/** Sprint 7.5: tick one of My tasks done from Today. */
+export async function taskDoneFromToday(form: FormData) {
+  const id = String(form.get("taskId") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) today("That task is missing. Reload Today.");
+  const session = await readSession(await cookies());
+  if (!session) today("The staff session is missing. Sign in again.");
+  const done = await setTaskDone(session.accessToken, id, true);
+  if (!done.ok) today(`GeekAPI refused the task (${done.status}): ${done.detail}`);
+  today(`Done: ${done.value.title}.`);
 }

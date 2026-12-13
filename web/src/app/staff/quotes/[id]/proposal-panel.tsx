@@ -30,9 +30,9 @@ function plusDays(day: string, days: number): string {
 }
 
 /**
- * The quote's proposal (Sprint 6): the newest link with Viewed, Emailed and its state (6.1, 6.5, 6.10); Send version N with its last day
- * and the day choices close; Preview (6.7); the Versions tab with "Offer together" (6.6); the acceptance (6.3); and the Activity,
- * with open change requests first (6.4).
+ * The quote's Versions tab (Sprint 6, 7.4): the acceptance (6.3); the newest link with Viewed, Emailed and its state (6.1, 6.5, 6.10);
+ * Send version N with its last day and the day choices close; Preview (6.7); and each version with its sent, viewed and accepted marks,
+ * its changes from the version before, and "Offer together" (6.6). Change requests and the Activity are on the Activity tab.
  */
 export function ProposalPanel({ quote, zone, draft }: { quote: CateringQuote; zone: string; draft: boolean }) {
   const facts = quote.proposal;
@@ -45,18 +45,6 @@ export function ProposalPanel({ quote, zone, draft }: { quote: CateringQuote; zo
   return (
     <section className="flex flex-col gap-4" aria-label="Proposal">
       <SheetHeading>Proposal</SheetHeading>
-
-      {facts.openChanges.length > 0 ? (
-        <ul className="grid gap-2">
-          {facts.openChanges.map((change) => (
-            <li key={change.id} className="rounded border border-[#C83803] p-3 text-sm">
-              <p className="font-semibold text-[#8C2703]">Change requested by {change.name} on version {change.versionNumber}</p>
-              <p className="whitespace-pre-line">&ldquo;{change.body}&rdquo;</p>
-              <p className="text-black/70">{change.email} · {stamp(change.createdAt, zone)} · Saving a new version or sending again answers it.</p>
-            </li>
-          ))}
-        </ul>
-      ) : null}
 
       {facts.acceptance ? (
         <div className="rounded border border-[#1f6b3a] p-3 text-sm">
@@ -89,7 +77,7 @@ export function ProposalPanel({ quote, zone, draft }: { quote: CateringQuote; zo
       ) : <p className="text-sm">Not sent yet.</p>}
 
       {draft ? (
-        <form action={sendDraft} className="flex flex-wrap items-end gap-3">
+        <form id="send" action={sendDraft} className="flex flex-wrap items-end gap-3">
           <input type="hidden" name="id" value={quote.id} />
           <label className="grid gap-1 text-sm">Link open until
             <input type="date" name="expiresOn" defaultValue={defaultExpiry} min={today} className={field} />
@@ -102,8 +90,8 @@ export function ProposalPanel({ quote, zone, draft }: { quote: CateringQuote; zo
         </form>
       ) : null}
 
-      <details open={offerable.length > 1}>
-        <summary className="cursor-pointer font-semibold text-[#0B162A]">Versions ({facts.versions.length})</summary>
+      <div>
+        <h3 className="font-semibold text-[#0B162A]">Versions ({facts.versions.length})</h3>
         <form action={sendDraft} className="mt-2 grid gap-2">
           <input type="hidden" name="id" value={quote.id} />
           <input type="hidden" name="together" value="1" />
@@ -111,12 +99,21 @@ export function ProposalPanel({ quote, zone, draft }: { quote: CateringQuote; zo
             {facts.versions.map((version) => {
               const canOffer = draft && offerable.some((v) => v.id === version.id);
               return (
-                <li key={version.id} className="flex flex-wrap items-center gap-3 border-b border-black/10 py-2 text-sm">
-                  {canOffer ? <input type="checkbox" name="versionIds" value={version.id} aria-label={`Offer version ${version.number}`} /> : <span className="w-4" />}
-                  <span className="font-semibold">Version {version.number}</span>
-                  <span>{words(version.status)}{version.chosenByClient ? ", chosen by the client" : ""}</span>
-                  <span>{version.totalCents === null ? "incomplete" : `$${dollars(version.totalCents)}`}</span>
-                  <span className="text-black/70">{version.sentAt ? `sent ${stamp(version.sentAt, zone)}` : `saved ${stamp(version.createdAt, zone)}`}</span>
+                <li key={version.id} className="grid gap-1 border-b border-black/10 py-2 text-sm">
+                  <div className="flex flex-wrap items-center gap-3">
+                    {canOffer ? <input type="checkbox" name="versionIds" value={version.id} aria-label={`Offer version ${version.number}`} /> : <span className="w-4" />}
+                    <span className="font-semibold">Version {version.number}</span>
+                    <span>{words(version.status)}{version.chosenByClient ? ", chosen by the client" : ""}</span>
+                    <span>{version.totalCents === null ? "incomplete" : `$${dollars(version.totalCents)}`}</span>
+                    <span className="text-black/70">
+                      {version.sentAt ? `sent ${stamp(version.sentAt, zone)}` : `saved ${stamp(version.createdAt, zone)}, not sent`}
+                      {version.viewedAt ? ` · viewed ${stamp(version.viewedAt, zone)}` : ""}
+                      {version.accepted ? " · accepted" : ""}
+                    </span>
+                  </div>
+                  {version.changes && version.changes.length > 0 ? (
+                    <p className="pl-7 text-black/70">Changed from version {version.number - 1}: {version.changes.join("; ")}</p>
+                  ) : version.changes ? <p className="pl-7 text-black/70">No change a client would see from version {version.number - 1}.</p> : null}
                 </li>
               );
             })}
@@ -132,18 +129,8 @@ export function ProposalPanel({ quote, zone, draft }: { quote: CateringQuote; zo
             </div>
           ) : null}
         </form>
-      </details>
+      </div>
 
-      <details>
-        <summary className="cursor-pointer font-semibold text-[#0B162A]">Activity ({facts.activity.length})</summary>
-        {facts.activity.length === 0 ? <p className="mt-2 text-sm">Nothing yet.</p> : (
-          <ul className="mt-2 grid gap-1 text-sm">
-            {facts.activity.map((entry, i) => (
-              <li key={`${entry.kind}-${entry.at}-${i}`}><span className="text-black/70">{stamp(entry.at, zone)}</span> · {entry.text}</li>
-            ))}
-          </ul>
-        )}
-      </details>
     </section>
   );
 }

@@ -6,6 +6,7 @@ import { getMenuLists, listItems, listLocations, chooseLocation } from "@/lib/ca
 import type { CateringLine } from "@/lib/catering-jobs";
 import { todayIn } from "@/lib/local-time";
 import { addDays } from "@/app/staff/staff-format";
+import { getQuoteLists } from "@/lib/catering-jobs";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { sampleOn } from "@/lib/sample-mode";
 import { readSession } from "@/lib/session";
@@ -26,6 +27,8 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
   // A quote for someone new is a lead and needs no Geek-Accounting; choosing an existing customer does (P2.3).
   // The allergen list a dietary need can be tagged with (Sprint 2.5).
   const menuLists = await getMenuLists(session.accessToken);
+  // Sprint 7.1: where leads come from, chosen from Settings › Lists.
+  const quoteLists = await getQuoteLists(session.accessToken);
   const connected = await customersConnected(session.accessToken);
   const customers = connected.ok && connected.value ? await listCustomers(session.accessToken) : null;
   const locations = await listLocations(session.accessToken);
@@ -59,6 +62,7 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
         allergens={menuLists.ok ? menuLists.value.allergens : undefined}
         items={items.value}
         includeContactSource
+        sources={quoteLists.ok ? quoteLists.value.leadSources : undefined}
         selected={selected}
         customers={customers?.ok ? customers.value : null}
         defaults={demo ? {
@@ -66,7 +70,7 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
           contactName: "Dispatch",
           contactEmail: "events@birdroad-realty.example",
           contactPhone: "305-555-0194",
-          source: "phone",
+          source: "Phone",
           notes: "12 guests. Prices are the menu prices.",
           guestCount: 12,
           serviceStyle: "drop_off",

@@ -4,7 +4,18 @@ import { ActionRows } from "@/app/staff/action-rows";
 import { SetupBanner } from "@/app/staff/setup-checklist";
 import { CapacityMeter } from "@/app/staff/capacity-meter";
 import { dollars, listLocations, getSetup } from "@/lib/catering-api";
-import { getActionQueue, getCapacity, listJobs, listQuotes, type CateringJobSummary, type CateringQuoteSummary } from "@/lib/catering-jobs";
+import {
+  getActionQueue,
+  getCapacity,
+  listJobs,
+  listQuotes,
+  myTasks,
+  seeMe,
+  type CateringJobSummary,
+  type CateringQuoteSummary,
+  type CateringTask,
+} from "@/lib/catering-jobs";
+import { taskDoneFromToday } from "@/app/staff/today-actions";
 import { jobMoney } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 import {
@@ -97,6 +108,65 @@ function QuoteTicket({ quote, zone }: { quote: CateringQuoteSummary; zone: strin
   );
 }
 
+/** Sprint 7.7: the open quotes in one line each: how many, the longest any has sat in its stage, and what they are worth. */
+function OpenQuotes({ quotes, today, zoneOf }: { quotes: CateringQuoteSummary[]; today: string; zoneOf: (locationId: string) => string }) {
+  const aged = quotes
+    .filter((q) => q.stageSince)
+    .map((q) => ({ quote: q, days: Math.max(0, daysBetween(dayKey(q.stageSince!, zoneOf(q.locationId)), today)) }))
+    .sort((a, b) => b.days - a.days);
+  const oldest = aged[0];
+  const valued = quotes.filter((q) => typeof q.valueCents === "number");
+  const total = valued.reduce((sum, q) => sum + (q.valueCents ?? 0), 0);
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="font-semibold text-[#0B162A]">Open quotes</h3>
+      {quotes.length === 0 ? <p className="text-sm">None open.</p> : (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+          <dt className="font-semibold">Open</dt><dd><Link href="/quotes" className="text-[#0B162A]">{quotes.length}</Link></dd>
+          <dt className="font-semibold">Oldest</dt>
+          <dd>{oldest ? <Link href={`/quotes/${oldest.quote.id}`} className="text-[#0B162A]">{oldest.days === 1 ? "1 day" : `${oldest.days} days`} in {words(oldest.quote.stage ?? "new")}</Link> : "—"}</dd>
+          <dt className="font-semibold">Value</dt>
+          <dd>${dollars(total)}{valued.length < quotes.length ? `, ${quotes.length - valued.length} not priced yet` : ""}</dd>
+        </dl>
+      )}
+    </div>
+  );
+}
+
+/** Whole days from one YYYY-MM-DD to another. */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
+}
+
+/** Sprint 7.5: My tasks, the signed-in person's own, due today and overdue, each with its box. */
+function MyTasks({ tasks, today }: { tasks: CateringTask[]; today: string }) {
+  const href = (task: CateringTask) =>
+    task.subjectKind === "quote" ? `/quotes/${task.subjectId}` : task.subjectKind === "job" ? `/jobs/${task.subjectId}` : `/accounts/${task.subjectId}`;
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="font-semibold text-[#0B162A]">My tasks</h3>
+      {tasks.length === 0 ? <p className="text-sm">Nothing due.</p> : (
+        <ul className="grid gap-2">
+          {tasks.map((task) => (
+            <li key={task.id} className="flex items-start gap-2 text-sm">
+              <form action={taskDoneFromToday}>
+                <input type="hidden" name="taskId" value={task.id} />
+                <button type="submit" aria-label={`Mark "${task.title}" done`}
+                  className={`mt-0.5 h-5 w-5 rounded border-2 border-[#0B162A] bg-white ${focus}`} />
+              </form>
+              <span>
+                <span className={task.dueOn < today ? "font-semibold text-[#8C2703]" : "font-semibold"}>{task.title}</span>
+                {" · "}<Link href={href(task)} className="text-[#0B162A]">{task.subjectName ?? words(task.subjectKind)}</Link>
+                {task.dueOn < today ? ` · overdue since ${dayLabel(task.dueOn)}` : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export async function TodayFigures({ searchParams }: { searchParams?: Promise<{ notice?: string | string[] }> } = {}) {
   const raw = searchParams ? (await searchParams).notice : undefined;
   const notice = typeof raw === "string" ? raw : null;
@@ -126,6 +196,8 @@ export async function TodayFigures({ searchParams }: { searchParams?: Promise<{ 
   const zoneOf = (locationId: string) => zones.zoneOf(locationId) ?? zones.first!;
   const day = (row: { deliverByAt: string; locationId: string }) => dayKey(row.deliverByAt, zoneOf(row.locationId));
   const today = todayIn(zones.first);
+  // Sprint 7.5: Today records who is signed in, so others can give them tasks by name, and lists their own tasks.
+  const [, tasks] = await Promise.all([seeMe(session.accessToken, session.user.name ?? null, session.user.email ?? null), myTasks(session.accessToken, today)]);
   const week = weekRange(today);
   const horizon = addDays(today, 30);
   const open = jobs.value.filter((job) => job.status !== "cancelled");
@@ -134,8 +206,10 @@ export async function TodayFigures({ searchParams }: { searchParams?: Promise<{ 
   const thisWeek = open.filter((job) => day(job) >= week.start && day(job) <= week.end);
   const awaiting = open.filter((job) => job.status === "draft" && day(job) >= today && day(job) <= horizon);
   // A short quote request has no time until staff fill it in (1.5); it waits after the timed quotes.
-  const waiting = [...byTime(quotes.value.filter((q): q is CateringQuoteSummary & { deliverByAt: string } => q.deliverByAt !== null)),
-    ...quotes.value.filter((q) => q.deliverByAt === null)];
+  // Sprint 7: a lost quote is not waiting.
+  const openQuotes = quotes.value.filter((q) => q.stage !== "lost");
+  const waiting = [...byTime(openQuotes.filter((q): q is CateringQuoteSummary & { deliverByAt: string } => q.deliverByAt !== null)),
+    ...openQuotes.filter((q) => q.deliverByAt === null)];
   const comingDays = new Map<string, CateringJobSummary[]>();
   for (const job of upcoming) {
     const list = comingDays.get(day(job));
@@ -228,6 +302,8 @@ export async function TodayFigures({ searchParams }: { searchParams?: Promise<{ 
           <section className="flex flex-col gap-6 lg:col-span-4">
             <SheetHeading>Needs action</SheetHeading>
             {queue.ok ? <ActionRows rows={queue.value} zoneOf={zoneOf} /> : <p role="alert">GeekAPI refused the action queue ({queue.status}): {queue.detail}</p>}
+            {tasks.ok ? <MyTasks tasks={tasks.value} today={today} /> : <p role="alert">GeekAPI refused your tasks ({tasks.status}): {tasks.detail}</p>}
+            <OpenQuotes quotes={openQuotes} today={today} zoneOf={zoneOf} />
             {waiting.length > 0 ? (
               <div className="flex flex-col gap-3">
                 <h3 className="font-semibold text-[#0B162A]">Quotes</h3>

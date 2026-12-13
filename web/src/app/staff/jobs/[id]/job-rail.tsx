@@ -17,6 +17,7 @@ export function JobRail({
   lastOrder,
   books,
   today,
+  tasks,
 }: {
   job: CateringJob;
   zone: string;
@@ -24,6 +25,8 @@ export function JobRail({
   lastOrder: { job: CateringJob; jobCount: number } | null;
   books: { connected: boolean; documents: CateringBooksDocument[]; invoices?: CateringBooksInvoice[] | null } | null;
   today: string;
+  /** Sprint 7.5: the job's tasks card. */
+  tasks?: React.ReactNode;
 }) {
   const cert = customer?.settings;
   const expired = !!cert?.taxExempt && !!cert.taxCertificateExpiresOn && cert.taxCertificateExpiresOn < today;
@@ -68,6 +71,8 @@ export function JobRail({
           ))}
         </section>
       ) : null}
+
+      {tasks}
 
       <section className="grid gap-1">
         <p className={heading}>Geek-Accounting</p>

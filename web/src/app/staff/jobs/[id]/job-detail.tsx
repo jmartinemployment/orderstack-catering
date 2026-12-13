@@ -22,7 +22,8 @@ import {
   type CateringCustomer,
   type CateringJobBooks,
 } from "@/lib/catering-ledger";
-import { getActionQueue, getBookingMoney, getJob, getJobHistory, getLastOrder, type CateringJob } from "@/lib/catering-jobs";
+import { getActionQueue, getBookingMoney, getJob, getJobHistory, getLastOrder, listPeople, listTasks, type CateringJob } from "@/lib/catering-jobs";
+import { TasksCard } from "@/app/staff/tasks-card";
 import { locationZones, todayIn, toLocalInput } from "@/lib/local-time";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { readSession } from "@/lib/session";
@@ -77,11 +78,13 @@ export async function JobDetail({
   const job = await getJob(session.accessToken, id);
   if (!job.ok) return <p role="alert">GeekAPI refused the job ({job.status}): {job.detail}</p>;
   const row = job.value;
-  const [money, documents, books, places] = await Promise.all([
+  const [money, documents, books, places, tasks, people] = await Promise.all([
     jobMoney(session.accessToken, id),
     jobDocuments(session.accessToken, id),
     jobBooks(session.accessToken, id),
     listLocations(session.accessToken),
+    listTasks(session.accessToken, "job", id),
+    listPeople(session.accessToken),
   ]);
   if (!places.ok) return <p role="alert">GeekAPI refused the location list ({places.status}): {places.detail}</p>;
   const placeZones = locationZones(places.value);
@@ -214,6 +217,10 @@ export async function JobDetail({
           lastOrder={lastOrderResult?.ok ? lastOrderResult.value : null}
           books={booksValue}
           today={todayIn(zone)}
+          tasks={
+            <TasksCard subjectKind="job" subjectId={row.id} tasks={tasks} people={people.ok ? people.value : []} me={session.user.sub}
+              today={todayIn(zone)} back={`/jobs/${row.id}?tab=${tab}`} />
+          }
         />
       </div>
     </div>
