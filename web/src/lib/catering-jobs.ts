@@ -571,8 +571,23 @@ export async function getQuote(accessToken: string, id: string) {
   return call<CateringQuote>(accessToken, `/api/catering/quotes/${id}`);
 }
 
-export function createQuote(accessToken: string, body: CateringEventWrite) {
-  return call<CateringQuote>(accessToken, "/api/catering/quotes", {
+/** Sprint 7.6: a lead staff enter with the request's fields and where it came from; it saves the lead and its empty draft. */
+export interface LeadWrite {
+  locationId: string;
+  contactName: string;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  company: string | null;
+  eventDate: string | null;
+  approximateGuests: number | null;
+  serviceStyle: string | null;
+  budget: string | null;
+  message: string | null;
+  source: string | null;
+}
+
+export function createLeadQuote(accessToken: string, body: LeadWrite) {
+  return call<CateringQuote>(accessToken, "/api/catering/quotes/requests", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),

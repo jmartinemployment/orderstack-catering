@@ -5,10 +5,10 @@ import type { TabSaveState } from "@/app/staff/save-state";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { parseEvent } from "@/app/staff/event-parse";
-import { listItems, listLocations, chooseLocation } from "@/lib/catering-api";
+import { listItems, listLocations } from "@/lib/catering-api";
 import {
   confirmQuote,
-  createQuote,
+  createLeadQuote as postLeadQuote,
   duplicateQuote,
   getQuote,
   logQuoteActivity,
@@ -21,6 +21,8 @@ import {
 } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
+const QUOTE_ID = /^[0-9a-f-]{36}$/i;
+
 function notice(path: string, message: string): never {
   redirect(`${path}?notice=${encodeURIComponent(message.slice(0, 300))}`);
 }
@@ -31,20 +33,43 @@ async function token(): Promise<string> {
   return session.accessToken;
 }
 
-export async function createDraftQuote(form: FormData) {
+/**
+ * /quotes/new (Sprint 7.6): the request's fields and the lead source. First name is required, and an email or a phone so someone can
+ * reply. Saving creates the lead and its draft; the quote opens on its Request tab.
+ */
+export async function createLeadQuote(form: FormData) {
+  const text = (name: string, max: number) => {
+    const value = String(form.get(name) ?? "").trim();
+    return value ? value.slice(0, max) : null;
+  };
+  const locationId = String(form.get("locationId") ?? "");
+  if (!QUOTE_ID.test(locationId)) notice("/quotes/new", "Choose the location this is for.");
+  const first = text("firstName", 60);
+  if (!first) notice("/quotes/new", "A first name is required.");
+  const email = text("email", 200);
+  const phone = text("phone", 40);
+  if (!email && !phone) notice("/quotes/new", "Leave an email or a phone number so someone can reply.");
+  const guestsRaw = text("approximateGuests", 6);
+  const guests = guestsRaw ? Number(guestsRaw) : null;
+  if (guests !== null && (!Number.isInteger(guests) || guests < 1)) notice("/quotes/new", "Guests is a whole number, at least 1.");
+  const date = text("eventDate", 10);
+  const style = text("serviceStyle", 20);
   const accessToken = await token();
-  const locations = await listLocations(accessToken);
-  if (!locations.ok) notice("/quotes/new", `GeekAPI refused the locations (${locations.status}): ${locations.detail}`);
-  const location = chooseLocation(locations.value, String(form.get("locationId") ?? ""));
-  if (!location) notice("/quotes/new", "Choose the location this is for.");
-  const items = await listItems(accessToken, location.id);
-  if (!items.ok) notice("/quotes/new", `GeekAPI refused the menu (${items.status}): ${items.detail}`);
-  const parsed = parseEvent(form, items.value, location.id, location.timeZone);
-  if (!parsed.ok) notice("/quotes/new", parsed.detail);
-  if (!parsed.value.customerId && !parsed.value.contactName) notice("/quotes/new", "Choose the customer, or enter a contact name.");
-  const saved = await createQuote(accessToken, parsed.value);
-  if (!saved.ok) notice("/quotes/new", `GeekAPI refused the quote (${saved.status}): ${saved.detail}`);
-  redirect(`/quotes/${saved.value.id}`);
+  const saved = await postLeadQuote(accessToken, {
+    locationId,
+    contactName: [first, text("lastName", 60)].filter(Boolean).join(" "),
+    contactEmail: email,
+    contactPhone: phone,
+    company: text("company", 120),
+    eventDate: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
+    approximateGuests: guests,
+    serviceStyle: style && style !== "not_sure" ? style : null,
+    budget: text("budget", 60),
+    message: text("message", 2000),
+    source: text("source", 60),
+  });
+  if (!saved.ok) notice("/quotes/new", saved.status === 400 ? saved.detail : `GeekAPI refused the quote (${saved.status}): ${saved.detail}`);
+  redirect(`/quotes/${saved.value.id}?tab=request`);
 }
 
 /**
@@ -115,7 +140,6 @@ export async function confirmDraft(form: FormData) {
 
 // ---- Sprint 7: the pipeline --------------------------------------------------------------------------------------------------------
 
-const QUOTE_ID = /^[0-9a-f-]{36}$/i;
 
 /** Where to land after an action: the page it came from (the list, the board or the quote), never another site. */
 function back(form: FormData, id: string): string {

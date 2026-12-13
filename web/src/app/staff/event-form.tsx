@@ -20,7 +20,6 @@ export function EventFields({
   customers,
   defaultCustomerId,
   allergens,
-  sources,
 }: {
   items: CateringItem[];
   selected?: CateringLine[];
@@ -53,8 +52,6 @@ export function EventFields({
   defaultCustomerId?: string | null;
   /** The business's allergen list, to tag a dietary need (Sprint 2.5). */
   allergens?: { key: string; label: string }[];
-  /** Sprint 7.1: the business's lead sources (Settings › Lists); without them the source is typed. */
-  sources?: string[];
 }) {
   return (
     <>
@@ -83,14 +80,7 @@ export function EventFields({
         <>
           <label className="grid gap-1 text-sm">
             Lead source
-            {sources && sources.length > 0 ? (
-              <select name="source" defaultValue={defaults?.source && sources.includes(defaults.source) ? defaults.source : ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15">
-                <option value="">Not recorded</option>
-                {sources.map((source) => <option key={source} value={source}>{source}</option>)}
-              </select>
-            ) : (
-              <input name="source" defaultValue={defaults?.source ?? ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
-            )}
+            <input name="source" defaultValue={defaults?.source ?? ""} className="h-10 rounded border border-black/10 px-2 dark:border-white/15" />
           </label>
           <label className="grid gap-1 text-sm">
             Notes
