@@ -69,13 +69,25 @@ export async function reviseDraftTab(_previous: TabSaveState, form: FormData): P
   notice(`/quotes/${id}`, `Saved as version ${saved.value.current.versionNumber}.`);
 }
 
+/**
+ * Send (Sprint 6.5, 6.6, 6.10): version N alone, or two or three versions offered together, with the link's last day and the day
+ * choices close. GeekAPI emails the client from the business and records where it went.
+ */
 export async function sendDraft(form: FormData) {
   const id = String(form.get("id") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) notice("/quotes", "The quote is missing. Reload it.");
+  const versionIds = form.getAll("versionIds").map(String).filter((v) => /^[0-9a-f-]{36}$/i.test(v));
+  if (form.get("together") && (versionIds.length < 2 || versionIds.length > 3)) notice(`/quotes/${id}`, "Tick two or three versions to offer together.");
+  const day = (name: string) => {
+    const value = String(form.get(name) ?? "");
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+  };
   const accessToken = await token();
-  const sent = await sendQuote(accessToken, id);
+  const sent = await sendQuote(accessToken, id, { versionIds: form.get("together") ? versionIds : null, expiresOn: day("expiresOn"), choicesLockOn: day("choicesLockOn") });
   if (!sent.ok) notice(`/quotes/${id}`, `GeekAPI refused the link (${sent.status}): ${sent.detail}`);
-  redirect(`/quotes/${id}?link=${encodeURIComponent(sent.value.token)}`);
+  const what = sent.value.versionNumbers.length > 1 ? `Versions ${sent.value.versionNumbers.join(" and ")} sent together` : `Version ${sent.value.versionNumber} sent`;
+  const message = sent.value.emailedTo ? `${what} and emailed to ${sent.value.emailedTo}.` : `${what}. No email went out: copy the link below.`;
+  redirect(`/quotes/${id}?link=${encodeURIComponent(sent.value.token)}&notice=${encodeURIComponent(message)}`);
 }
 
 export async function confirmDraft(form: FormData) {

@@ -6,13 +6,15 @@ import { markNotificationsRead } from "@/lib/catering-frame";
 import { LOCATION_COOKIE } from "@/lib/location-preference";
 import { readSession } from "@/lib/session";
 
-/** Opens a notification: marks it read for this person, then shows its job (or Today). */
+/** Opens a notification: marks it read for this person, then shows its quote (Sprint 6), its job, or Today. */
 export async function openNotification(form: FormData) {
   const id = String(form.get("id") ?? "");
   const jobId = String(form.get("jobId") ?? "");
+  const quoteId = String(form.get("quoteId") ?? "");
   const session = await readSession(await cookies());
   if (session && /^[0-9a-f-]{36}$/i.test(id)) await markNotificationsRead(session.accessToken, id);
-  redirect(/^[0-9a-f-]{36}$/i.test(jobId) ? `/jobs/${jobId}` : "/");
+  const guid = /^[0-9a-f-]{36}$/i;
+  redirect(guid.test(quoteId) ? `/quotes/${quoteId}` : guid.test(jobId) ? `/jobs/${jobId}` : "/");
 }
 
 export async function readAllNotifications(form: FormData) {

@@ -1,34 +1,37 @@
 import { Suspense } from "react";
-import { Proposal } from "@/app/p/[token]/proposal";
-import { SiteFooter } from "@/app/site-footer";
-import { SiteHeader } from "@/app/site-header";
-import { SiteHero } from "@/app/site-hero";
+import { notFound } from "next/navigation";
+import { GuestShell } from "@/app/guest-shell";
+import { ProposalView } from "@/app/p/[token]/proposal-view";
+import { openProposal, publicBusiness } from "@/lib/catering-public";
 
-export default function ProposalPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ token: string }>;
-  searchParams: Promise<{ notice?: string | string[] }>;
-}) {
+const TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * The proposal link (Sprint 6), framed by the business's own brand (TenantBrand) and naming no platform. Each state of the link has
+ * its own page (6.5); the first open is recorded for staff (6.1).
+ */
+async function Proposal({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params;
+  if (!TOKEN.test(token)) notFound();
+  const [proposal, business] = await Promise.all([openProposal(token), publicBusiness()]);
+  if (!proposal.ok && proposal.status === 404) notFound();
+  const brand = business.ok ? business.value.brand : null;
+  const name = brand?.displayName ?? "us";
   return (
-    <>
-      <SiteHeader />
-      <main>
-        <SiteHero
-          path="/p/current"
-          title="Proposal"
-          summary="Review this version and accept it from this link. No account."
-        />
-        <section className="min-h-screen bg-[#025E73] py-10 text-white [&_input]:bg-white [&_input]:text-black [&_p]:text-white [&_select]:bg-white [&_select]:text-black">
-          <div className="container">
-          <Suspense fallback={<p>Loading the proposal.</p>}>
-            <Proposal params={params} searchParams={searchParams} />
-          </Suspense>
-          </div>
-        </section>
-      </main>
-      <SiteFooter />
-    </>
+    <GuestShell brand={brand}>
+      {proposal.ok ? (
+        <ProposalView token={token} page={proposal.value} business={name} cardPayments={business.ok && business.value.cardPayments === true} />
+      ) : (
+        <p role="alert">This proposal could not be opened right now. Please try again in a moment.</p>
+      )}
+    </GuestShell>
+  );
+}
+
+export default function ProposalPage({ params }: { params: Promise<{ token: string }> }) {
+  return (
+    <Suspense fallback={<GuestShell brand={null}><p>Loading the proposal…</p></GuestShell>}>
+      <Proposal params={params} />
+    </Suspense>
   );
 }

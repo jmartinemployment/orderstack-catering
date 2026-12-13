@@ -9,20 +9,20 @@ import {
   PayPalProvider,
   usePayPalCardFieldsOneTimePaymentSession,
 } from "@paypal/react-paypal-js/sdk-v6";
-import { finishPayment, type CheckoutResult } from "@/app/order/actions";
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
 /**
- * The guest pays (Sprint 5.6) in the provider's hosted card fields, for the business's own account: the card number never reaches this
- * site. Once the provider approves the card, the order is captured and settled; the answer goes back to checkout.
+ * The guest pays (Sprint 5.6, and the proposal deposit in 6.9) in the provider's hosted card fields, for the business's own account: the
+ * card number never reaches this site. Once the provider approves the card, <c>capture</c> captures and settles it, and its answer goes
+ * to <c>onResult</c>.
  */
-export function GuestCard({ checkout, amountCents, orderId, token, onResult }: {
+export function GuestCard<T>({ checkout, amountCents, capture, onResult, label }: {
   checkout: { sessionId: string; providerOrderId: string | null; client: Record<string, string> };
   amountCents: number;
-  orderId: string;
-  token: string;
-  onResult: (result: CheckoutResult) => void;
+  capture: (sessionId: string) => Promise<T>;
+  onResult: (result: T) => void;
+  label?: string;
 }) {
   const client = checkout.client;
   return (
@@ -35,18 +35,18 @@ export function GuestCard({ checkout, amountCents, orderId, token, onResult }: {
       merchantId={client.merchantId}
     >
       <PayPalCardFieldsProvider>
-        <CardForm checkout={checkout} amountCents={amountCents} orderId={orderId} token={token} onResult={onResult} />
+        <CardForm checkout={checkout} amountCents={amountCents} capture={capture} onResult={onResult} label={label} />
       </PayPalCardFieldsProvider>
     </PayPalProvider>
   );
 }
 
-function CardForm({ checkout, amountCents, orderId, token, onResult }: {
+function CardForm<T>({ checkout, amountCents, capture, onResult, label }: {
   checkout: { sessionId: string; providerOrderId: string | null };
   amountCents: number;
-  orderId: string;
-  token: string;
-  onResult: (result: CheckoutResult) => void;
+  capture: (sessionId: string) => Promise<T>;
+  onResult: (result: T) => void;
+  label?: string;
 }) {
   const { submit, error } = usePayPalCardFieldsOneTimePaymentSession();
   const [pending, start] = useTransition();
@@ -56,7 +56,7 @@ function CardForm({ checkout, amountCents, orderId, token, onResult }: {
     start(async () => {
       setProblem(null);
       if (!checkout.providerOrderId) {
-        setProblem("The payment could not start. Go back and place the order again.");
+        setProblem("The payment could not start. Reload the page and try again.");
         return;
       }
       try {
@@ -65,7 +65,7 @@ function CardForm({ checkout, amountCents, orderId, token, onResult }: {
         setProblem("The card was not accepted. Check it, or try another card.");
         return;
       }
-      onResult(await finishPayment(orderId, checkout.sessionId, token));
+      onResult(await capture(checkout.sessionId));
     });
 
   return (
@@ -77,7 +77,7 @@ function CardForm({ checkout, amountCents, orderId, token, onResult }: {
       </div>
       <button type="button" onClick={pay} disabled={pending}
         className="inline-flex h-11 w-fit items-center rounded bg-[var(--tenant-accent)] px-5 font-semibold text-[var(--tenant-on-accent)] hover:bg-[var(--tenant-accent-hover)] disabled:opacity-50">
-        {pending ? "Paying…" : `Pay ${money(amountCents)}`}
+        {pending ? "Paying…" : `${label ?? "Pay"} ${money(amountCents)}`}
       </button>
       {error || problem ? <p role="alert" className="text-sm text-[var(--guest-bad)]">{problem ?? "The card fields could not load. Reload the page."}</p> : null}
     </div>

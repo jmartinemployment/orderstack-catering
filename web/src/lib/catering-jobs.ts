@@ -3,6 +3,7 @@ import type { LineChoice, LinePick } from "@/lib/choices";
 import { businessHeader } from "@/lib/active-business";
 import { oauthConfig } from "@/lib/env";
 import type { CateringResult } from "@/lib/catering-api";
+import type { AcceptanceView, ProposalPage, ProposalState } from "@/lib/catering-public";
 import { sampleJob, sampleJobList, sampleQuote, sampleQuotes } from "@/lib/sample-book";
 import { sampleOn } from "@/lib/sample-mode";
 
@@ -196,6 +197,56 @@ export interface CateringQuote {
     lines: CateringLine[];
     eventNotes?: EventNotes | null;
   };
+  /** Sprint 6: versions, the newest link, activity, open change requests and the acceptance. */
+  proposal?: QuoteProposalFacts | null;
+}
+
+/** Sprint 6.6: a version on the Versions tab. */
+export interface QuoteVersion {
+  id: string;
+  number: number;
+  status: string;
+  createdAt: string;
+  sentAt: string | null;
+  chosenByClient: boolean;
+  totalCents: number | null;
+}
+
+export interface QuoteActivity {
+  kind: "sent" | "emailed" | "viewed" | "change_requested" | "accepted";
+  at: string;
+  text: string;
+}
+
+export interface QuoteLinkInfo {
+  linkId: string;
+  versionNumbers: number[];
+  state: ProposalState;
+  createdAt: string;
+  expiresAt: string | null;
+  viewedAt: string | null;
+  emailedTo: string | null;
+  emailedAt: string | null;
+}
+
+export interface ChangeRequest {
+  id: string;
+  leadId: string;
+  name: string;
+  email: string;
+  body: string;
+  versionNumber: number;
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface QuoteProposalFacts {
+  versions: QuoteVersion[];
+  link: QuoteLinkInfo | null;
+  activity: QuoteActivity[];
+  openChanges: ChangeRequest[];
+  acceptance: AcceptanceView | null;
+  choicesLockAt: string | null;
 }
 
 export interface CateringEventWrite {
@@ -381,7 +432,8 @@ export function updateBooking(accessToken: string, bookingId: string, showPartSu
 
 /** One row of Today's "Needs action" queue (Sprint 3.7). */
 export interface ActionRow {
-  kind: "confirm" | "overdue" | "collect" | "installment_due" | "installment_past_due" | "dispute" | "accept_order";
+  kind: "confirm" | "overdue" | "collect" | "installment_due" | "installment_past_due" | "dispute" | "accept_order" | "proposal_accepted"
+    | "change_requested";
   jobId: string;
   locationId: string;
   clientName: string | null;
@@ -472,10 +524,26 @@ export function reviseQuote(accessToken: string, id: string, version: number, bo
   });
 }
 
-export function sendQuote(accessToken: string, id: string) {
-  return call<{ token: string; proposalVersionId: string; versionNumber: number }>(accessToken, `/api/catering/quotes/${id}/send`, {
-    method: "POST",
-  });
+/** Sprint 6.5, 6.6, 6.10: send version N, or two or three versions together, with the link's last day and the day choices close. */
+export interface SendOffer {
+  versionIds?: string[] | null;
+  expiresOn?: string | null;
+  choicesLockOn?: string | null;
+}
+
+export function sendQuote(accessToken: string, id: string, offer: SendOffer = {}) {
+  return call<{ token: string; proposalVersionId: string; versionNumber: number; versionNumbers: number[]; expiresAt: string | null; emailedTo: string | null }>(
+    accessToken, `/api/catering/quotes/${id}/send`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(offer),
+    });
+}
+
+/** Sprint 6.7: the client's page for the draft, or the versions to offer together, never recorded. */
+export function previewQuote(accessToken: string, id: string, versionIds: string[] = []) {
+  const query = versionIds.map((v) => `versions=${encodeURIComponent(v)}`).join("&");
+  return call<ProposalPage>(accessToken, `/api/catering/quotes/${id}/preview${query ? `?${query}` : ""}`);
 }
 
 export function confirmQuote(accessToken: string, id: string, version: number) {

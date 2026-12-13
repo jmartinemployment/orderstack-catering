@@ -26,6 +26,8 @@ export interface StaffNotification {
   title: string;
   detail: string | null;
   jobId: string | null;
+  /** Sprint 6: the quote a proposal notification is about. */
+  quoteId?: string | null;
   createdAt: string;
   read: boolean;
 }

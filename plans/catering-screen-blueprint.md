@@ -928,7 +928,7 @@ No Geek-POS code exists today. GeekBackend has PayPal code for Geek's own subscr
 ### P4.1 Transactional email · M
 - **GeekAPI:** its existing Resend sender (`ResendEmailSender.cs`, wired today only for Voice) also serves catering.
   - Templates: order confirmation, order declined, proposal sent, receipt, passwordless sign-in code. Every template reads business name, logo, accent tokens, and footer from `TenantBrand` (no hardcoded platform name in guest templates).
-  - Mail sends from the platform sending domain (see Questions to settle), using `From: "{Business Name} <noreply@{platform-domain}>"` and `Reply-To: {business reply-to address}`.
+  - Mail sends from the platform sending domain `mail.geek-cater.geekatyourspot.com` (`CATERING_EMAIL_DOMAIN`), using `From: "{Business Name} <noreply@{platform-domain}>"` and `Reply-To: {business reply-to address}`.
   - Bounces and complaints arrive by Resend webhook.
 - **Acceptance:**
   - [ ] Two businesses' confirmation emails each show their own business name, logo, and reply-to address from `TenantBrand`, sent cleanly through the platform domain.
@@ -1051,7 +1051,7 @@ The three steps on a phone:
 
 **Depends on:** Sprint 4 (schedule on the page), Sprint 5 (choice groups), Tracks P3 and P4.
 
-**Blocked until answered:** which acceptance methods the platform offers (see Questions to settle).
+**Acceptance method (settled 2026-12-13):** a typed name plus an explicit "I accept version N and its terms" checkbox. The record holds the typed name, UTC time, IP address, version id, and booking row version (6.3), and is stamped onto the QuestPDF acceptance copy. No PDF upload or third-party e-sign in this sprint. The record keeps a `method` field so a drawn-signature pad can be added later as a business setting.
 
 The page, top to bottom:
 
@@ -1663,9 +1663,11 @@ These are platform decisions. Choices a caterer makes for its own business are s
 
 | Question | Blocks |
 |---|---|
-| Which acceptance methods does the platform offer: a typed name with time, IP address, and version; a signed contract PDF; or both, with each business choosing in Settings › Papers? | Sprint 6 |
-| Which platform sending domain sends proposals, confirmations, and verification codes under each business's name and reply-to address during multi-tenant development (before per-business custom sending domains arrive in White label)? | Track P4 |
 | Does White label cover guest-facing surfaces only (storefront, quote, proposal, `/pay/[token]`, PDFs, emails), or also custom staff domains, white-labeled GeekOAuth sign-in, and per-host PWA manifests? | White label (after Sprint 10) |
+
+Settled on 2026-12-13:
+- **Acceptance method:** a typed name plus an explicit "I accept version N and its terms" checkbox. The acceptance record holds the typed name, UTC timestamp, IP address, version id, and booking row version, and is stamped onto the QuestPDF acceptance copy. PDF upload and third-party e-sign are not built in Sprint 6. The record carries a `method` field (`typed_name` today) so a business can later turn on an optional drawn-signature pad.
+- **Sending domain:** `mail.geek-cater.geekatyourspot.com`, set through `CATERING_EMAIL_DOMAIN`. It is the platform fallback while the product is multi-tenant: `From` uses the business display name from `TenantBrand` (`"{Business Name} <noreply@mail.geek-cater.geekatyourspot.com>"`) and `Reply-To` is the business's email. Per-business custom sending domains stay in White label after Sprint 10.
 
 Settled on 2026-12-11:
 - **Backend runtime (LOCKED):** stay on **`.NET 10 LTS`** (`net10.0`, `global.json` pinned to `10.0.100` with `rollForward: latestFeature`, uniform `10.x` packages in `Directory.Packages.props`) across all backend repos. **Do NOT upgrade to `.NET 11` STS.**

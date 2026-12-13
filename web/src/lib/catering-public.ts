@@ -4,7 +4,7 @@ import { GUEST_HOST_HEADER } from "@/lib/guest-host";
 import { oauthConfig } from "@/lib/env";
 import type { CateringDeliveryZone, CateringItem, CateringResult } from "@/lib/catering-api";
 import type { CateringLine, DietaryNeed } from "@/lib/catering-jobs";
-import type { LineChoice, LinePick } from "@/lib/choices";
+import type { ChoiceGroup, LineChoice, LinePick } from "@/lib/choices";
 
 export interface PublicProposal {
   proposalVersionId: string;
@@ -163,14 +163,146 @@ export function requestQuote(body: QuoteRequestWrite) {
   });
 }
 
-export function openProposal(token: string) {
-  return call<PublicProposal>(`/api/catering/public/proposals/${encodeURIComponent(token)}`);
+/** Sprint 6.5: the page's states. Closed is an option's own state once another option on the link was accepted. */
+export type ProposalState = "open" | "locked" | "accepted" | "superseded" | "expired" | "revoked" | "closed";
+
+/** A line's choice groups the client may pick from (6.2). */
+export interface LineGroups {
+  lineId: string;
+  groups: ChoiceGroup[];
 }
 
-export function acceptProposal(token: string, bookingVersion: number) {
-  return call<{ id: string }>(`/api/catering/public/proposals/${encodeURIComponent(token)}/accept`, {
+/** The schedule before there is a job (6.9): the deposit due on acceptance and the balance. */
+export interface SchedulePreview {
+  totalCents: number;
+  depositCents: number;
+  balanceDueAt: string | null;
+  balanceCents: number;
+  depositPpm: number | null;
+}
+
+export interface ProposalOption {
+  label: string;
+  state: ProposalState;
+  proposal: PublicProposal;
+  groups: LineGroups[];
+  schedule: SchedulePreview;
+  houseGratuity: { label: string; ratePpm: number } | null;
+  chosenByClient: boolean;
+}
+
+/** The acceptance record (6.3) and the deposit (6.9). */
+export interface AcceptanceView {
+  signerName: string;
+  acceptedAt: string;
+  versionNumber: number;
+  offeredVersionId: string;
+  acceptedVersionId: string;
+  acceptedVersionNumber: number;
+  chosenByClient: boolean;
+  method: string;
+  fulfillmentId: string | null;
+  depositCents: number;
+  depositPaidCents: number;
+  confirmed: boolean;
+  paymentFailed: boolean;
+}
+
+/** The proposal page (Sprint 6). */
+export interface ProposalPage {
+  state: ProposalState;
+  linkId: string | null;
+  leadId: string;
+  bookingVersion: number;
+  expiresAt: string | null;
+  choicesLockAt: string | null;
+  options: ProposalOption[];
+  acceptance: AcceptanceView | null;
+  clientName?: string | null;
+  firstView?: boolean;
+  preview?: boolean;
+  timeZone?: string | null;
+  clientEmail?: string | null;
+}
+
+export function openProposal(token: string) {
+  return call<ProposalPage>(`/api/catering/public/proposals/${encodeURIComponent(token)}`);
+}
+
+/** What Accept sends (6.2, 6.3). */
+export interface AcceptWrite {
+  versionId: string;
+  name: string;
+  agreed: boolean;
+  statedVersionNumber: number;
+  picks: { optionalLineIds: string[]; choices: { lineId: string; picks: LinePick[] }[] } | null;
+  gratuityPpm: number | null;
+  ipAddress: string | null;
+  userAgent: string | null;
+}
+
+/** Accept answers the accepted page; 409 answers the current page ("This proposal changed while you were reading it"). */
+export async function acceptProposal(token: string, bookingVersion: number, body: AcceptWrite):
+  Promise<CateringResult<ProposalPage> | { ok: false; status: 409; current: ProposalPage }> {
+  const response = await fetch(new URL(`/api/catering/public/proposals/${encodeURIComponent(token)}/accept`, `${oauthConfig.geekApiUrl}/`), {
     method: "POST",
-    headers: { "If-Match": `"${bookingVersion}"` },
+    headers: { Accept: "application/json", "Content-Type": "application/json", "If-Match": `"${bookingVersion}"`, "X-Catering-Host": await guestHost() },
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
+  const text = (await response.text()).trim();
+  if (response.status === 409) return { ok: false, status: 409, current: JSON.parse(text) as ProposalPage };
+  if (!response.ok) return { ok: false, status: response.status, detail: text.slice(0, 300) || `GeekAPI answered ${response.status}.` };
+  return { ok: true, value: JSON.parse(text) as ProposalPage };
+}
+
+/** The total as the client picks (6.2), by the rules Accept applies; problem says what is still to choose. */
+export interface ProposalPrice {
+  money: ProposalMoney;
+  schedule: SchedulePreview;
+  problem: string | null;
+}
+
+export function priceProposal(token: string, body: { versionId: string; picks: AcceptWrite["picks"]; gratuityPpm: number | null }) {
+  return call<ProposalPrice>(`/api/catering/public/proposals/${encodeURIComponent(token)}/price`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Ask for a change (6.4). */
+export function requestChange(token: string, body: { versionId: string | null; name: string; email: string; message: string }) {
+  return call<{ message: string }>(`/api/catering/public/proposals/${encodeURIComponent(token)}/changes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export interface DepositStart {
+  amountCents: number;
+  payment: { sessionId: string; provider: string; providerOrderId: string | null; client: Record<string, string> };
+}
+
+/** The deposit due on acceptance (6.9), in the provider's hosted fields. */
+export function startDeposit(token: string) {
+  return call<DepositStart>(`/api/catering/public/proposals/${encodeURIComponent(token)}/deposit`, { method: "POST" });
+}
+
+export function captureDeposit(token: string, sessionId: string) {
+  return call<ProposalPage | { message: string }>(`/api/catering/public/proposals/${encodeURIComponent(token)}/deposit/capture`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionId }),
+  });
+}
+
+/** The PDF of an option's version (6.5), streamed from GeekAPI for this guest host. */
+export async function proposalPdf(token: string, versionId: string): Promise<Response> {
+  return fetch(new URL(`/api/catering/public/proposals/${encodeURIComponent(token)}/pdf?version=${encodeURIComponent(versionId)}`, `${oauthConfig.geekApiUrl}/`), {
+    headers: { Accept: "application/pdf", "X-Catering-Host": await guestHost() },
+    cache: "no-store",
   });
 }
 

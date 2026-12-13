@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { checkHouseCode, loadSlots, placeCheckout, sendHouseCode, type CheckoutResult } from "@/app/order/actions";
+import { checkHouseCode, finishPayment, loadSlots, placeCheckout, sendHouseCode, type CheckoutResult } from "@/app/order/actions";
 import { GuestCard } from "@/app/order/guest-card";
 import { choicesFor, choiceText, choosePrompt, priceChange, type ChoiceGroup, type LinePick } from "@/lib/choices";
 import type { CheckoutAnswer, GuestSlot, GuestSlotDay, GuestSpecialMenu } from "@/lib/catering-public";
@@ -677,8 +677,7 @@ function Checkout(props: {
         <GuestCard
           checkout={placed.payment}
           amountCents={placed.dueNowCents}
-          orderId={placed.orderId}
-          token={placed.token}
+          capture={(sessionId) => finishPayment(placed.orderId!, sessionId, placed.token!)}
           onResult={settle}
         />
         {message ? <p role="alert">{message.text}</p> : null}

@@ -4,7 +4,8 @@ import { cookies } from "next/headers";
 import { EventFields } from "@/app/staff/event-form";
 import { SaveBar } from "@/app/staff/save-bar";
 import { NotesSummary } from "@/app/staff/notes-summary";
-import { confirmDraft, reviseDraftTab, sendDraft } from "@/app/staff/quotes/actions";
+import { confirmDraft, reviseDraftTab } from "@/app/staff/quotes/actions";
+import { ProposalPanel } from "@/app/staff/quotes/[id]/proposal-panel";
 import { getMenuLists, listItems, listLocations, type CateringResult } from "@/lib/catering-api";
 import { proposalDocuments, type CateringDocumentInfo } from "@/lib/catering-ledger";
 import { getQuote } from "@/lib/catering-jobs";
@@ -123,6 +124,7 @@ export async function QuoteDetail({
         {row.fulfillmentId ? (
           <p><Link href={`/jobs/${row.fulfillmentId}`} className="font-semibold text-[#0B162A] no-underline">Open the job</Link></p>
         ) : null}
+        <ProposalPanel quote={row} zone={zone} draft={false} />
         <Papers papers={papers} />
       </div>
     );
@@ -132,8 +134,9 @@ export async function QuoteDetail({
   return (
     <div className="flex flex-col gap-8">
       <StaffNotice notice={notice} />
-      {link ? <p className="text-sm">The guest link is <span className="font-mono">/p/{link}</span> on the restaurant site. Sending again revokes it.</p> : null}
+      {link ? <p className="text-sm">The client&apos;s link is <span className="font-mono">/p/{link}</span> on the business&apos;s guest site. Sending again revokes it.</p> : null}
       {face}
+      <ProposalPanel quote={row} zone={zone} draft />
       <Papers papers={papers} />
       <section className="flex flex-col gap-4">
         <SheetHeading>Details</SheetHeading>
@@ -181,10 +184,6 @@ export async function QuoteDetail({
           <input type="hidden" name="id" value={row.id} />
           <input type="hidden" name="version" value={row.current.version} />
           <button type="submit" className="btn btn-primary">Confirm into a job</button>
-        </form>
-        <form action={sendDraft}>
-          <input type="hidden" name="id" value={row.id} />
-          <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Send link</button>
         </form>
       </div>
     </div>

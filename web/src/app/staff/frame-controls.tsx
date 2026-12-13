@@ -9,6 +9,8 @@ interface FrameNotification {
   title: string;
   detail: string | null;
   jobId: string | null;
+  /** Sprint 6: a proposal notification opens its quote. */
+  quoteId?: string | null;
   createdAt: string;
   read: boolean;
 }
@@ -61,6 +63,7 @@ export function NotificationsMenu({ unread, items }: { unread: number; items: Fr
               <form action={openNotification}>
                 <input type="hidden" name="id" value={item.id} />
                 <input type="hidden" name="jobId" value={item.jobId ?? ""} />
+                <input type="hidden" name="quoteId" value={item.quoteId ?? ""} />
                 <button type="submit" className="block w-full rounded px-2 py-1.5 text-left hover:bg-black/5">
                   <span className={`block ${item.read ? "text-black/70" : "font-semibold text-[#0B162A]"}`}>
                     {item.read ? null : <span className="sr-only">Unread: </span>}
