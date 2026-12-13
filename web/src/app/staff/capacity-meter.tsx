@@ -4,6 +4,32 @@ export interface CapacityFigures {
   guestCap: number | null;
   jobs: number;
   jobCap: number | null;
+  /** Sprint 5.9: the storefront's slots that day: a blocked day's words, and each slot's start and whether it is full. */
+  slots?: { closed: string | null; slotMinutes: number; slots: { time: string; full: boolean }[] } | null;
+}
+
+/** "11:30" → "11:30 am". */
+function clock(time: string): string {
+  const [h, m] = time.split(":").map(Number);
+  return `${h % 12 === 0 ? 12 : h % 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+}
+
+/**
+ * Sprint 5.9: a phone order on a blocked day, or in a slot the storefront counts as full, warns in the same words GeekAPI keeps with the
+ * override reason. localTime is "HH:mm" in the location's time.
+ */
+export function slotWarnings(day: CapacityFigures, localTime: string): string[] {
+  if (!day.slots) return [];
+  if (day.slots.closed) return [`A blocked day (${day.slots.closed}).`];
+  const [h, m] = localTime.split(":").map(Number);
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return [];
+  const minutes = h * 60 + m;
+  const slot = [...day.slots.slots].reverse().find((s) => {
+    const [sh, sm] = s.time.split(":").map(Number);
+    const start = sh * 60 + sm;
+    return start <= minutes && minutes < start + day.slots!.slotMinutes;
+  });
+  return slot?.full ? [`The ${clock(slot.time)} slot is full.`] : [];
 }
 
 /** The fullest of the two against its cap, from 0; null when neither has a cap. */

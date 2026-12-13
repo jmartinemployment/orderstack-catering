@@ -18,6 +18,7 @@ import {
 } from "@/app/staff/settings/actions";
 import { LogoUpload } from "@/app/staff/settings/logo-upload";
 import { DepositRules } from "@/app/staff/settings/deposit-rules";
+import { OrderingSettingsForm } from "@/app/staff/settings/ordering-settings";
 import { SetupChecklist } from "@/app/staff/setup-checklist";
 import { ChargesEditor } from "@/app/staff/jobs/[id]/charges-editor";
 import { saveAllergenList } from "@/app/staff/menu/actions";
@@ -299,6 +300,10 @@ export async function SettingsFacts({
               </p>
               <button type="submit" className="btn btn-primary w-fit">Save location</button>
             </form>
+            <div id={index === 0 ? "ordering" : undefined} className="grid gap-3">
+              <h3 className="font-semibold text-[#0B162A]">Ordering</h3>
+              <OrderingSettingsForm locationId={location.id} version={location.version} settings={location.ordering ?? null} styles={SERVICE_STYLES} />
+            </div>
             <div className="grid gap-3">
               <h3 className="font-semibold text-[#0B162A]">Deposits</h3>
               <DepositRules locationId={location.id} version={location.version} rules={location.depositRules ?? []} styles={SERVICE_STYLES} />

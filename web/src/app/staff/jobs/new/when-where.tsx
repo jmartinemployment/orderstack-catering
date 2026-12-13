@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ClockStrip } from "@/app/staff/clock-strip";
-import { CapacityMeter, type CapacityFigures } from "@/app/staff/capacity-meter";
+import { CapacityMeter, slotWarnings, type CapacityFigures } from "@/app/staff/capacity-meter";
 import type { ClockRules } from "@/lib/clock-rules";
 import { fromLocalInput } from "@/lib/local-time";
 
@@ -136,6 +136,7 @@ export function WhenWhere({
   if (day) {
     if (day.guestCap && day.guests + guests > day.guestCap) warnings.push(`Over the daily guest cap: ${day.guests + guests} of ${day.guestCap} guests.`);
     if (day.jobCap && day.jobs + 1 > day.jobCap) warnings.push(`Over the daily job cap: ${day.jobs + 1} of ${day.jobCap} jobs.`);
+    warnings.push(...slotWarnings(day, deliverBy.slice(11, 16)));
   }
   if (!pickup && !zone) warnings.push("Outside the delivery zones.");
   const subtotal = lines.reduce((sum, line) => {

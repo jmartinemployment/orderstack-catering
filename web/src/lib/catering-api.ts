@@ -15,6 +15,8 @@ export interface CateringLocation {
   dailyJobCap?: number | null;
   /** Settings › Deposits (Sprint 4.3). */
   depositRules?: DepositRule[] | null;
+  /** Settings › Ordering (Sprint 5.1); the stated defaults until the business saves its own. */
+  ordering?: OrderingSettings | null;
   version: number;
   /** IANA zone (1.1); null until set, and then no times are shown for the location. */
   timeZone: string | null;
@@ -518,6 +520,50 @@ export async function setTaxCategory(accessToken: string, category: string, taxI
   });
   if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
   return { ok: true, value: (await response.json()) as TaxSettings };
+}
+
+export type Weekday = "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
+
+/** "Orders for Monday close Friday 2:00 pm" (Sprint 5.1). closesAt is "HH:mm:ss" in the location's time. */
+export interface OrderingCutoff {
+  forDay: Weekday;
+  closesDay: Weekday;
+  closesAt: string;
+}
+
+export interface BlockedDay {
+  date: string;
+  reason: string;
+}
+
+/**
+ * Settings › Ordering (Sprint 5.1). Times are "HH:mm:ss" in the location's time. capacityKind is "orders" or "dollars" (then
+ * capacityPerSlot is cents); null is no cap. A null field takes its stated default (30-minute slots, 10:00 am to 7:00 pm, 24 hours'
+ * notice, pickup and drop-off online).
+ */
+export interface OrderingSettings {
+  slotMinutes: number;
+  opensAt?: string | null;
+  closesAt?: string | null;
+  deliveryFrom?: string | null;
+  deliveryUntil?: string | null;
+  leadHours: number;
+  capacityKind?: "orders" | "dollars" | null;
+  capacityPerSlot?: number | null;
+  cutoffs?: OrderingCutoff[] | null;
+  autoAcceptLimitCents?: number | null;
+  onlineStyles?: string[] | null;
+  blockedDays?: BlockedDay[] | null;
+}
+
+export async function updateOrdering(accessToken: string, id: string, version: number, settings: OrderingSettings): Promise<CateringResult<CateringLocation>> {
+  const response = await geekApi(`/api/catering/locations/${id}/ordering`, accessToken, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "If-Match": `"${version}"` },
+    body: JSON.stringify({ settings }),
+  });
+  if (!response.ok) return { ok: false, status: response.status, detail: await readDetail(response) };
+  return { ok: true, value: (await response.json()) as CateringLocation };
 }
 
 export async function updateDepositRules(accessToken: string, id: string, version: number, rules: DepositRule[]): Promise<CateringResult<CateringLocation>> {

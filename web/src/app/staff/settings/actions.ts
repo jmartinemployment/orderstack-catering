@@ -23,8 +23,10 @@ import {
   updateLocation,
   LOGO_TYPES,
   updateDepositRules,
+  updateOrdering,
   setTaxCategory,
   type DepositRule,
+  type OrderingSettings,
 } from "@/lib/catering-api";
 import { parseCharges } from "@/lib/charges-form";
 import { readSession } from "@/lib/session";
@@ -224,4 +226,21 @@ export async function saveTaxCategory(form: FormData) {
   const saved = await setTaxCategory(await accessToken(), category, raw === "none" ? null : raw || null);
   if (!saved.ok) notice(`GeekAPI refused the tax (${saved.status}): ${saved.detail}`);
   notice("Saved. New lines take this tax; lines already saved keep theirs.");
+}
+
+/** Settings › Ordering (Sprint 5.1): the location's storefront settings, replaced as a whole. */
+export async function saveOrdering(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  const versionRaw = String(form.get("version") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !/^\d+$/.test(versionRaw)) notice("The location version is missing. Reload Settings.");
+  let settings: OrderingSettings;
+  try {
+    settings = JSON.parse(String(form.get("settings") ?? "{}")) as OrderingSettings;
+  } catch {
+    notice("The ordering settings could not be read. Reload Settings.");
+  }
+  const saved = await updateOrdering(await accessToken(), id, Number(versionRaw), settings);
+  if (!saved.ok && saved.status === 409) notice("Someone changed this location first. Settings now shows it as it is.");
+  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `GeekAPI refused the ordering settings (${saved.status}): ${saved.detail}`);
+  notice("Ordering saved. The storefront's times follow it now.");
 }
