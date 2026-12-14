@@ -10,7 +10,7 @@ export default function DrivePage({
   return (
     <StaffPage
       title="Drive"
-      lede="Stops are ordered by driver pickup. A pickup order is not on this list. Proof is recorded when the job is out for delivery, and a proof is voided rather than deleted."
+      lede="The day's deliveries in stop order: assign drivers and vehicles, and move stops up or down. Drivers record each stop on their phone; a proof is voided rather than deleted."
     >
       <Suspense fallback={<p className="text-base">Loading the route…</p>}>
         <DriveBoard searchParams={searchParams} />

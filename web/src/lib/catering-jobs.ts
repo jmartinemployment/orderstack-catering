@@ -501,7 +501,9 @@ export function updateBooking(accessToken: string, bookingId: string, showPartSu
 /** One row of Today's "Needs action" queue (Sprint 3.7). */
 export interface ActionRow {
   kind: "confirm" | "overdue" | "collect" | "installment_due" | "installment_past_due" | "dispute" | "accept_order" | "proposal_accepted"
-    | "change_requested" | "follow_up";
+    | "change_requested" | "follow_up"
+    /** Sprint 9.1 and 9.7: changed after the kitchen sheet was printed; a delivery with no driver; no labels for the revision. */
+    | "reprint" | "no_driver" | "no_labels";
   jobId: string;
   locationId: string;
   clientName: string | null;

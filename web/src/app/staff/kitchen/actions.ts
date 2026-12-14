@@ -2,7 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { issueLabels, moveJob } from "@/lib/catering-production";
+import { checkPrep, issueLabels, moveJob } from "@/lib/catering-production";
 import { readSession } from "@/lib/session";
 
 function back(date: string, message: string): never {
@@ -52,4 +52,19 @@ export async function printLabels(form: FormData) {
   const issued = await issueLabels(accessToken, id);
   if (!issued.ok) back(date, `GeekAPI refused the labels (${issued.status}): ${issued.detail}`);
   redirect(`/api/catering/documents/${issued.value.id}`);
+}
+
+/** Sprint 9.2: tick or untick one prep task, back to the same view. Other tablets see it over the live stream. */
+export async function togglePrep(form: FormData) {
+  const raw = String(form.get("back") ?? "/kitchen");
+  const path = raw.startsWith("/kitchen") ? raw : "/kitchen";
+  const id = String(form.get("id") ?? "");
+  const key = String(form.get("key") ?? "");
+  const notice = (message: string) => `${path}${path.includes("?") ? "&" : "?"}notice=${encodeURIComponent(message.slice(0, 300))}`;
+  if (!/^[0-9a-f-]{36}$/i.test(id) || !key) redirect(notice("That prep task is missing. Reload the kitchen."));
+  const session = await readSession(await cookies());
+  if (!session) redirect(notice("The staff session is missing. Sign in again."));
+  const saved = await checkPrep(session.accessToken, id, key, form.get("done") === "1");
+  if (!saved.ok) redirect(notice(saved.status === 400 ? saved.detail : `GeekAPI refused the check (${saved.status}): ${saved.detail}`));
+  redirect(path);
 }

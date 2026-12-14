@@ -47,9 +47,10 @@ export function scopesIn(accessToken: string, picked: string | undefined): Set<C
  * Today is for sales and admins. A driver opening it goes to Drive; a kitchen person goes to Kitchen (kitchen wins when a person holds
  * both). Null means stay.
  */
-export function todayRedirect(scopes: Set<CateringScope>): "/drive" | "/kitchen" | null {
+export function todayRedirect(scopes: Set<CateringScope>): "/drive/stops" | "/kitchen" | null {
   if (scopes.has("catering.admin") || scopes.has("catering.sales")) return null;
   if (scopes.has("catering.kitchen")) return "/kitchen";
-  if (scopes.has("catering.driver")) return "/drive";
+  // Sprint 9.6: a driver starts on their own stops, on a phone.
+  if (scopes.has("catering.driver")) return "/drive/stops";
   return null;
 }

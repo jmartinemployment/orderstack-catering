@@ -83,7 +83,8 @@ function publicHost(request: NextRequest): NextResponse {
 
 async function staff(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
-  if (pathname.startsWith("/api/auth/") || pathname === "/signed-out" || isMarketing(pathname)) return NextResponse.next();
+  // The driver's service worker (Sprint 9.6) is a public file; it must stay at the site root to control the stop page.
+  if (pathname.startsWith("/api/auth/") || pathname === "/signed-out" || pathname === "/sw.js" || isMarketing(pathname)) return NextResponse.next();
 
   const session = await readSession(request.cookies);
   const returnTo = `${pathname}${search}`;

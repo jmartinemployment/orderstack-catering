@@ -11,6 +11,9 @@ function sentence(row: ActionRow): string {
   if (row.kind === "proposal_accepted") return `Proposal accepted · ${who} · ${row.guestCount} guests${row.note ? ` · ${row.note.toLowerCase()}` : ""}`;
   if (row.kind === "change_requested") return `Change requested · ${who} · “${row.note ?? ""}”`;
   if (row.kind === "follow_up") return `${row.note ?? "Follow-up due"} · ${row.clientName ?? "A quote"}`;
+  if (row.kind === "reprint") return `Changed after print · ${who} · ${row.note ?? "the kitchen sheet is out of date"}`;
+  if (row.kind === "no_driver") return `No driver · ${who}`;
+  if (row.kind === "no_labels") return `${row.note ?? "No labels"} · ${who}`;
   if (row.kind === "confirm") return `${who}, ${row.guestCount} guests, is a draft waiting to be confirmed.`;
   if (row.kind === "overdue") return `${who} is past its deliver-by and not delivered.`;
   if (row.kind === "installment_past_due") return `${row.installment ?? "Balance"} past due · ${who} · $${dollars(row.balanceCents)}`;
@@ -93,7 +96,16 @@ export function ActionRows({ rows, zoneOf }: { rows: ActionRow[]; zoneOf: (locat
                 <input type="hidden" name="client" value={row.clientName ?? "The job"} />
                 <button type="submit" className="btn btn-primary">Confirm</button>
               </form>
-            ) : row.kind === "overdue" ? (
+            ) : row.kind === "reprint" ? (
+              // Sprint 9.1: reprinting records the print, which clears this row and the kitchen card's band.
+              <form action="/api/catering/papers" target="_blank">
+                <input type="hidden" name="kind" value="beo_kitchen" />
+                <input type="hidden" name="jobs" value={row.jobId} />
+                <button type="submit" className="btn btn-primary">Reprint</button>
+              </form>
+            ) : row.kind === "no_driver" ? (
+              <Link href={`/drive?date=${dayKey(row.dueAt, zone)}`} className="btn border border-black/15 bg-white text-[#0B162A] no-underline">Assign a driver</Link>
+            ) : row.kind === "overdue" || row.kind === "no_labels" ? (
               <Link href={`/jobs/${row.jobId}`} className="btn border border-black/15 bg-white text-[#0B162A] no-underline">Open job</Link>
             ) : money ? (
               <Link href={`/jobs/${row.jobId}?tab=money`} className="btn border border-black/15 bg-white text-[#0B162A] no-underline">Open billing</Link>
