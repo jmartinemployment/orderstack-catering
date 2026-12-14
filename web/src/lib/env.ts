@@ -44,7 +44,7 @@ export function parseEnvironment(source: Record<string, string | undefined>) {
     const problems = result.error.issues
       .map((issue) => `  ${issue.path.join(".") || "(environment)"}: ${issue.message}`)
       .join("\n");
-    throw new Error(`The OrderStack Catering server environment is not valid:\n${problems}`);
+    throw new Error(`The Geek-Cater server environment is not valid:\n${problems}`);
   }
   return result.data;
 }

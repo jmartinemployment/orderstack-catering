@@ -12,7 +12,7 @@ const sora = Sora({
 const figtree = Figtree({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "OrderStack Catering",
+  title: "Geek-Cater",
   description: "Catering orders and quotes for the restaurant.",
 };
 

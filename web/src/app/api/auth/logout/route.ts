@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (err) {
     const response = authFailurePage(
-      "Signed out of OrderStack Catering only",
+      "Signed out of Geek-Cater only",
       `GeekOAuth could not be reached to end its session (${err instanceof Error ? err.message || err.name : String(err)}). The next sign-in may not ask for a password until you sign out there.`,
       502,
     );
