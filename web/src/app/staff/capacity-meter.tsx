@@ -6,6 +6,8 @@ export interface CapacityFigures {
   jobCap: number | null;
   /** Sprint 5.9: the storefront's slots that day: a blocked day's words, and each slot's start and whether it is full. */
   slots?: { closed: string | null; slotMinutes: number; slots: { time: string; full: boolean }[] } | null;
+  /** Sprint 8.3: the day's block, even one that leaves online ordering open; staff are warned either way. */
+  blockedReason?: string | null;
 }
 
 /** "11:30" → "11:30 am". */
@@ -19,6 +21,7 @@ function clock(time: string): string {
  * override reason. localTime is "HH:mm" in the location's time.
  */
 export function slotWarnings(day: CapacityFigures, localTime: string): string[] {
+  if (day.blockedReason) return [`A blocked day (Closed: ${day.blockedReason}).`];
   if (!day.slots) return [];
   if (day.slots.closed) return [`A blocked day (${day.slots.closed}).`];
   const [h, m] = localTime.split(":").map(Number);

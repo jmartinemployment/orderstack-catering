@@ -12,6 +12,7 @@ import {
   type MenuWrite,
 } from "@/lib/catering-api";
 import { readSession } from "@/lib/session";
+import { saveItemEquipment } from "@/lib/catering-jobs";
 
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
@@ -79,4 +80,23 @@ export async function saveAllergenList(form: FormData) {
   const saved = await updateBusinessSettings(session.accessToken, { name: null, logoKey: null, proposalTerms: null, allergenList: list });
   if (!saved.ok) back("/settings", `GeekAPI refused the allergen list (${saved.status}): ${saved.detail}`);
   back("/settings", list === "us" ? "Menu items now use the nine US major allergens." : "Menu items now use the 14 UK and EU allergens.");
+}
+
+/** Sprint 8.5: what an item needs packed, for every so many ordered. A line with no name is dropped. */
+export async function saveEquipmentAction(form: FormData) {
+  const raw = String(form.get("back") ?? "/menu");
+  const path = raw.startsWith("/menu") ? raw : "/menu";
+  const itemId = String(form.get("itemId") ?? "");
+  if (!/^[0-9a-f-]{36}$/i.test(itemId)) back(path, "That item is missing.");
+  const session = await readSession(await cookies());
+  if (!session) back(path, "The staff session is missing. Sign in again.");
+  const equipment: { name: string; quantity: number; perUnits: number }[] = [];
+  for (let i = 0; form.has(`eq.${i}.name`); i += 1) {
+    const name = String(form.get(`eq.${i}.name`) ?? "").trim();
+    if (!name) continue;
+    equipment.push({ name, quantity: Number(form.get(`eq.${i}.quantity`)), perUnits: Number(form.get(`eq.${i}.per`)) });
+  }
+  const saved = await saveItemEquipment(session.accessToken, itemId, equipment);
+  if (!saved.ok) back(path, saved.status === 400 ? saved.detail : `GeekAPI refused the equipment (${saved.status}): ${saved.detail}`);
+  back(path, saved.value.length === 0 ? "This item needs nothing packed." : `Equipment saved: ${saved.value.map((e) => e.name).join(", ")}.`);
 }

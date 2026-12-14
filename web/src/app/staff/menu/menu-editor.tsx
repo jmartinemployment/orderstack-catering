@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { ItemEditor } from "@/app/staff/menu/item-editor";
+import { EquipmentForm } from "@/app/staff/menu/equipment-form";
 import { StaffNotice } from "@/app/staff/connect-books-notice";
 import { activeScopes } from "@/lib/active-business";
 import { chooseLocation, dollars, getMenuLists, listItems, listLocations, type CateringItem } from "@/lib/catering-api";
@@ -153,6 +154,7 @@ export async function MenuEditor({ searchParams }: { searchParams: Promise<Param
           lists={lists.value}
           categories={[...new Set(items.value.map((i) => i.category).filter((c): c is string => !!c))].sort()}
           closeHref={base({})}
+          after={current ? <EquipmentForm item={current} back={base({ edit: current.id })} /> : null}
         />
       ) : null}
     </div>

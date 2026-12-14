@@ -88,12 +88,15 @@ export function ItemEditor({
   lists,
   categories,
   closeHref,
+  after,
 }: {
   item: CateringItem | null;
   locationId: string;
   lists: MenuLists;
   categories: string[];
   closeHref: string;
+  /** Sprint 8.5: forms saved on their own under the item's form (its equipment). */
+  after?: React.ReactNode;
 }) {
   const [state, action, saving] = useActionState<MenuSaveState, FormData>(saveMenuItem, { status: "idle" });
   const conflict = state.status === "conflict" ? state : null;
@@ -121,10 +124,11 @@ export function ItemEditor({
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/30" role="dialog" aria-modal="true" aria-labelledby="item-editor-title">
+      <div className="flex h-full w-full flex-col overflow-y-auto bg-white text-black shadow-xl sm:max-w-xl">
       <form
         key={conflict ? `conflict-${conflict.current.version}` : "form"}
         action={action}
-        className="flex h-full w-full flex-col gap-5 overflow-y-auto bg-white p-5 text-black shadow-xl sm:max-w-xl"
+        className="flex flex-col gap-5 p-5"
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="item-editor-title" className="font-[var(--font-sora)] text-2xl font-black text-[#0B162A]">{item ? `Edit ${item.name}` : "New item"}</h2>
@@ -276,6 +280,8 @@ export function ItemEditor({
           <Link href={closeHref} className="btn border border-black/15 bg-white text-[#0B162A] no-underline">Cancel</Link>
         </div>
       </form>
+      {after ? <div className="border-t border-black/10 p-5">{after}</div> : null}
+      </div>
     </div>
   );
 }

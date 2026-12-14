@@ -92,6 +92,9 @@ export interface StorefrontFacts {
 export interface CateringJob extends CateringJobSummary {
   /** Sprint 5.6: set on storefront orders only. */
   storefront?: StorefrontFacts | null;
+  /** Sprint 8.4: the party room the job holds. */
+  roomId?: string | null;
+  roomName?: string | null;
   /** The job's Geek-Accounting customer (cus_...) and contact (cont_...), P2.3. */
   customerId: string | null;
   contactId: string | null;
@@ -432,6 +435,8 @@ export function updateJob(
     eventNotes?: EventNotes;
     /** Sprint 4.1: absent keeps the charges. */
     charges?: Charges;
+    /** Sprint 8.4: why the save continues past a party room's warnings. */
+    overrideReason?: string | null;
   },
 ) {
   return call<CateringJob>(accessToken, `/api/catering/jobs/${id}`, {
@@ -717,4 +722,166 @@ export function addTask(accessToken: string, body: { subjectKind: TaskSubject; s
 
 export function setTaskDone(accessToken: string, id: string, done: boolean) {
   return call<CateringTask>(accessToken, `/api/catering/tasks/${id}/done`, { method: "PUT", headers: json, body: JSON.stringify({ done }) });
+}
+
+// ---- Sprint 8: calendar, rooms, and papers ------------------------------------------------------------------------------------------
+
+/** A job as the calendar draws it: its card, its kitchen-ready to serve-end span on the Day view, and its room. Times are UTC. */
+export interface CalendarJob {
+  id: string;
+  locationId: string;
+  accountName: string | null;
+  contactName: string | null;
+  channel: string;
+  serviceStyle: string;
+  guestCount: number;
+  venue: string;
+  status: string;
+  revision: number;
+  kitchenReadyAt: string;
+  deliverByAt: string;
+  serveEndAt: string;
+  roomId: string | null;
+  roomName: string | null;
+}
+
+/** An open quote's hold on its event day, drawn as an outline. Holds never count toward a day's totals. */
+export interface CalendarHold {
+  leadId: string;
+  accountName: string | null;
+  contactName: string | null;
+  guestCount: number | null;
+  date: string;
+  deliverByAt: string | null;
+  stage: string;
+}
+
+/** A day header: jobs and guests against the caps (cancelled jobs aside), and the blocked day's reason. */
+export interface CalendarDay {
+  date: string;
+  jobs: number;
+  guests: number;
+  jobCap: number | null;
+  guestCap: number | null;
+  blockedReason: string | null;
+  blockedCloseOnline: boolean;
+}
+
+export interface Room {
+  id: string;
+  locationId: string;
+  name: string;
+  capacity: number;
+  active: boolean;
+}
+
+export interface CateringCalendar {
+  locationId: string;
+  timeZone: string;
+  from: string;
+  to: string;
+  days: CalendarDay[];
+  jobs: CalendarJob[];
+  holds: CalendarHold[];
+  rooms: Room[];
+}
+
+export async function getCalendar(accessToken: string, locationId: string, from: string, to: string): Promise<CateringResult<CateringCalendar>> {
+  if (await sampleOn()) {
+    return { ok: true, value: { locationId, timeZone: "America/New_York", from, to, days: [], jobs: [], holds: [], rooms: [] } };
+  }
+  return call<CateringCalendar>(accessToken, `/api/catering/calendar?locationId=${encodeURIComponent(locationId)}&from=${from}&to=${to}`);
+}
+
+export async function listRooms(accessToken: string, locationId?: string): Promise<CateringResult<Room[]>> {
+  if (await sampleOn()) return { ok: true, value: [] };
+  return call<Room[]>(accessToken, locationId ? `/api/catering/rooms?locationId=${encodeURIComponent(locationId)}` : "/api/catering/rooms");
+}
+
+export function saveRoom(accessToken: string, id: string | null, body: { locationId: string; name: string; capacity: number; active: boolean }) {
+  return call<Room>(accessToken, id ? `/api/catering/rooms/${id}` : "/api/catering/rooms", {
+    method: id ? "PUT" : "POST",
+    headers: json,
+    body: JSON.stringify(body),
+  });
+}
+
+/** A room as the picker shows it for one job: available, held (by a job not yet confirmed) or taken, and by whom. */
+export interface RoomChoice {
+  id: string;
+  name: string;
+  capacity: number;
+  active: boolean;
+  state: "available" | "held" | "taken";
+  otherJobId: string | null;
+  otherJob: string | null;
+  overCapacity: boolean;
+}
+
+export async function roomChoices(accessToken: string, jobId: string): Promise<CateringResult<RoomChoice[]>> {
+  if (await sampleOn()) return { ok: true, value: [] };
+  return call<RoomChoice[]>(accessToken, `/api/catering/jobs/${jobId}/rooms`);
+}
+
+export function setJobRoom(accessToken: string, jobId: string, version: number, roomId: string | null, overrideReason: string | null) {
+  return call<CateringJob>(accessToken, `/api/catering/jobs/${jobId}/room`, {
+    method: "PUT",
+    headers: { ...json, "If-Match": `"${version}"` },
+    body: JSON.stringify({ roomId, overrideReason }),
+  });
+}
+
+/** `quantity` of `name` for every `perGuests` guests, rounded up. */
+export interface PackDefault {
+  name: string;
+  quantity: number;
+  perGuests: number;
+}
+
+export interface PackDefaults {
+  styles: Record<string, PackDefault[]>;
+}
+
+export async function getPackDefaults(accessToken: string): Promise<CateringResult<PackDefaults>> {
+  if (await sampleOn()) return { ok: true, value: { styles: {} } };
+  return call<PackDefaults>(accessToken, "/api/catering/pack-defaults");
+}
+
+export function savePackDefaults(accessToken: string, body: PackDefaults) {
+  return call<PackDefaults>(accessToken, "/api/catering/pack-defaults", { method: "PUT", headers: json, body: JSON.stringify(body) });
+}
+
+export function saveItemEquipment(accessToken: string, itemId: string, equipment: { name: string; quantity: number; perUnits: number }[]) {
+  return call<{ name: string; quantity: number; perUnits: number }[]>(accessToken, `/api/catering/items/${itemId}/equipment`, {
+    method: "PUT",
+    headers: json,
+    body: JSON.stringify({ equipment }),
+  });
+}
+
+/** The staff papers a day or a selection prints as one PDF (Sprint 8.7), and each paper's name. */
+export const PAPER_KINDS: readonly (readonly [string, string])[] = [
+  ["beo_kitchen", "Kitchen sheets"],
+  ["beo_foh", "Front of house sheets"],
+  ["beo_driver", "Driver sheets"],
+  ["pack_list", "Pack lists"],
+  ["buffet_cards", "Buffet cards"],
+  ["dish_labels", "Dish labels"],
+  ["label", "Prep labels"],
+];
+
+/** A paper's name on the Papers tab. */
+export function paperName(kind: string): string {
+  return {
+    beo_kitchen: "Kitchen sheet",
+    beo_foh: "Front of house sheet",
+    beo_driver: "Driver sheet",
+    invoice: "Invoice",
+    pack_list: "Pack list",
+    buffet_cards: "Buffet cards",
+    dish_labels: "Dish labels",
+    label: "Prep labels",
+    proposal: "Proposal",
+    acceptance: "Accepted proposal",
+  }[kind] ?? kind.replaceAll("_", " ");
 }

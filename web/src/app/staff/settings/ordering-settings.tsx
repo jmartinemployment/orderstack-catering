@@ -183,10 +183,15 @@ export function OrderingSettingsForm({ locationId, version, settings, styles }: 
               <input value={day.reason} required maxLength={80} placeholder="holiday"
                 onChange={(e) => setBlocked(blocked.map((b, j) => (j === i ? { ...b, reason: e.target.value } : b)))} className={field} />
             </label>
+            <label className="flex h-10 items-center gap-2">
+              <input type="checkbox" checked={day.closeOnline !== false}
+                onChange={(e) => setBlocked(blocked.map((b, j) => (j === i ? { ...b, closeOnline: e.target.checked } : b)))} />
+              Also close online ordering
+            </label>
             <button type="button" onClick={() => setBlocked(blocked.filter((_, j) => j !== i))} className="h-10 font-semibold">Remove</button>
           </div>
         ))}
-        <button type="button" className="w-fit font-semibold" onClick={() => setBlocked([...blocked, { date: "", reason: "" }])}>+ Block a day</button>
+        <button type="button" className="w-fit font-semibold" onClick={() => setBlocked([...blocked, { date: "", reason: "", closeOnline: true }])}>+ Block a day</button>
       </fieldset>
 
       <button type="submit" className="btn btn-primary w-fit">Save ordering</button>

@@ -72,6 +72,15 @@ export interface CateringItem {
   unitCostCents?: number | null;
   /** Sprint 5.3: the item's choice groups ("Sides, choose 2"). */
   choiceGroups?: ChoiceGroup[] | null;
+  /** Sprint 8.5: what the item needs packed, scaled by how many are ordered. */
+  equipment?: Equipment[] | null;
+}
+
+/** Sprint 8.5: `quantity` of `name` for every `perUnits` ordered, rounded up. */
+export interface Equipment {
+  name: string;
+  quantity: number;
+  perUnits: number;
 }
 
 /** An item's details (Sprint 2.3). Allergens come from the business's allergen list (Settings › Lists). */
@@ -550,6 +559,8 @@ export interface OrderingCutoff {
 export interface BlockedDay {
   date: string;
   reason: string;
+  /** Sprint 8.3: the storefront takes no orders that day either (the default). */
+  closeOnline?: boolean;
 }
 
 /**

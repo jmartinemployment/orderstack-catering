@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { CONNECT_FIRST, listItems, listLocations } from "@/lib/catering-api";
-import { addPart, cancelJob, getJob, getJobHistory, moveJobTo, updateBooking, updateJob } from "@/lib/catering-jobs";
+import { addPart, cancelJob, getJob, getJobHistory, moveJobTo, setJobRoom, updateBooking, updateJob } from "@/lib/catering-jobs";
 import { fromLocalInput } from "@/lib/local-time";
 import { getCustomer, saveCustomerContact } from "@/lib/catering-ledger";
 import { parseEvent } from "@/app/staff/event-parse";
@@ -55,6 +55,8 @@ export async function saveJobTab(_previous: TabSaveState, form: FormData): Promi
     serveEndAt: parsed.value.serveEndAt,
     // The stepper moves the status; a tab save keeps it.
     status: current.value.status,
+    // Sprint 8.4: a party room's clash or seats, when this save moves the job or changes its guests.
+    overrideReason: String(form.get("overrideReason") ?? "").trim() || null,
   });
   if (!saved.ok && saved.status === 409) {
     const [fresh, history] = await Promise.all([getJob(accessToken, id), getJobHistory(accessToken, id)]);
@@ -174,4 +176,19 @@ export async function saveJobContact(_previous: TabSaveState, form: FormData): P
   });
   if (!saved.ok) return { status: "error", message: saved.status === 412 ? CONNECT_FIRST : `GeekAPI refused the contact (${saved.status}): ${saved.detail}` };
   back(id, "overview", "The contact is saved in Geek-Accounting.");
+}
+
+/** The room a party-room job holds (Sprint 8.4). A taken, held or too-small room needs the reason GeekAPI keeps with the revision. */
+export async function setJobRoomAction(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  const versionRaw = String(form.get("version") ?? "");
+  if (!ID.test(id) || !/^\d+$/.test(versionRaw)) redirect("/jobs");
+  const roomId = String(form.get("roomId") ?? "");
+  const reason = String(form.get("overrideReason") ?? "").trim();
+  const accessToken = await token();
+  if (!accessToken) back(id, "overview", "The staff session is missing. Sign in again.");
+  const saved = await setJobRoom(accessToken, id, Number(versionRaw), ID.test(roomId) ? roomId : null, reason || null);
+  if (!saved.ok && saved.status === 409) back(id, "overview", "Someone changed this job first. The room was not saved; the job now shows as it is.");
+  if (!saved.ok) back(id, "overview", saved.status === 400 ? saved.detail : `GeekAPI refused the room (${saved.status}): ${saved.detail}`);
+  back(id, "overview", saved.value.roomName ? `Room saved: ${saved.value.roomName}, revision ${saved.value.revision}.` : `No room. Revision ${saved.value.revision}.`);
 }

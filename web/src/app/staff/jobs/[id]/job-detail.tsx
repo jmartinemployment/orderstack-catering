@@ -9,6 +9,7 @@ import { JobHeader } from "@/app/staff/jobs/[id]/job-header";
 import { JobRail } from "@/app/staff/jobs/[id]/job-rail";
 import { saveJobContact, saveJobTab } from "@/app/staff/jobs/[id]/job-actions";
 import { SaveBar } from "@/app/staff/save-bar";
+import { RoomPicker } from "@/app/staff/jobs/[id]/room-picker";
 import { AddPartForm, BookingMoney, PartsStrip, partLabel } from "@/app/staff/jobs/[id]/parts";
 import { MoneyTab } from "@/app/staff/jobs/[id]/money-tab";
 import { clockRulesFor, dollars, getMenuLists, getPaymentsStatus, listItems, listLocations, listZones, SERVICE_STYLES } from "@/lib/catering-api";
@@ -22,12 +23,12 @@ import {
   type CateringCustomer,
   type CateringJobBooks,
 } from "@/lib/catering-ledger";
-import { getActionQueue, getBookingMoney, getJob, getJobHistory, getLastOrder, listPeople, listTasks, type CateringJob } from "@/lib/catering-jobs";
+import { getActionQueue, getBookingMoney, getJob, getJobHistory, getLastOrder, listPeople, listTasks, paperName, type CateringJob } from "@/lib/catering-jobs";
 import { TasksCard } from "@/app/staff/tasks-card";
 import { locationZones, todayIn, toLocalInput } from "@/lib/local-time";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { readSession } from "@/lib/session";
-import { dayKey, when, words } from "@/app/staff/staff-format";
+import { dayKey, when } from "@/app/staff/staff-format";
 import { MenuLines, menuRows } from "@/app/staff/staff-ticket";
 
 const TABS = [
@@ -200,7 +201,7 @@ export async function JobDetail({
                 <ul className="border-t border-black/10">
                   {documents.value.map((paper) => (
                     <li key={paper.id} className="border-b border-black/10 py-3">
-                      <a className="font-semibold text-[#0B162A] no-underline" href={`/api/catering/documents/${paper.id}`}>{words(paper.kind)}, revision {paper.revision}</a>
+                      <a className="font-semibold text-[#0B162A] no-underline" href={`/api/catering/documents/${paper.id}`}>{paperName(paper.kind)}, revision {paper.revision}{paper.revision < row.revision ? " (superseded)" : ""}</a>
                       {paper.voidedAt ? <span className="mt-1 block text-sm">Voided</span> : null}
                     </li>
                   ))}
@@ -269,6 +270,7 @@ async function Overview({ job, zone, closed, customer, accessToken }: {
     <div className="grid gap-5">
       {storefront}
       {band}
+      {job.serviceStyle === "party_room" ? <RoomPicker job={job} accessToken={accessToken} /> : null}
       {contact && customer ? (
         <SaveBar
           key={`contact-${contact.id}-${contact.phone}-${contact.email}`}
@@ -327,6 +329,12 @@ async function Overview({ job, zone, closed, customer, accessToken }: {
           />
         ) : <p role="alert" className="text-sm">The location did not load, so the clocks cannot be edited.</p>}
         <NotesFields kitchenNote={job.dietaryNotes} notes={job.eventNotes} allergens={lists.ok ? lists.value.allergens : undefined} />
+        {job.roomId ? (
+          <label className="grid gap-1 text-sm">
+            Reason, if this change puts {job.roomName ?? "the room"} in a clash or over its seats
+            <input name="overrideReason" maxLength={500} className={field} />
+          </label>
+        ) : null}
       </SaveBar>
     </div>
   );
@@ -407,7 +415,7 @@ async function WholeBookingPapers({ job, accessToken }: { job: CateringJob; acce
               <ul className="border-t border-black/10 text-sm">
                 {documents.value.map((paper) => (
                   <li key={paper.id} className="border-b border-black/10 py-2">
-                    <a className="font-semibold text-[#0B162A] no-underline" href={`/api/catering/documents/${paper.id}`}>{words(paper.kind)}, revision {paper.revision}</a>
+                    <a className="font-semibold text-[#0B162A] no-underline" href={`/api/catering/documents/${paper.id}`}>{paperName(paper.kind)}, revision {paper.revision}{paper.revision < part.revision ? " (superseded)" : ""}</a>
                     {paper.voidedAt ? " · voided" : ""}
                   </li>
                 ))}

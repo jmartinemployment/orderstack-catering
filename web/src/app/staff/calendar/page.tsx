@@ -1,21 +1,17 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { MonthBoard } from "@/app/staff/calendar/month-board";
+import { CalendarBoard, type CalendarParams } from "@/app/staff/calendar/calendar-board";
 import { StaffPage } from "@/app/staff/staff-page";
 
-export default function CalendarPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ month?: string | string[] }>;
-}) {
+export default function CalendarPage({ searchParams }: { searchParams: Promise<CalendarParams> }) {
   return (
     <StaffPage
       title="Calendar"
-      lede="A month of jobs, colored by status. A quote stays off this month until it is confirmed into a job."
+      lede="Plan the week: jobs by status, open quotes as outlined holds, and each day against its caps."
       action={<Link className="btn btn-primary no-underline" href="/jobs/new">New order</Link>}
     >
-      <Suspense fallback={<p className="text-base">Loading the month…</p>}>
-        <MonthBoard searchParams={searchParams} />
+      <Suspense fallback={<p className="text-base">Loading the calendar…</p>}>
+        <CalendarBoard searchParams={searchParams} />
       </Suspense>
     </StaffPage>
   );

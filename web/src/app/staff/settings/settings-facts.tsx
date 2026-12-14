@@ -24,7 +24,8 @@ import { SetupChecklist } from "@/app/staff/setup-checklist";
 import { ChargesEditor } from "@/app/staff/jobs/[id]/charges-editor";
 import { saveAllergenList } from "@/app/staff/menu/actions";
 import { saveQuoteListsAction } from "@/app/staff/settings/actions";
-import { getQuoteLists } from "@/lib/catering-jobs";
+import { getPackDefaults, getQuoteLists, listRooms } from "@/lib/catering-jobs";
+import { PackDefaultsForm, RoomsSettings } from "@/app/staff/settings/papers-settings";
 import {
   listSpecialMenus,
   listItems,
@@ -59,7 +60,7 @@ export async function SettingsFacts({
     return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
   }
   if (locations.value.length === 0) return <p role="alert">Catering has no location.</p>;
-  const [zones, retention, business, accounting, setup, payments, specials, menus, quoteLists] = await Promise.all([
+  const [zones, retention, business, accounting, setup, payments, specials, menus, quoteLists, rooms, packDefaults] = await Promise.all([
     Promise.all(locations.value.map((location) => listZones(session.accessToken, location.id))),
     getFileRetention(session.accessToken),
     getBusinessSettings(session.accessToken),
@@ -71,6 +72,9 @@ export async function SettingsFacts({
     Promise.all(locations.value.map((location) => listItems(session.accessToken, location.id))),
     // Sprint 7.1: lost reasons, lead sources and follow-up days.
     getQuoteLists(session.accessToken),
+    // Sprint 8.4 and 8.5: party rooms and pack defaults.
+    listRooms(session.accessToken),
+    getPackDefaults(session.accessToken),
   ]);
   // Sprint 4.2: Settings › Tax maps each category to a Geek-Accounting tax (opening it refreshes the tax copy).
   const taxSettings = accounting.ok && accounting.value.connected ? await getTaxSettings(session.accessToken) : null;
@@ -292,12 +296,17 @@ export async function SettingsFacts({
             <button type="submit" className="btn btn-primary w-fit">Save terms</button>
           </form>
         ) : null}
+        <p className="font-semibold">Pack defaults</p>
+        {packDefaults.ok ? <PackDefaultsForm defaults={packDefaults.value} />
+          : <p role="alert">GeekAPI refused the pack defaults ({packDefaults.status}): {packDefaults.detail}</p>}
       </section>
       {locations.value.map((location, index) => {
         const zoneList = zones[index];
         return (
           <section key={location.id} id={index === 0 ? "locations" : undefined} className="flex flex-col gap-6">
             <SheetHeading>{location.name}</SheetHeading>
+            {rooms.ok ? <RoomsSettings locationId={location.id} rooms={rooms.value.filter((room) => room.locationId === location.id)} />
+              : <p role="alert">GeekAPI refused the rooms ({rooms.status}): {rooms.detail}</p>}
             <form action={saveLocation} className="grid gap-3">
               <input type="hidden" name="id" value={location.id} />
               <input type="hidden" name="version" value={location.version} />

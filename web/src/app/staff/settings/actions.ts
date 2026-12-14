@@ -32,7 +32,7 @@ import {
   type OrderingSettings,
 } from "@/lib/catering-api";
 import { parseCharges } from "@/lib/charges-form";
-import { saveQuoteLists } from "@/lib/catering-jobs";
+import { savePackDefaults, saveQuoteLists, saveRoom, type PackDefault } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
 function notice(message: string): never {
@@ -294,4 +294,35 @@ export async function saveQuoteListsAction(form: FormData) {
   });
   if (!saved.ok) notice(saved.status === 400 ? saved.detail : `GeekAPI refused the lists (${saved.status}): ${saved.detail}`);
   notice(`Saved ${saved.value.lostReasons.length} lost reasons, ${saved.value.leadSources.length} lead sources and the follow-up days.`);
+}
+
+/** Settings › Rooms (Sprint 8.4): a new room, or a room's name, seats and whether it is offered. */
+export async function saveRoomAction(form: FormData) {
+  const id = String(form.get("id") ?? "");
+  const locationId = String(form.get("locationId") ?? "");
+  const name = String(form.get("name") ?? "").trim();
+  const capacity = Number(form.get("capacity"));
+  if (!/^[0-9a-f-]{36}$/i.test(locationId)) notice("Choose the location the room is at.");
+  if (!name) notice("A room needs a name.");
+  if (!Number.isInteger(capacity) || capacity < 1) notice("A room seats at least 1 guest.");
+  const saved = await saveRoom(await accessToken(), /^[0-9a-f-]{36}$/i.test(id) ? id : null, { locationId, name, capacity, active: form.get("active") === "on" });
+  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `GeekAPI refused the room (${saved.status}): ${saved.detail}`);
+  notice(`${saved.value.name} saved: seats ${saved.value.capacity}${saved.value.active ? "" : ", not offered"}.`);
+}
+
+/** Settings › Papers (Sprint 8.5): each service style's pack defaults. A line with no name is dropped. */
+export async function savePackDefaultsAction(form: FormData) {
+  const styles: Record<string, PackDefault[]> = {};
+  for (const [style] of SERVICE_STYLES) {
+    const lines: PackDefault[] = [];
+    for (let i = 0; form.has(`${style}.${i}.name`); i += 1) {
+      const name = String(form.get(`${style}.${i}.name`) ?? "").trim();
+      if (!name) continue;
+      lines.push({ name, quantity: Number(form.get(`${style}.${i}.quantity`)), perGuests: Number(form.get(`${style}.${i}.per`)) });
+    }
+    styles[style] = lines;
+  }
+  const saved = await savePackDefaults(await accessToken(), { styles });
+  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `GeekAPI refused the pack defaults (${saved.status}): ${saved.detail}`);
+  notice("Pack defaults saved. Pack lists print them from the next save of each job.");
 }

@@ -5,6 +5,7 @@ import { kitchenDay, productionLocations, type CateringKitchenTask } from "@/lib
 import { dayLabel, when } from "@/app/staff/staff-format";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
 import { locationZones, todayIn } from "@/lib/local-time";
+import { PAPER_KINDS } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
 function chosenDay(raw: string | undefined, today: string): string {
@@ -55,7 +56,18 @@ export async function KitchenBoard({
         <Link href={`/kitchen?date=${shift(date, 1)}`} className="font-semibold text-[#0B162A] no-underline">Next day</Link>
       </div>
       {notice ? <p role="status" className="border border-black/10 px-3 py-2 text-sm">{notice}</p> : null}
-      {day.value.length === 0 ? <p>No jobs are kitchen-ready on this day.</p> : null}
+      {day.value.length === 0 ? <p>No jobs are kitchen-ready on this day.</p> : (
+        // Sprint 8.7: one PDF of a paper for every job on this kitchen day.
+        <form action="/api/catering/papers" target="_blank" className="flex flex-wrap items-end gap-3 text-sm">
+          {day.value.map((job) => <input key={job.id} type="hidden" name="jobs" value={job.id} />)}
+          <label className="grid gap-1">Paper
+            <select name="kind" defaultValue="beo_kitchen" className="h-10 rounded border border-black/15 px-2">
+              {PAPER_KINDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <button type="submit" className="btn btn-primary">Print day</button>
+        </form>
+      )}
       <ul className="flex flex-col">
         {day.value.map((job) => (
           <li key={job.id} className="border-b border-black/10 py-6 first:pt-0">

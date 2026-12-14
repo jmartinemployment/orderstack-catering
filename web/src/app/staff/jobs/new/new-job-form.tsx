@@ -15,7 +15,16 @@ import { customersConnected, listCustomers } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
 import { preferredLocationId } from "@/lib/location-preference";
 
-type Params = { notice?: string | string[]; location?: string | string[]; customer?: string | string[]; reorder?: string | string[]; new?: string | string[]; from?: string | string[] };
+/** date (Sprint 8.1): "New phone order on {date}" from the calendar sets the day; the time is typed. */
+type Params = {
+  notice?: string | string[];
+  location?: string | string[];
+  customer?: string | string[];
+  reorder?: string | string[];
+  new?: string | string[];
+  from?: string | string[];
+  date?: string | string[];
+};
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 const field = "h-10 rounded border border-black/10 px-2 dark:border-white/15";
 
@@ -59,7 +68,8 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<Param
   if (!zones.ok) return <p role="alert">GeekAPI refused the zones ({zones.status}): {zones.detail}</p>;
   const rules = clockRulesFor(location, zones.value);
 
-  const href = (extra: Record<string, string>) => `/jobs/new?${new URLSearchParams({ location: location.id, ...extra }).toString()}`;
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(one(params.date) ?? "") ? one(params.date)! : null;
+  const href = (extra: Record<string, string>) => `/jobs/new?${new URLSearchParams({ location: location.id, ...(day ? { date: day } : {}), ...extra }).toString()}`;
   // "Duplicate to a new date" (Sprint 3.2) copies a given job the way Reorder copies the last one.
   const fromId = one(params.from);
   const source = fromId && /^[0-9a-f-]{36}$/i.test(fromId) ? await getJob(session.accessToken, fromId) : null;
@@ -170,7 +180,7 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<Param
                   serviceStyle: reorder?.serviceStyle ?? "drop_off",
                   guestCount: reorder?.guestCount ?? 10,
                   venue: reorder?.venue ?? "",
-                  deliverByAt: "",
+                  deliverByAt: day ? `${day}T12:00` : "",
                 }}
                 zones={zones.value}
                 items={items.value.map((i) => ({ id: i.id, name: i.name, pricingMode: i.pricingMode, servings: i.servings, unitPriceCents: i.unitPriceCents, leadTimeMinutes: i.leadTimeMinutes }))}

@@ -4,7 +4,7 @@ import { dayKey, dayLabel, jobStatus, statusTone, when, who, words } from "@/app
 import { dollars, listLocations } from "@/lib/catering-api";
 import { locationZones, todayIn } from "@/lib/local-time";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
-import { listJobs, type CateringJobSummary } from "@/lib/catering-jobs";
+import { listJobs, PAPER_KINDS, type CateringJobSummary } from "@/lib/catering-jobs";
 import { readSession } from "@/lib/session";
 
 const statuses = [
@@ -126,7 +126,16 @@ export async function JobsList({ searchParams }: { searchParams: Promise<Params>
         </p>
       ) : null}
       {rows.length > 0 ? (
-        <>
+        // Sprint 8.7: tick jobs, choose a paper, and print them as one PDF.
+        <form action="/api/catering/papers" target="_blank" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-end gap-3 text-sm">
+            <label className="grid gap-1">Paper
+              <select name="kind" defaultValue="beo_kitchen" className="h-10 rounded border border-black/15 px-2">
+                {PAPER_KINDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+            <button type="submit" className="btn border border-black/15 bg-white text-[#0B162A]">Print selected</button>
+          </div>
           <table className="hidden w-full text-left text-sm sm:table">
             <thead className="text-xs uppercase tracking-wide text-black/60">
               <tr>
@@ -145,7 +154,7 @@ export async function JobsList({ searchParams }: { searchParams: Promise<Params>
             <tbody>
               {rows.map((job) => (
                 <tr key={job.id} className={`border-t border-black/10 border-l-4 ${statusTone[job.status] ?? "border-l-black/30"}`}>
-                  <td className="py-2 pl-2 pr-2"><input type="checkbox" name="jobId" value={job.id} aria-label={`Select ${who(job)}`} /></td>
+                  <td className="py-2 pl-2 pr-2"><input type="checkbox" name="jobs" value={job.id} aria-label={`Select ${who(job)}`} /></td>
                   <td className="py-2 pr-3 whitespace-nowrap">{deliver(job)}</td>
                   <td className="py-2 pr-3"><Link href={`/jobs/${job.id}`} className="font-semibold text-[#0B162A]">{who(job)}</Link></td>
                   <td className="py-2 pr-3">{words(job.serviceStyle)}</td>
@@ -164,7 +173,7 @@ export async function JobsList({ searchParams }: { searchParams: Promise<Params>
               <li key={job.id} className={`rounded border border-black/10 border-l-4 p-3 text-sm ${statusTone[job.status] ?? "border-l-black/30"}`}>
                 <div className="flex items-start justify-between gap-2">
                   <Link href={`/jobs/${job.id}`} className="font-semibold text-[#0B162A]">{who(job)}</Link>
-                  <input type="checkbox" name="jobId" value={job.id} aria-label={`Select ${who(job)}`} />
+                  <input type="checkbox" name="jobs" value={job.id} aria-label={`Select ${who(job)}`} />
                 </div>
                 <p>{deliver(job)} · {words(job.serviceStyle)} · {job.guestCount} guests</p>
                 <p>{jobStatus(job.status, job.serviceStyle)} · revision {job.revision} · {words(job.channel)}</p>
@@ -172,7 +181,7 @@ export async function JobsList({ searchParams }: { searchParams: Promise<Params>
               </li>
             ))}
           </ul>
-        </>
+        </form>
       ) : null}
     </div>
   );
