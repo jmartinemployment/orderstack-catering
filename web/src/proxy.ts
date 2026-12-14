@@ -12,7 +12,7 @@ import { DEFAULT_MIN_VALIDITY_SECONDS, renewSession } from "@/lib/session-renewa
  * Renewal happens here because a Server Component cannot store a rotated refresh token.
  */
 
-const STAFF_PREFIXES = ["/dashboard", "/calendar", "/jobs", "/menu", "/quotes", "/accounts", "/settings", "/kitchen", "/drive", "/businesses"];
+const STAFF_PREFIXES = ["/dashboard", "/calendar", "/jobs", "/menu", "/quotes", "/accounts", "/settings", "/kitchen", "/drive", "/businesses", "/reports"];
 
 /** The guest pages: they resolve their business from the host, so they never open on the staff host. */
 function isGuestPage(pathname: string): boolean {

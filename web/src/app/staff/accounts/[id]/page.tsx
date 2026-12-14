@@ -7,7 +7,7 @@ export default function AccountPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string | string[] }>;
+  searchParams: Promise<{ notice?: string | string[]; tab?: string | string[] }>;
 }) {
   return (
     <StaffPage title="Customer">

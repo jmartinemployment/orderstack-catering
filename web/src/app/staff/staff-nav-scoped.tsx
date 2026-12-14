@@ -17,6 +17,7 @@ const OPENS: Record<string, CateringScope[]> = {
   "/kitchen": ["catering.kitchen"],
   "/drive": ["catering.driver"],
   "/menu": ["catering.sales", "catering.kitchen"],
+  "/reports": ["catering.sales"],
   "/settings": [],
 };
 

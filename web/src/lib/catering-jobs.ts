@@ -887,3 +887,99 @@ export function paperName(kind: string): string {
     acceptance: "Accepted proposal",
   }[kind] ?? kind.replaceAll("_", " ");
 }
+
+// ---- Sprint 10: repeat business and reports ---------------------------------------------------------------------------------------
+
+/** An account's numbers on /accounts: jobs and spend in 12 months, the last order's local day and the days since. */
+export interface AccountStats {
+  customerId: string;
+  jobs12: number;
+  spend12Cents: number;
+  lastOrderOn: string | null;
+  daysSince: number | null;
+}
+
+export async function accountStats(accessToken: string): Promise<CateringResult<AccountStats[]>> {
+  if (await sampleOn()) return { ok: true, value: [] };
+  return call<AccountStats[]>(accessToken, "/api/catering/accounts/stats");
+}
+
+export async function customerJobs(accessToken: string, customerId: string): Promise<CateringResult<CateringJobSummary[]>> {
+  if (await sampleOn()) return { ok: true, value: [] };
+  return call<CateringJobSummary[]>(accessToken, `/api/catering/customers/${encodeURIComponent(customerId)}/jobs`);
+}
+
+/** Reorder: the job copied to a new deliver-by as a new job at revision 1. */
+export function reorderJob(accessToken: string, jobId: string, deliverByAt: string, overrideReason: string | null) {
+  return call<CateringJob>(accessToken, `/api/catering/jobs/${jobId}/reorder`, { method: "POST", headers: json, body: JSON.stringify({ deliverByAt, overrideReason }) });
+}
+
+export interface StandingOrder {
+  id: string;
+  locationId: string;
+  customerId: string;
+  contactId: string | null;
+  name: string;
+  weekdays: string[];
+  localTime: string;
+  generateDaysAhead: number;
+  startsOn: string;
+  endsOn: string | null;
+  active: boolean;
+  nextOn: string | null;
+  lastGeneratedOn: string | null;
+  guestCount: number;
+  serviceStyle: string;
+  venue: string;
+  lineCount: number;
+}
+
+export interface StandingOrderWrite {
+  fromJobId?: string | null;
+  name: string;
+  weekdays: string[];
+  localTime: string;
+  generateDaysAhead: number;
+  startsOn: string;
+  endsOn: string | null;
+  active: boolean;
+}
+
+export async function listStandingOrders(accessToken: string, customerId: string): Promise<CateringResult<StandingOrder[]>> {
+  if (await sampleOn()) return { ok: true, value: [] };
+  return call<StandingOrder[]>(accessToken, `/api/catering/customers/${encodeURIComponent(customerId)}/standing-orders`);
+}
+
+export function saveStandingOrder(accessToken: string, id: string | null, body: StandingOrderWrite) {
+  return call<StandingOrder>(accessToken, id ? `/api/catering/standing-orders/${id}` : "/api/catering/standing-orders", {
+    method: id ? "PUT" : "POST",
+    headers: json,
+    body: JSON.stringify(body),
+  });
+}
+
+export type ReportKind = "sales" | "pipeline" | "due" | "items" | "accounts" | "margin";
+export type ReportFormat = "money" | "count" | "percent" | "text" | "date";
+
+export interface Report {
+  kind: ReportKind;
+  from: string;
+  to: string;
+  headlines: { label: string; value: number; format: ReportFormat }[];
+  chart: { title: string; format: ReportFormat; points: { label: string; value: number }[] } | null;
+  tables: { title: string; columns: { key: string; label: string; format: ReportFormat }[]; rows: Record<string, string | null>[] }[];
+}
+
+export async function getReport(
+  accessToken: string,
+  kind: ReportKind,
+  from: string,
+  to: string,
+  locationId: string | null,
+  group: "day" | "week" | "month",
+): Promise<CateringResult<Report>> {
+  if (await sampleOn()) return { ok: true, value: { kind, from, to, headlines: [], chart: null, tables: [] } };
+  const query = new URLSearchParams({ from, to, group });
+  if (locationId) query.set("locationId", locationId);
+  return call<Report>(accessToken, `/api/catering/reports/${kind}?${query}`);
+}
