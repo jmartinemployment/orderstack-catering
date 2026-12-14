@@ -68,6 +68,17 @@ export interface StorefrontStart {
   againNumber: string;
 }
 
+/** The portal: the signed-in client ordering as their own account. */
+export interface StorefrontClient {
+  name: string;
+  email: string;
+  phone: string | null;
+  /** Their account's name. */
+  company: string | null;
+  /** A house account: pays on invoice, no code needed. */
+  payLater: boolean;
+}
+
 type Step = "where" | "menu" | "checkout" | "pay";
 
 const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
@@ -101,7 +112,9 @@ export function Storefront({
   start,
   menu,
   specials,
+  client = null,
 }: {
+  client?: StorefrontClient | null;
   locationId: string;
   timeZone: string;
   today: string;
@@ -348,6 +361,7 @@ export function Storefront({
 
       {step === "checkout" || step === "pay" ? (
         <Checkout
+          client={client}
           locationId={locationId}
           businessName={businessName}
           cardPayments={cardPayments}
@@ -587,6 +601,7 @@ function Cart(props: {
 }
 
 function Checkout(props: {
+  client: StorefrontClient | null;
   locationId: string;
   businessName: string;
   cardPayments: boolean;
@@ -604,19 +619,22 @@ function Checkout(props: {
   onFull: (next: GuestSlot | null) => void;
   onDone: (token: string) => void;
 }) {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [company, setCompany] = useState("");
+  const client = props.client;
+  const [name, setName] = useState(client?.name ?? "");
+  const [email, setEmail] = useState(client?.email ?? "");
+  const [phone, setPhone] = useState(client?.phone ?? "");
+  const [company, setCompany] = useState(client?.company ?? "");
   const [po, setPo] = useState("");
   const [costCenter, setCostCenter] = useState("");
   const [taxExempt, setTaxExempt] = useState(false);
   const [dietary, setDietary] = useState("");
   const [driver, setDriver] = useState("");
-  const [payment, setPayment] = useState<"card" | "invoice">(props.cardPayments ? "card" : "invoice");
+  const [payment, setPayment] = useState<"card" | "invoice">(client?.payLater ? "invoice" : props.cardPayments ? "card" : "invoice");
   const [houseEmail, setHouseEmail] = useState("");
   const [houseCode, setHouseCode] = useState("");
   const [house, setHouse] = useState<{ token: string; name: string } | null>(null);
+  // A client on a house account pays on invoice as their account; anyone else proves a house account with an emailed code.
+  const invoiceReady = payment === "invoice" && (client?.payLater === true || house !== null);
   const [houseMessage, setHouseMessage] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; quote?: boolean } | null>(null);
   const [placed, setPlaced] = useState<CheckoutAnswer | null>(null);
@@ -652,7 +670,7 @@ function Checkout(props: {
         taxExemptRequested: taxExempt,
         driverNote: props.delivery ? driver.trim() || null : null,
         payment,
-        houseToken: payment === "invoice" ? house?.token ?? null : null,
+        houseToken: payment === "invoice" && !client ? house?.token ?? null : null,
       }));
     });
 
@@ -712,9 +730,16 @@ function Checkout(props: {
         <legend className="mb-1 text-lg font-semibold">Pay</legend>
         <div className="flex flex-wrap gap-4">
           {props.cardPayments ? <label className="flex items-center gap-2"><input type="radio" checked={payment === "card"} onChange={() => setPayment("card")} /> Card</label> : null}
-          <label className="flex items-center gap-2"><input type="radio" checked={payment === "invoice"} onChange={() => setPayment("invoice")} /> Invoice (house accounts)</label>
+          {client && !client.payLater ? null : (
+            <label className="flex items-center gap-2">
+              <input type="radio" checked={payment === "invoice"} onChange={() => setPayment("invoice")} />
+              {client ? ` Invoice to ${client.company ?? "your account"}` : " Invoice (house accounts)"}
+            </label>
+          )}
         </div>
-        {payment === "invoice" ? (
+        {client ? (
+          client.payLater && payment === "invoice" ? <p className="text-[var(--guest-ok)]">✓ We&apos;ll invoice {client.company ?? "your account"}.</p> : null
+        ) : payment === "invoice" ? (
           house ? (
             <p className="text-[var(--guest-ok)]">✓ Paying on invoice as {house.name}.</p>
           ) : (
@@ -733,7 +758,7 @@ function Checkout(props: {
             </div>
           )
         ) : null}
-        {!props.cardPayments && payment === "invoice" && !house ? <p className="text-sm">Not a house account? Call us to order.</p> : null}
+        {!props.cardPayments && payment === "invoice" && !invoiceReady ? <p className="text-sm">Not a house account? Call us to order.</p> : null}
       </fieldset>
 
       <div className="grid gap-1 text-right tabular-nums">
@@ -746,7 +771,7 @@ function Checkout(props: {
         </p>
       ) : null}
       <button type="button" className={`${primary} w-fit`} onClick={place}
-        disabled={pending || !props.ready || !name.trim() || (!email.trim() && !phone.trim()) || (payment === "invoice" && !house)}>
+        disabled={pending || !props.ready || !name.trim() || (!email.trim() && !phone.trim()) || (payment === "invoice" && !invoiceReady)}>
         {pending ? "Placing your order…" : "Place order"}
       </button>
       {!props.ready ? <p className="text-sm">Choose when and where, and a cart that fits that time, to place the order.</p> : null}

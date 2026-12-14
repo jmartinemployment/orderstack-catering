@@ -2,40 +2,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { oauthConfig } from "@/lib/env";
 import { clearSession, planSessionWrite, readSession, SESSION_COOKIE } from "@/lib/session";
 import { BUSINESS_COOKIE_NAME } from "@/lib/business-cookie";
-import { canonicalHost, CLIENT_TENANT_HEADERS, GUEST_HOST_HEADER, guestHostFor } from "@/lib/guest-host";
-import { scopesIn, todayRedirect } from "@/lib/memberships";
+import { canonicalHost, CLIENT_TENANT_HEADERS, GUEST_HOST_HEADER, GUEST_SLUG_COOKIE, guestHostFor, isSlug, slugHost } from "@/lib/guest-host";
+import { isClientOnly, scopesIn, todayRedirect } from "@/lib/memberships";
 import { DEFAULT_MIN_VALIDITY_SECONDS, renewSession } from "@/lib/session-renewal";
 
 /**
- * The callback host is the hostname of OAUTH_REDIRECT_URI. Marketing pages stay on that host.
- * Dashboard and the other staff routes rewrite onto the internal /staff tree and require a session.
- * Renewal happens here because a Server Component cannot store a rotated refresh token.
+ * One Geek-Cater site, at the host of OAUTH_REDIRECT_URI, for staff and clients alike: the sign-in decides whose brand and which pages a
+ * person sees. Staff routes rewrite onto the internal /staff tree; a client is sent to Order instead. Order, Quote and Join need a
+ * sign-in too. Only the pages a guest opens from an emailed link (a proposal, an order's confirmation) are public; the link names the
+ * business with ?c={slug}. Renewal happens here because a Server Component cannot store a rotated refresh token.
  */
 
-const STAFF_PREFIXES = ["/dashboard", "/calendar", "/jobs", "/menu", "/quotes", "/accounts", "/settings", "/kitchen", "/drive", "/businesses", "/reports"];
+const STAFF_PREFIXES = ["/dashboard", "/calendar", "/jobs", "/menu", "/quotes", "/accounts", "/clients", "/settings", "/kitchen", "/drive", "/businesses", "/reports"];
 
-/** The guest pages: they resolve their business from the host, so they never open on the staff host. */
-function isGuestPage(pathname: string): boolean {
-  return (
-    pathname === "/order" ||
-    pathname.startsWith("/order/") ||
-    pathname === "/quote" ||
-    pathname.startsWith("/quote/") ||
-    pathname === "/p" ||
-    pathname.startsWith("/p/")
-  );
-}
-
-function isMarketing(pathname: string): boolean {
-  return (
-    pathname === "/" ||
-    pathname === "/order" ||
-    pathname.startsWith("/order/") ||
-    pathname === "/quote" ||
-    pathname.startsWith("/quote/") ||
-    pathname === "/p" ||
-    pathname.startsWith("/p/")
-  );
+/** Pages a guest opens from an emailed link: public, for the business the link names. */
+function isLinkPage(pathname: string): boolean {
+  return pathname === "/p" || pathname.startsWith("/p/") || pathname.startsWith("/order/confirmed/");
 }
 
 function isStaffPath(pathname: string): boolean {
@@ -49,15 +31,39 @@ function staffHost(): string {
 export async function proxy(request: NextRequest) {
   const hostname = (request.headers.get("host") ?? "").split(":")[0];
   if (hostname === staffHost()) {
-    // A guest page on the staff host would have to guess a business; it is not served there.
-    if (isGuestPage(request.nextUrl.pathname)) return notFound();
+    if (isLinkPage(request.nextUrl.pathname)) return linkPage(request);
     return staff(request);
   }
   return publicHost(request);
 }
 
-function notFound(): NextResponse {
-  return new NextResponse("Not found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+/** Request headers with any tenant header a client sent removed; only the proxy names a business. */
+function withoutTenantHeaders(source: Headers): Headers {
+  const headers = new Headers(source);
+  for (const name of CLIENT_TENANT_HEADERS) headers.delete(name);
+  return headers;
+}
+
+/**
+ * A page opened from an emailed link: the business is the one ?c={slug} names, or the one the last such link named (a cookie), so the
+ * pages the link leads to (the PDF, "Show the current version") stay on it.
+ */
+function linkPage(request: NextRequest): NextResponse {
+  const named = request.nextUrl.searchParams.get("c");
+  const slug = isSlug(named) ? named : request.cookies.get(GUEST_SLUG_COOKIE)?.value;
+  const headers = withoutTenantHeaders(request.headers);
+  if (isSlug(slug)) headers.set(GUEST_HOST_HEADER, slugHost(slug));
+  const response = NextResponse.next({ request: { headers } });
+  if (isSlug(named)) {
+    response.cookies.set(GUEST_SLUG_COOKIE, named, {
+      httpOnly: true,
+      secure: oauthConfig.cookieSecure,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  }
+  return response;
 }
 
 /**
@@ -84,7 +90,9 @@ function publicHost(request: NextRequest): NextResponse {
 async function staff(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
   // The driver's service worker (Sprint 9.6) is a public file; it must stay at the site root to control the stop page.
-  if (pathname.startsWith("/api/auth/") || pathname === "/signed-out" || pathname === "/sw.js" || isMarketing(pathname)) return NextResponse.next();
+  if (pathname.startsWith("/api/auth/") || pathname === "/signed-out" || pathname === "/sw.js" || pathname === "/") {
+    return NextResponse.next({ request: { headers: withoutTenantHeaders(request.headers) } });
+  }
 
   const session = await readSession(request.cookies);
   const returnTo = `${pathname}${search}`;
@@ -99,10 +107,17 @@ async function staff(request: NextRequest): Promise<NextResponse> {
   }
   if (renewal.kind === "ended") return signedOut(request, returnTo, true);
 
-  // Drivers start on Drive and kitchen staff on Kitchen; Today is for sales and admins.
+  // Drivers start on Drive, kitchen staff on Kitchen, and clients on Order; Today is for sales and admins.
+  const scopes = scopesIn(renewal.session.accessToken, request.cookies.get(BUSINESS_COOKIE_NAME)?.value);
   if (pathname === "/dashboard") {
-    const elsewhere = todayRedirect(scopesIn(renewal.session.accessToken, request.cookies.get(BUSINESS_COOKIE_NAME)?.value));
+    const elsewhere = todayRedirect(scopes);
     if (elsewhere) return withRenewal(request, renewal, NextResponse.redirect(new URL(elsewhere, request.url)));
+  }
+  // A client never opens a staff screen; GeekAPI refuses their data there anyway.
+  // Starting a business of their own (/businesses/new) stays open to anyone signed in.
+  const staffScreen = (isStaffPath(pathname) && !pathname.startsWith("/businesses")) || pathname === "/staff" || pathname.startsWith("/staff/");
+  if (isClientOnly(scopes) && staffScreen) {
+    return withRenewal(request, renewal, NextResponse.redirect(new URL("/order", request.url)));
   }
   if (renewal.kind === "current") return openStaff(request);
 
@@ -134,10 +149,9 @@ async function withRenewal(
 
 function openStaff(request: NextRequest, requestHeaders?: Headers): NextResponse {
   const { pathname } = request.nextUrl;
-  const init = requestHeaders ? { request: { headers: requestHeaders } } : undefined;
-  if (pathname.startsWith("/api/") || pathname === "/staff" || pathname.startsWith("/staff/")) {
-    return NextResponse.next(init);
-  }
+  const init = { request: { headers: withoutTenantHeaders(requestHeaders ?? request.headers) } };
+  // Order, Quote, Join, the web's own API routes and the /staff tree itself are served where they are.
+  if (!isStaffPath(pathname)) return NextResponse.next(init);
   const url = request.nextUrl.clone();
   url.pathname = pathname === "/dashboard" ? "/staff" : `/staff${pathname}`;
   return NextResponse.rewrite(url, init);

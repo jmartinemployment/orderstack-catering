@@ -2,8 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GuestLocationChoice } from "@/app/guest-location";
 import { GuestShell } from "@/app/guest-shell";
-import { Storefront, type StorefrontStart } from "@/app/order/storefront";
+import { cookies } from "next/headers";
+import { Storefront, type StorefrontClient, type StorefrontStart } from "@/app/order/storefront";
+import { myClientLogin } from "@/lib/catering-clients";
 import { guestLocation, guestOrder, publicBusiness, publicMenu, publicSpecialMenus, publicZones } from "@/lib/catering-public";
+import { readSession } from "@/lib/session";
 import { localDay, todayIn, toLocalInput } from "@/lib/local-time";
 
 /** A week after a local date ("2026-12-18" → "2026-12-25"). */
@@ -13,21 +16,38 @@ function weekAfter(date: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** A signed-in person who is no caterer's client yet: the caterer's own link is the way in. */
+function NoCaterer() {
+  return (
+    <GuestShell brand={null} nav={false} account>
+      <section className="grid max-w-xl gap-3">
+        <h1 className="text-2xl font-semibold">Which caterer?</h1>
+        <p>You&apos;re signed in, but not as a client of a caterer yet. Open the link your caterer gave you, or the invitation they emailed, to join them.</p>
+      </section>
+    </GuestShell>
+  );
+}
+
 /**
- * /order for the business that owns this host. "Order again" (?again=link) starts from that order: the same service, place, guests and
- * cart, one week later at the same time. Nothing here names a staff field or a system.
+ * /order for the signed-in person's caterer. A client orders as their own account: their details are filled in, and a house account pays
+ * on invoice without a code. "Order again" (?again=link) starts from that order: the same service, place, guests and cart, one week later
+ * at the same time. Nothing here names a staff field or a system.
  */
 export async function OrderForm({ searchParams }: { searchParams: Promise<{ location?: string | string[]; again?: string | string[]; menu?: string | string[] }> }) {
   const params = await searchParams;
+  const session = await readSession(await cookies());
   const business = await publicBusiness();
-  if (!business.ok && business.status === 404) notFound();
+  if (!business.ok && business.status === 404) {
+    if (session) return <NoCaterer />;
+    notFound();
+  }
   if (!business.ok) {
-    return <GuestShell brand={null}><p role="alert">Ordering is not available right now. Please try again in a moment, or call us.</p></GuestShell>;
+    return <GuestShell brand={null} account={session !== null}><p role="alert">Ordering is not available right now. Please try again in a moment, or call us.</p></GuestShell>;
   }
   const brand = business.value.brand;
   if (business.value.orderingOpen === false) {
     return (
-      <GuestShell brand={brand}>
+      <GuestShell brand={brand} account={session !== null}>
         <p role="status">Online ordering isn&apos;t open yet. Call us or <Link href="/quote" className="underline">request a quote</Link>.</p>
       </GuestShell>
     );
@@ -37,19 +57,19 @@ export async function OrderForm({ searchParams }: { searchParams: Promise<{ loca
   const previous = again?.ok ? again.value : null;
   const chosen = previous?.locationId ?? (typeof params.location === "string" ? params.location : null);
   const locationId = guestLocation(business.value, chosen);
-  if (!locationId) return <GuestShell brand={brand}><GuestLocationChoice path="/order" business={business.value} /></GuestShell>;
+  if (!locationId) return <GuestShell brand={brand} account={session !== null}><GuestLocationChoice path="/order" business={business.value} /></GuestShell>;
   const location = business.value.locations.find((place) => place.id === locationId)!;
   if (!location.timeZone) {
-    return <GuestShell brand={brand}><p role="status">Online ordering isn&apos;t open yet. Call us or <Link href="/quote" className="underline">request a quote</Link>.</p></GuestShell>;
+    return <GuestShell brand={brand} account={session !== null}><p role="status">Online ordering isn&apos;t open yet. Call us or <Link href="/quote" className="underline">request a quote</Link>.</p></GuestShell>;
   }
   // Sprint 5.8: a special menu's own link shows only that menu, only on its dates.
   const slug = typeof params.menu === "string" && /^[a-z0-9-]{2,42}$/i.test(params.menu) ? params.menu.toLowerCase() : null;
   const [menu, zones, specials] = await Promise.all([publicMenu(locationId, slug), publicZones(locationId), publicSpecialMenus(locationId)]);
   if (slug && !menu.ok && menu.status === 404) {
-    return <GuestShell brand={brand}><p role="status">That menu isn&apos;t offered any more. <Link href="/order" className="underline">See the menu</Link>.</p></GuestShell>;
+    return <GuestShell brand={brand} account={session !== null}><p role="status">That menu isn&apos;t offered any more. <Link href="/order" className="underline">See the menu</Link>.</p></GuestShell>;
   }
   const special = slug && specials.ok ? specials.value.find((m) => m.slug === slug) ?? null : null;
-  if (!menu.ok) return <GuestShell brand={brand}><p role="alert">The menu is not available right now. Please try again in a moment, or call us.</p></GuestShell>;
+  if (!menu.ok) return <GuestShell brand={brand} account={session !== null}><p role="alert">The menu is not available right now. Please try again in a moment, or call us.</p></GuestShell>;
 
   let start: StorefrontStart | null = null;
   if (previous) {
@@ -71,9 +91,16 @@ export async function OrderForm({ searchParams }: { searchParams: Promise<{ loca
     };
   }
 
+  // The portal: a client's own sign-in, so checkout knows who is ordering and how they may pay.
+  const me = session ? await myClientLogin(session.accessToken) : null;
+  const client: StorefrontClient | null = me?.ok
+    ? { name: me.value.name, email: me.value.email, phone: me.value.phone, company: me.value.customerName ?? me.value.company, payLater: me.value.payLater }
+    : null;
+
   return (
-    <GuestShell brand={brand}>
+    <GuestShell brand={brand} account={session !== null}>
       <Storefront
+        client={client}
         locationId={locationId}
         timeZone={location.timeZone}
         today={todayIn(location.timeZone)}

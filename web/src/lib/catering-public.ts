@@ -1,6 +1,8 @@
 import "server-only";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { businessHeader } from "@/lib/active-business";
 import { GUEST_HOST_HEADER } from "@/lib/guest-host";
+import { readSession } from "@/lib/session";
 import { oauthConfig } from "@/lib/env";
 import type { CateringDeliveryZone, CateringItem, CateringResult } from "@/lib/catering-api";
 import type { CateringLine, DietaryNeed } from "@/lib/catering-jobs";
@@ -66,17 +68,27 @@ export interface GuestBusiness {
 }
 
 /**
- * The guest host the proxy verified and set (P1.3). GeekAPI resolves the business from it alone; a page opened on the staff host or an
- * unknown host has none, or one GeekAPI does not know, and answers 404.
+ * Who these pages are for. A page opened from an emailed link carries the business the link named (the proxy set the host from ?c={slug});
+ * otherwise the signed-in person's own business, sent as their token and the business they picked. GeekAPI verifies both and answers 404
+ * for a business it does not know or a person who belongs to none.
  */
-async function guestHost(): Promise<string> {
-  return (await headers()).get(GUEST_HOST_HEADER) ?? "";
+async function whose(): Promise<Record<string, string>> {
+  const host = (await headers()).get(GUEST_HOST_HEADER);
+  if (host) return { "X-Catering-Host": host };
+  const session = await readSession(await cookies());
+  if (!session) return {};
+  return { Authorization: `Bearer ${session.accessToken}`, ...(await businessHeader(session.accessToken)) };
+}
+
+/** True when the person is signed in (a client, or staff looking at their own pages). */
+export async function signedIn(): Promise<boolean> {
+  return (await readSession(await cookies())) !== null;
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<CateringResult<T>> {
   const response = await fetch(new URL(path, `${oauthConfig.geekApiUrl}/`), {
     ...init,
-    headers: { Accept: "application/json", ...(init?.headers ?? {}), "X-Catering-Host": await guestHost() },
+    headers: { Accept: "application/json", ...(init?.headers ?? {}), ...(await whose()) },
     cache: "no-store",
   });
   const text = (await response.text()).trim();
@@ -246,7 +258,7 @@ export async function acceptProposal(token: string, bookingVersion: number, body
   Promise<CateringResult<ProposalPage> | { ok: false; status: 409; current: ProposalPage }> {
   const response = await fetch(new URL(`/api/catering/public/proposals/${encodeURIComponent(token)}/accept`, `${oauthConfig.geekApiUrl}/`), {
     method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json", "If-Match": `"${bookingVersion}"`, "X-Catering-Host": await guestHost() },
+    headers: { Accept: "application/json", "Content-Type": "application/json", "If-Match": `"${bookingVersion}"`, ...(await whose()) },
     body: JSON.stringify(body),
     cache: "no-store",
   });
@@ -301,7 +313,7 @@ export function captureDeposit(token: string, sessionId: string) {
 /** The PDF of an option's version (6.5), streamed from GeekAPI for this guest host. */
 export async function proposalPdf(token: string, versionId: string): Promise<Response> {
   return fetch(new URL(`/api/catering/public/proposals/${encodeURIComponent(token)}/pdf?version=${encodeURIComponent(versionId)}`, `${oauthConfig.geekApiUrl}/`), {
-    headers: { Accept: "application/pdf", "X-Catering-Host": await guestHost() },
+    headers: { Accept: "application/pdf", ...(await whose()) },
     cache: "no-store",
   });
 }
@@ -363,7 +375,7 @@ export interface CheckoutAnswer {
 async function answered(path: string, body: unknown): Promise<CateringResult<CheckoutAnswer> | { ok: false; status: 409; answer: CheckoutAnswer }> {
   const response = await fetch(new URL(path, `${oauthConfig.geekApiUrl}/`), {
     method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json", "X-Catering-Host": await guestHost() },
+    headers: { Accept: "application/json", "Content-Type": "application/json", ...(await whose()) },
     body: JSON.stringify(body),
     cache: "no-store",
   });

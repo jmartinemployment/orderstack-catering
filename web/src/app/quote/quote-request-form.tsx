@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { requestGuestQuote, type QuoteRequestState } from "@/app/quote/actions";
 
-const field = "h-11 rounded border border-black/10 px-3";
+const field = "h-11 rounded border border-[var(--guest-line)] bg-[var(--guest-field)] px-3 text-[var(--guest-fg)]";
 
 const styles: [string, string][] = [
   ["not_sure", "Not sure"],
@@ -24,7 +24,7 @@ export function QuoteRequestForm({ locationId, today }: { locationId: string; to
 
   if (state.thanks) {
     return (
-      <p role="status" className="rounded border border-white/30 px-3 py-2 text-lg">
+      <p role="status" className="rounded border border-[var(--guest-line)] px-3 py-2 text-lg">
         {state.thanks}
       </p>
     );
@@ -34,7 +34,7 @@ export function QuoteRequestForm({ locationId, today }: { locationId: string; to
     <form action={action} className="grid gap-8">
       <input type="hidden" name="locationId" value={locationId} />
       {state.error ? (
-        <p role="alert" className="rounded border border-white/40 bg-white/10 px-3 py-2">
+        <p role="alert" className="rounded border border-[var(--guest-line)] px-3 py-2 font-semibold text-[var(--guest-bad)]">
           {state.error}
         </p>
       ) : null}
@@ -87,11 +87,11 @@ export function QuoteRequestForm({ locationId, today }: { locationId: string; to
         </label>
         <label className="grid gap-1 text-sm">
           Message
-          <textarea name="message" rows={4} className="rounded border border-black/10 bg-white px-3 py-2 text-black" />
+          <textarea name="message" rows={4} className="rounded border border-[var(--guest-line)] bg-[var(--guest-field)] px-3 py-2 text-[var(--guest-fg)]" />
         </label>
       </fieldset>
 
-      <button type="submit" disabled={pending} className="btn btn-primary w-fit">
+      <button type="submit" disabled={pending} className="inline-flex h-11 w-fit items-center justify-center rounded bg-[var(--tenant-accent)] px-5 font-semibold text-[var(--tenant-on-accent)] hover:bg-[var(--tenant-accent-hover)] disabled:opacity-50">
         {pending ? "Sending…" : "Request a quote"}
       </button>
     </form>

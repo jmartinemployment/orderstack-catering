@@ -7,16 +7,27 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 /**
  * The frame of every guest storefront page (Sprint 5): the business's own logo or name, its links, and its footer and reply-to, all
- * from TenantBrand. It never names the platform, and its colors come only from the theme tokens in globals.css.
+ * from TenantBrand. It never names the platform, and its colors come only from the theme tokens in globals.css. A signed-in client
+ * (account) also gets Sign out; nav false leaves out Order and Request a quote, for someone who is not a client yet.
  */
-export function GuestShell({ brand, children }: { brand: TenantBrand | null; children: ReactNode }) {
+export function GuestShell({
+  brand,
+  children,
+  account = false,
+  nav = true,
+}: {
+  brand: TenantBrand | null;
+  children: ReactNode;
+  account?: boolean;
+  nav?: boolean;
+}) {
   const style = brand?.accent && HEX.test(brand.accent) ? ({ "--tenant-accent": brand.accent } as CSSProperties) : undefined;
   const name = brand?.displayName ?? "Catering";
   return (
     <div className="guest flex min-h-screen flex-col" style={style}>
       <header className="border-b border-[var(--guest-line)]">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <Link href="/order" className="flex items-center gap-3 font-semibold text-[var(--guest-fg)] no-underline">
+          <Link href={nav ? "/order" : "#"} className="flex items-center gap-3 font-semibold text-[var(--guest-fg)] no-underline">
             {brand?.logoUrl ? (
               // A short-lived signed link to the business's own logo; not optimized through Next's image loader.
               // eslint-disable-next-line @next/next/no-img-element
@@ -25,9 +36,14 @@ export function GuestShell({ brand, children }: { brand: TenantBrand | null; chi
               <span className="text-lg">{name}</span>
             )}
           </Link>
-          <nav className="flex gap-4 text-sm font-semibold">
-            <Link href="/order" className="text-[var(--guest-fg)]">Order</Link>
-            <Link href="/quote" className="text-[var(--guest-fg)]">Request a quote</Link>
+          <nav className="flex flex-wrap items-center gap-4 text-sm font-semibold">
+            {nav ? <Link href="/order" className="text-[var(--guest-fg)]">Order</Link> : null}
+            {nav ? <Link href="/quote" className="text-[var(--guest-fg)]">Request a quote</Link> : null}
+            {account ? (
+              <form action="/api/auth/logout" method="post">
+                <button type="submit" className="font-semibold text-[var(--guest-fg)] underline">Sign out</button>
+              </form>
+            ) : null}
           </nav>
         </div>
       </header>

@@ -81,7 +81,7 @@ function currentOauth(): OauthConfig {
     redirectUri: current.OAUTH_REDIRECT_URI,
     appOrigin: redirectUri.origin,
     postLogoutRedirectUri: `${redirectUri.origin}/signed-out`,
-    scope: "openid profile email offline_access catering.admin catering.sales catering.kitchen catering.driver",
+    scope: "openid profile email offline_access catering.admin catering.sales catering.kitchen catering.driver catering.client",
     cookieSecure: redirectUri.protocol === "https:",
     allowInsecureIssuer: new URL(current.OAUTH_ISSUER_URL).protocol === "http:",
     geekApiUrl: current.GEEK_API_URL,
