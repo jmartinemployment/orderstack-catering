@@ -117,6 +117,9 @@ async function apiRequest<T>(
     if (!res.ok) {
       return { ok: false, status: res.status, detail: (await res.text()).slice(0, 300) || res.statusText };
     }
+    if (res.status === 204) {
+      return { ok: true, value: true as T };
+    }
     return { ok: true, value: (await res.json()) as T };
   } catch {
     return { ok: false, status: 503, detail: "Could not reach the catering service." };
@@ -195,7 +198,7 @@ export async function deletePortalPage(accessToken: string, id: string): Promise
   return apiRequest<boolean>(`/api/catering/portal/pages/${id}`, accessToken, { method: "DELETE" });
 }
 
-export async function listPortalAliases(accessToken: string, businessId: string): Promise<CateringResult<PortalAlias[]>> {
+export async function listPortalAliases(accessToken: string): Promise<CateringResult<PortalAlias[]>> {
   if (await sampleOn()) {
     return {
       ok: true,
@@ -204,23 +207,22 @@ export async function listPortalAliases(accessToken: string, businessId: string)
           host: "order.brickelltable.example",
           kind: "custom",
           isPrimary: true,
-          verifiedAt: new Date().toISOString(),
-          createdAt: new Date().toISOString(),
+          verifiedAt: "2026-12-15T12:00:00Z",
+          createdAt: "2026-12-15T12:00:00Z",
         },
       ],
     };
   }
-  return apiRequest<PortalAlias[]>(`/api/catering/businesses/${businessId}/aliases`, accessToken);
+  return apiRequest<PortalAlias[]>("/api/catering/businesses/aliases", accessToken);
 }
 
 export async function addPortalAlias(
   accessToken: string,
-  businessId: string,
   host: string,
   isPrimary = true,
 ): Promise<CateringResult<PortalAlias>> {
   if (await sampleOn()) return { ok: false, status: 409, detail: "Demonstration mode does not add custom domains." };
-  return apiRequest<PortalAlias>(`/api/catering/businesses/${businessId}/aliases`, accessToken, {
+  return apiRequest<PortalAlias>("/api/catering/businesses/aliases", accessToken, {
     method: "POST",
     body: JSON.stringify({ host, isPrimary }),
   });
@@ -228,25 +230,23 @@ export async function addPortalAlias(
 
 export async function verifyPortalAlias(
   accessToken: string,
-  businessId: string,
   host: string,
 ): Promise<CateringResult<PortalAlias>> {
   if (await sampleOn()) return { ok: false, status: 409, detail: "Demonstration mode cannot verify DNS records." };
   return apiRequest<PortalAlias>(
-    `/api/catering/businesses/${businessId}/aliases/${encodeURIComponent(host)}/verify`,
+    `/api/catering/businesses/aliases/${encodeURIComponent(host)}/verify`,
     accessToken,
-    { method: "POST" },
+    { method: "POST", body: JSON.stringify({ setPrimary: true }) },
   );
 }
 
 export async function deletePortalAlias(
   accessToken: string,
-  businessId: string,
   host: string,
 ): Promise<CateringResult<boolean>> {
   if (await sampleOn()) return { ok: false, status: 409, detail: "Demonstration mode cannot remove domains." };
   return apiRequest<boolean>(
-    `/api/catering/businesses/${businessId}/aliases/${encodeURIComponent(host)}`,
+    `/api/catering/businesses/aliases/${encodeURIComponent(host)}`,
     accessToken,
     { method: "DELETE" },
   );

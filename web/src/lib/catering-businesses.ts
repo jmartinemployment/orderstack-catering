@@ -1,5 +1,4 @@
 import "server-only";
-import { businessHeader } from "@/lib/active-business";
 import { oauthConfig } from "@/lib/env";
 
 export interface MyBusiness {
@@ -13,13 +12,13 @@ export type BusinessResult<T> = { ok: true; value: T } | { ok: false; status: nu
 
 async function detail(response: Response): Promise<string> {
   const text = (await response.text()).trim();
-  return text ? text.slice(0, 300) : `GeekAPI answered ${response.status}.`;
+  return text ? text.slice(0, 300) : `Request failed (${response.status}).`;
 }
 
-/** The businesses in the person's token, named, with their scopes in each. */
+/** The businesses in the person's token (or all portals for a SuperUser), named, with their scopes in each. */
 export async function listMyBusinesses(accessToken: string): Promise<BusinessResult<MyBusiness[]>> {
   const response = await fetch(new URL("/api/catering/businesses/mine", `${oauthConfig.geekApiUrl}/`), {
-    headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}`, ...(await businessHeader(accessToken)) },
+    headers: { Accept: "application/json", Authorization: `Bearer ${accessToken}` },
     cache: "no-store",
   });
   if (!response.ok) return { ok: false, status: response.status, detail: await detail(response) };

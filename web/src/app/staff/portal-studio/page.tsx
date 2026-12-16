@@ -39,7 +39,7 @@ async function PortalStudioContent({
   const [settingsRes, pagesRes, aliasesRes] = await Promise.all([
     getPortalSettings(session.accessToken),
     listPortalPages(session.accessToken),
-    businessId ? listPortalAliases(session.accessToken, businessId) : Promise.resolve({ ok: true as const, value: [] }),
+    businessId ? listPortalAliases(session.accessToken) : Promise.resolve({ ok: true as const, value: [] }),
   ]);
 
   const tabs: { id: StudioTab; label: string }[] = [

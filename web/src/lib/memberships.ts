@@ -55,11 +55,11 @@ export function membershipsFrom(accessToken: string): Map<string, Set<CateringSc
   return map;
 }
 
-/** The picked business when the token still holds it (or caller is SuperUser), else the token's only business, else none. */
+/** The picked business when the token still holds it (or caller is SuperUser), else the token's first business, else none. */
 export function pickBusiness(memberships: Map<string, Set<CateringScope>>, picked: string | undefined, superUser = false): string | null {
   const id = picked?.toLowerCase();
   if (id && (memberships.has(id) || (superUser && GUID.test(id)))) return id;
-  return memberships.size === 1 ? [...memberships.keys()][0] : null;
+  return memberships.size >= 1 ? [...memberships.keys()][0] : null;
 }
 
 export function scopesIn(accessToken: string, picked: string | undefined, superUser = false): Set<CateringScope> {

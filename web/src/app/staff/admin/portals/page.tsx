@@ -19,7 +19,7 @@ async function AdminPortalsContent({
   const notice = typeof params.notice === "string" ? params.notice : null;
   const session = await readSession(await cookies());
 
-  if (!session || !isSuperUser(session.accessToken)) {
+  if (!session || !isSuperUser(session.accessToken, session.user.roles)) {
     return (
       <Alert tone="error">
         Platform SuperUser access is required to manage SaaS catering portals.

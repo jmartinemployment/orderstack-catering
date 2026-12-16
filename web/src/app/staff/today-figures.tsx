@@ -18,6 +18,8 @@ import {
 import { taskDoneFromToday } from "@/app/staff/today-actions";
 import { jobMoney } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
+import { activeBusiness } from "@/lib/active-business";
+import { isSuperUser } from "@/lib/memberships";
 import { friendlyError } from "@/lib/user-errors";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
@@ -175,6 +177,25 @@ export async function TodayFigures({ searchParams }: { searchParams?: Promise<{ 
   const notice = typeof raw === "string" ? raw : null;
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
+  const active = await activeBusiness(session.accessToken);
+  if (!active) {
+    const superUser = isSuperUser(session.accessToken, session.user.roles);
+    return (
+      <Card className="p-6 flex flex-col gap-3">
+        <h2 className="font-[var(--font-sora)] text-xl font-bold">No catering portal selected</h2>
+        <p className="text-sm text-[var(--ink-soft)]">
+          {superUser
+            ? "Provision your first catering portal or select an existing portal from Host Portal Management."
+            : "Your account is not assigned to a catering portal yet. Ask your caterer administrator for access."}
+        </p>
+        {superUser ? (
+          <Link href="/admin/portals" className="btn btn-primary w-fit no-underline">
+            Open Host Portal Management
+          </Link>
+        ) : null}
+      </Card>
+    );
+  }
 
   const [locations, jobs, quotes, queue, setup] = await Promise.all([
     listLocations(session.accessToken),

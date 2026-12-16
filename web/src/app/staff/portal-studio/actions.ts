@@ -52,7 +52,7 @@ export async function addAliasAction(form: FormData) {
   if (!businessId) back("domain", "Select an active portal first.");
   const host = String(form.get("host") ?? "").trim().toLowerCase();
   if (!host) back("domain", "Enter a custom domain such as order.xyzcatering.com.");
-  const added = await addPortalAlias(token, businessId, host, true);
+  const added = await addPortalAlias(token, host, true);
   if (!added.ok) back("domain", added.detail);
   back("domain", `Added custom domain ${added.value.host}. Point DNS and click Verify.`);
 }
@@ -62,7 +62,7 @@ export async function verifyAliasAction(form: FormData) {
   const businessId = await activeBusiness(token);
   if (!businessId) back("domain", "Select an active portal first.");
   const host = String(form.get("host") ?? "").trim();
-  const res = await verifyPortalAlias(token, businessId, host);
+  const res = await verifyPortalAlias(token, host);
   if (!res.ok) back("domain", res.detail);
   back("domain", res.value.verifiedAt ? `${res.value.host} is verified and live.` : `DNS for ${res.value.host} is still pending verification.`);
 }
@@ -72,7 +72,7 @@ export async function deleteAliasAction(form: FormData) {
   const businessId = await activeBusiness(token);
   if (!businessId) back("domain", "Select an active portal first.");
   const host = String(form.get("host") ?? "").trim();
-  const res = await deletePortalAlias(token, businessId, host);
+  const res = await deletePortalAlias(token, host);
   if (!res.ok) back("domain", res.detail);
   back("domain", `Removed domain ${host}.`);
 }

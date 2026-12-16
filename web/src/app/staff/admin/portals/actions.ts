@@ -12,7 +12,7 @@ function back(message: string): never {
 
 export async function provisionPortalAction(form: FormData) {
   const session = await readSession(await cookies());
-  if (!session || !isSuperUser(session.accessToken)) {
+  if (!session || !isSuperUser(session.accessToken, session.user.roles)) {
     back("Only platform SuperUsers can provision new portals.");
   }
   const name = String(form.get("name") ?? "").trim();
