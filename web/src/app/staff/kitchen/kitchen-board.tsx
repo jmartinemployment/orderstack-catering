@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { printLabels, releaseToDriver, startProduction, togglePrep } from "@/app/staff/kitchen/actions";
+import { HaccpCheckForm } from "@/app/staff/kitchen/haccp-check-form";
 import { kitchenDay, productionLocations, type CateringKitchenStop, type CateringKitchenTask } from "@/lib/catering-production";
 import { dayLabel, when } from "@/app/staff/staff-format";
 import { TimeZoneNotice } from "@/app/staff/time-zone-notice";
@@ -105,6 +106,7 @@ function JobCard({ job, zone, date, back }: { job: CateringKitchenStop; zone: st
           </ul>
         </section>
       ))}
+      <HaccpCheckForm jobId={job.id} defaultStage="kitchen_hold" />
       <div className="mt-2 flex flex-wrap gap-2">
         <form action="/api/catering/papers" target="_blank">
           <input type="hidden" name="kind" value="beo_kitchen" />

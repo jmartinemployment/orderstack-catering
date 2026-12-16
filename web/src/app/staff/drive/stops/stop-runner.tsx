@@ -197,6 +197,38 @@ export function StopRunner({
       if (blob) body.set("signature", blob, "signature.png");
     }
     await send("delivered", at, () => fetch("/api/drive/proof", { method: "POST", body }));
+    // Also record structured HACCP delivery logs (covered by /sw.js offline outbox on /api/drive/*).
+    const tempNote = String(form.get("tempNote") ?? "").trim() || null;
+    if (coldF !== null && !Number.isNaN(coldF)) {
+      void fetch("/api/drive/haccp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jobId: stop.id,
+          stage: "delivery",
+          itemLabel: "Cold items at delivery",
+          tempF: coldF,
+          targetMaxF: COLD_MAX,
+          correctiveAction: coldF > COLD_MAX ? tempNote : null,
+          recordedAt: at,
+        }),
+      }).catch(() => undefined);
+    }
+    if (hotF !== null && !Number.isNaN(hotF)) {
+      void fetch("/api/drive/haccp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jobId: stop.id,
+          stage: "delivery",
+          itemLabel: "Hot items at delivery",
+          tempF: hotF,
+          targetMinF: HOT_MIN,
+          correctiveAction: hotF < HOT_MIN ? tempNote : null,
+          recordedAt: at,
+        }),
+      }).catch(() => undefined);
+    }
   }
 
   // The signature pad: a finger or a stylus draws on it.

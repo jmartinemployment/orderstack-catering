@@ -17,6 +17,7 @@ import {
   saveDefaultCharges,
   saveTaxCategory,
   saveQuoteListsAction,
+  saveReminderRulesAction,
 } from "@/app/staff/settings/actions";
 import { LogoUpload } from "@/app/staff/settings/logo-upload";
 import { DepositRules } from "@/app/staff/settings/deposit-rules";
@@ -26,6 +27,7 @@ import { SetupChecklist } from "@/app/staff/setup-checklist";
 import { ChargesEditor } from "@/app/staff/jobs/[id]/charges-editor";
 import { saveAllergenList } from "@/app/staff/menu/actions";
 import { getPackDefaults, getQuoteLists, listRooms } from "@/lib/catering-jobs";
+import { getReminderRules } from "@/lib/catering-operations";
 import { PackDefaultsForm, RoomsSettings } from "@/app/staff/settings/papers-settings";
 import {
   listSpecialMenus,
@@ -92,7 +94,7 @@ export async function SettingsFacts({
     return <Alert tone="warn">This portal does not have a location configured yet.</Alert>;
   }
 
-  const [zones, retention, business, accounting, setup, payments, specials, menus, quoteLists, rooms, packDefaults] =
+  const [zones, retention, business, accounting, setup, payments, specials, menus, quoteLists, rooms, packDefaults, reminders] =
     await Promise.all([
       Promise.all(locations.value.map((location) => listZones(session.accessToken, location.id))),
       getFileRetention(session.accessToken),
@@ -105,6 +107,7 @@ export async function SettingsFacts({
       getQuoteLists(session.accessToken),
       listRooms(session.accessToken),
       getPackDefaults(session.accessToken),
+      getReminderRules(session.accessToken),
     ]);
 
   const taxSettings = accounting.ok && accounting.value.connected ? await getTaxSettings(session.accessToken) : null;
@@ -723,6 +726,79 @@ export async function SettingsFacts({
               </form>
             ) : (
               <Alert tone="error">{friendlyError(quoteLists.status, "load quote lists", quoteLists.detail)}</Alert>
+            )}
+          </Card>
+
+          <Card id="reminders" className="p-6 flex flex-col gap-4">
+            <SheetHeading>Automated client reminders</SheetHeading>
+            <p className="text-sm text-[var(--ink-soft)]">
+              Scheduled reminders fire automatically for upcoming jobs without manual chasing.
+            </p>
+            {reminders.ok ? (
+              <form action={saveReminderRulesAction} className="grid gap-4 sm:grid-cols-2">
+                <label className="flex items-center gap-2 text-sm font-medium sm:col-span-2">
+                  <input
+                    type="checkbox"
+                    name="enabled"
+                    defaultChecked={reminders.value.enabled}
+                    className="h-4 w-4"
+                  />
+                  Enable automated headcount, deposit, event-eve, and post-event reminders
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Headcount confirmation (hours before event)
+                  <input
+                    type="number"
+                    name="headcountHoursBefore"
+                    min={12}
+                    max={336}
+                    required
+                    defaultValue={reminders.value.headcountHoursBefore}
+                    className="h-10 w-32 rounded border border-[var(--line)] px-3"
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Deposit due reminder (days before event)
+                  <input
+                    type="number"
+                    name="depositDaysBefore"
+                    min={1}
+                    max={90}
+                    required
+                    defaultValue={reminders.value.depositDaysBefore}
+                    className="h-10 w-32 rounded border border-[var(--line)] px-3"
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Event-eve arrival check (hours before event)
+                  <input
+                    type="number"
+                    name="eventEveHoursBefore"
+                    min={4}
+                    max={168}
+                    required
+                    defaultValue={reminders.value.eventEveHoursBefore}
+                    className="h-10 w-32 rounded border border-[var(--line)] px-3"
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Post-event thank-you &amp; feedback (hours after serve end)
+                  <input
+                    type="number"
+                    name="postEventHoursAfter"
+                    min={4}
+                    max={168}
+                    required
+                    defaultValue={reminders.value.postEventHoursAfter}
+                    className="h-10 w-32 rounded border border-[var(--line)] px-3"
+                  />
+                </label>
+                <div className="sm:col-span-2">
+                  <button type="submit" className="btn btn-primary w-fit">Save reminder rules</button>
+                </div>
+              </form>
+            ) : (
+              <Alert tone="error">{friendlyError(reminders.status, "load reminder rules", reminders.detail)}</Alert>
             )}
           </Card>
         </div>

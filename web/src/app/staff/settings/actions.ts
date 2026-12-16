@@ -33,6 +33,7 @@ import {
 } from "@/lib/catering-api";
 import { parseCharges } from "@/lib/charges-form";
 import { savePackDefaults, saveQuoteLists, saveRoom, type PackDefault } from "@/lib/catering-jobs";
+import { saveReminderRules } from "@/lib/catering-operations";
 import { readSession } from "@/lib/session";
 
 function notice(message: string): never {
@@ -325,4 +326,29 @@ export async function savePackDefaultsAction(form: FormData) {
   const saved = await savePackDefaults(await accessToken(), { styles });
   if (!saved.ok) notice(saved.status === 400 ? saved.detail : `Could not save the pack defaults : ${saved.detail}`);
   notice("Pack defaults saved. Pack lists print them from the next save of each job.");
+}
+
+export async function saveReminderRulesAction(form: FormData) {
+  const enabled = form.get("enabled") === "on";
+  const headcountHoursBefore = Number(form.get("headcountHoursBefore"));
+  const depositDaysBefore = Number(form.get("depositDaysBefore"));
+  const eventEveHoursBefore = Number(form.get("eventEveHoursBefore"));
+  const postEventHoursAfter = Number(form.get("postEventHoursAfter"));
+  const saved = await saveReminderRules(await accessToken(), {
+    enabled,
+    headcountHoursBefore,
+    depositDaysBefore,
+    eventEveHoursBefore,
+    postEventHoursAfter,
+  });
+  if (!saved.ok) {
+    redirect(`/settings?tab=lists&notice=${encodeURIComponent(saved.detail.slice(0, 300))}`);
+  }
+  redirect(
+    `/settings?tab=lists&notice=${encodeURIComponent(
+      saved.value.enabled
+        ? "Automated client reminders enabled and scheduled for upcoming events."
+        : "Automated client reminders paused.",
+    )}`,
+  );
 }
