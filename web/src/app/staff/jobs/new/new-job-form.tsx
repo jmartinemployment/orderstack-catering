@@ -47,11 +47,11 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<Param
   if (!session) return <p>No staff session on this request.</p>;
   // Every order is for a customer in the business's Geek-Accounting workspace (P2.3).
   const connected = await customersConnected(session.accessToken);
-  if (!connected.ok) return <p role="alert">GeekAPI refused the customer check ({connected.status}): {connected.detail}</p>;
+  if (!connected.ok) return <p role="alert">Could not load the customer check : {connected.detail}</p>;
   if (!connected.value) return <p role="status"><ConnectBooksLink /></p>;
   const locations = await listLocations(session.accessToken);
-  if (!locations.ok) return <p role="alert">GeekAPI refused the locations ({locations.status}): {locations.detail}</p>;
-  if (locations.value.length === 0) return <p role="alert">GeekAPI returned no catering location.</p>;
+  if (!locations.ok) return <p role="alert">Could not load the locations : {locations.detail}</p>;
+  if (locations.value.length === 0) return <p role="alert">No catering location is configured for this portal.</p>;
   const location = chooseLocation(locations.value, await preferredLocationId(one(params.location) ?? null));
   if (!location) return <LocationChoice path="/jobs/new" locations={locations.value} />;
   if (!location.timeZone) return <TimeZoneNotice names={[location.name]} />;
@@ -63,9 +63,9 @@ export async function NewJobForm({ searchParams }: { searchParams: Promise<Param
     listZones(session.accessToken, location.id),
     getMenuLists(session.accessToken),
   ]);
-  if (!customers.ok) return <p role="alert">GeekAPI refused the customers ({customers.status}): {customers.detail}</p>;
-  if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
-  if (!zones.ok) return <p role="alert">GeekAPI refused the zones ({zones.status}): {zones.detail}</p>;
+  if (!customers.ok) return <p role="alert">Could not load the customers : {customers.detail}</p>;
+  if (!items.ok) return <p role="alert">Could not load the menu : {items.detail}</p>;
+  if (!zones.ok) return <p role="alert">Could not load the zones : {zones.detail}</p>;
   const rules = clockRulesFor(location, zones.value);
 
   const day = /^\d{4}-\d{2}-\d{2}$/.test(one(params.date) ?? "") ? one(params.date)! : null;

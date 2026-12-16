@@ -54,7 +54,7 @@ export async function saveLocation(form: FormData) {
   if (!parsed.ok) notice(parsed.detail);
   const saved = await updateLocation(await accessToken(), id, Number(versionRaw), parsed.value);
   if (!saved.ok && saved.status === 409) notice("That save was refused because the location changed. Reload settings.");
-  if (!saved.ok) notice(`GeekAPI refused the location (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(`Could not save the location : ${saved.detail}`);
   notice(`Saved ${saved.value.name}.`);
 }
 
@@ -62,7 +62,7 @@ export async function addZone(form: FormData) {
   const parsed = parseZoneWrite(form);
   if (!parsed.ok) notice(parsed.detail);
   const saved = await createZone(await accessToken(), parsed.value);
-  if (!saved.ok) notice(`GeekAPI refused the zone (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(`Could not save the zone : ${saved.detail}`);
   notice(`Saved zone ${saved.value.name}.`);
 }
 
@@ -70,7 +70,7 @@ export async function removeZone(form: FormData) {
   const id = String(form.get("id") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) notice("The zone id is missing.");
   const removed = await deleteZone(await accessToken(), id);
-  if (!removed.ok) notice(`GeekAPI refused the zone removal (${removed.status}): ${removed.detail}`);
+  if (!removed.ok) notice(`Could not save the zone removal : ${removed.detail}`);
   notice(`Removed zone ${removed.value.name}.`);
 }
 
@@ -78,7 +78,7 @@ export async function saveFileRetention(form: FormData) {
   const parsed = parseFileRetention(form);
   if (!parsed.ok) notice(parsed.detail);
   const saved = await setFileRetention(await accessToken(), parsed.value);
-  if (!saved.ok) notice(`GeekAPI refused the file retention (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(`Could not save the file retention : ${saved.detail}`);
   notice(
     saved.value.days === null
       ? "Delivery photos and signatures are kept until you set a period."
@@ -102,7 +102,7 @@ export async function saveClocks(form: FormData) {
   }
   const saved = await updateLocationClocks(await accessToken(), id, Number(versionRaw), { loadingBufferMinutes: buffer, serveMinutes });
   if (!saved.ok && saved.status === 409) notice("That save was refused because the location changed. Reload settings.");
-  if (!saved.ok) notice(`GeekAPI refused the clocks (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(`Could not save the clocks : ${saved.detail}`);
   notice(`Saved the clocks for ${saved.value.name}.`);
 }
 
@@ -117,7 +117,7 @@ export async function saveZone(form: FormData) {
   if (typeof travel === "string") notice(travel);
   const postalCodes = String(form.get("postalCodes") ?? "").split(/[,;\n\r]+/).map((code) => code.trim()).filter(Boolean);
   const saved = await updateZone(await accessToken(), id, { travelMinutes: travel, postalCodes });
-  if (!saved.ok) notice(`GeekAPI refused the zone (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(`Could not save the zone : ${saved.detail}`);
   notice(`Saved zone ${saved.value.name}.`);
 }
 
@@ -126,7 +126,7 @@ export async function saveBusinessName(form: FormData) {
   const name = String(form.get("businessName") ?? "").trim();
   if (!name) notice("A business name is required.");
   const saved = await updateBusinessSettings(await accessToken(), { name, logoKey: null, proposalTerms: null });
-  if (!saved.ok) notice(`GeekAPI refused the business (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(`Could not save the business : ${saved.detail}`);
   notice(`Saved the business name ${saved.value.name}.`);
 }
 
@@ -135,7 +135,7 @@ export async function saveProposalTerms(form: FormData) {
   const terms = String(form.get("proposalTerms") ?? "");
   if (terms.length > 20000) notice("Terms are at most 20,000 characters.");
   const saved = await updateBusinessSettings(await accessToken(), { name: null, logoKey: null, proposalTerms: terms });
-  if (!saved.ok) notice(`GeekAPI refused the terms (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(`Could not save the terms : ${saved.detail}`);
   notice(saved.value.proposalTerms ? "Saved the terms. Proposals sent from now on carry them." : "Cleared the terms.");
 }
 
@@ -200,7 +200,7 @@ export async function saveDefaultCharges(form: FormData) {
   const parsed = parseCharges(form);
   if (!parsed.ok) notice(parsed.detail);
   const saved = await updateBusinessSettings(await accessToken(), { name: null, logoKey: null, proposalTerms: null, defaultCharges: parsed.value });
-  if (!saved.ok) notice(`GeekAPI refused the charges (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(`Could not save the charges : ${saved.detail}`);
   notice("New jobs and quotes start with these charges. Jobs already saved keep theirs.");
 }
 
@@ -218,7 +218,7 @@ export async function saveDepositRules(form: FormData) {
   }
   const saved = await updateDepositRules(await accessToken(), id, Number(versionRaw), rules);
   if (!saved.ok && saved.status === 409) notice("Someone changed this location first. Settings now shows it as it is.");
-  if (!saved.ok) notice(`GeekAPI refused the deposit rules (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(`Could not save the deposit rules : ${saved.detail}`);
   notice(rules.length === 0 ? "No deposit rule: the whole total is due at deliver-by." : "Deposit rules saved. Unpaid installments follow them when a job next changes.");
 }
 
@@ -228,7 +228,7 @@ export async function saveTaxCategory(form: FormData) {
   const raw = String(form.get("taxId") ?? "");
   if (!category) notice("That tax category is missing.");
   const saved = await setTaxCategory(await accessToken(), category, raw === "none" ? null : raw || null);
-  if (!saved.ok) notice(`GeekAPI refused the tax (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(`Could not save the tax : ${saved.detail}`);
   notice("Saved. New lines take this tax; lines already saved keep theirs.");
 }
 
@@ -245,7 +245,7 @@ export async function saveOrdering(form: FormData) {
   }
   const saved = await updateOrdering(await accessToken(), id, Number(versionRaw), settings);
   if (!saved.ok && saved.status === 409) notice("Someone changed this location first. Settings now shows it as it is.");
-  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `GeekAPI refused the ordering settings (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `Could not save the ordering settings : ${saved.detail}`);
   notice("Ordering saved. The storefront's times follow it now.");
 }
 
@@ -261,7 +261,7 @@ export async function saveSpecialMenuForm(form: FormData) {
   if (menu.id !== null && !/^\d+$/.test(versionRaw)) notice("The special menu's version is missing. Reload Settings.");
   const saved = await saveSpecialMenu(await accessToken(), menu, menu.id === null ? null : Number(versionRaw));
   if (!saved.ok && saved.status === 409) notice(saved.detail || "Someone changed this special menu first. Settings now shows it as it is.");
-  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `GeekAPI refused the special menu (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `Could not save the special menu : ${saved.detail}`);
   notice(`${saved.value.name} saved. Its link is /order?menu=${saved.value.slug}.`);
 }
 
@@ -269,7 +269,7 @@ export async function deleteSpecialMenuForm(form: FormData) {
   const id = String(form.get("id") ?? "");
   if (!/^[0-9a-f-]{36}$/i.test(id)) notice("That special menu is missing. Reload Settings.");
   const deleted = await deleteSpecialMenu(await accessToken(), id);
-  if (!deleted.ok) notice(`GeekAPI refused the delete (${deleted.status}): ${deleted.detail}`);
+  if (!deleted.ok) notice(`Could not save the delete : ${deleted.detail}`);
   notice(`${deleted.value.name} is deleted; its link no longer works.`);
 }
 
@@ -292,7 +292,7 @@ export async function saveQuoteListsAction(form: FormData) {
     followUpUnopenedDays: unopened,
     followUpUnansweredDays: unanswered,
   });
-  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `GeekAPI refused the lists (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `Could not save the lists : ${saved.detail}`);
   notice(`Saved ${saved.value.lostReasons.length} lost reasons, ${saved.value.leadSources.length} lead sources and the follow-up days.`);
 }
 
@@ -306,7 +306,7 @@ export async function saveRoomAction(form: FormData) {
   if (!name) notice("A room needs a name.");
   if (!Number.isInteger(capacity) || capacity < 1) notice("A room seats at least 1 guest.");
   const saved = await saveRoom(await accessToken(), /^[0-9a-f-]{36}$/i.test(id) ? id : null, { locationId, name, capacity, active: form.get("active") === "on" });
-  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `GeekAPI refused the room (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `Could not save the room : ${saved.detail}`);
   notice(`${saved.value.name} saved: seats ${saved.value.capacity}${saved.value.active ? "" : ", not offered"}.`);
 }
 
@@ -323,6 +323,6 @@ export async function savePackDefaultsAction(form: FormData) {
     styles[style] = lines;
   }
   const saved = await savePackDefaults(await accessToken(), { styles });
-  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `GeekAPI refused the pack defaults (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(saved.status === 400 ? saved.detail : `Could not save the pack defaults : ${saved.detail}`);
   notice("Pack defaults saved. Pack lists print them from the next save of each job.");
 }

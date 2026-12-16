@@ -30,7 +30,7 @@ export async function createBusinessAction(form: FormData) {
   if (!name || !slug || !locationName) notice("/businesses/new", "The business name, its web address, and its first location are all required.");
 
   const created = await createBusiness(session.accessToken, { name, slug, locationName, timeZone });
-  if (!created.ok) notice("/businesses/new", `GeekAPI refused the business (${created.status}): ${created.detail}`);
+  if (!created.ok) notice("/businesses/new", `Could not save the business : ${created.detail}`);
 
   const renewed = await refreshSession(session);
   await writeSession(store, store, renewed);

@@ -24,7 +24,7 @@ export async function saveCharges(form: FormData) {
   const session = await readSession(await cookies());
   if (!session) back(id, "The staff session is missing. Sign in again.");
   const job = await getJob(session.accessToken, id);
-  if (!job.ok) back(id, `GeekAPI refused the job (${job.status}): ${job.detail}`);
+  if (!job.ok) back(id, `Could not save the job : ${job.detail}`);
   const row = job.value;
   const saved = await updateJob(session.accessToken, id, Number(versionRaw), {
     serviceStyle: row.serviceStyle,
@@ -39,7 +39,7 @@ export async function saveCharges(form: FormData) {
     charges: parsed.value,
   });
   if (!saved.ok && saved.status === 409) back(id, "Someone changed the job first. The Money tab now shows it as it is; set the charges again.");
-  if (!saved.ok) back(id, `GeekAPI refused the charges (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) back(id, `Could not save the charges : ${saved.detail}`);
   back(id, saved.value.revision === row.revision ? "The charges are unchanged." : `Charges saved as revision ${saved.value.revision}.`);
 }
 
@@ -99,7 +99,7 @@ export async function recordInstallmentPayment(form: FormData) {
   const session = await readSession(await cookies());
   if (!session) back(id, "The staff session is missing. Sign in again.");
   const saved = await recordPayment(session.accessToken, id, amount, purpose);
-  if (!saved.ok) back(id, saved.status === 412 ? CONNECT_FIRST : `GeekAPI refused the payment (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) back(id, saved.status === 412 ? CONNECT_FIRST : `Could not save the payment : ${saved.detail}`);
   back(id, saved.value.accountGoReceiptId
     ? `The payment is receipt ${saved.value.accountGoReceiptId} in Geek-Accounting.`
     : "The payment is recorded; it goes to Geek-Accounting when it answers.");

@@ -41,7 +41,7 @@ export async function AccountDetail({
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const customer = await getCustomer(session.accessToken, decodeURIComponent(id));
-  if (!customer.ok) return <p role="alert">GeekAPI refused the customer ({customer.status}): {customer.detail}</p>;
+  if (!customer.ok) return <p role="alert">Could not load the customer : {customer.detail}</p>;
   const row = customer.value;
   const settings = row.settings;
   // People other customers have, to add here too (Sprint 2.2: one person, several customers).
@@ -95,7 +95,7 @@ export async function AccountDetail({
       {tab === "orders" && zones ? <OrdersTab customerId={row.id} accessToken={session.accessToken} zoneOf={(l) => zones.zoneOf(l) ?? zones.first!} /> : null}
       {tab === "standing" && zones ? <StandingTab customerId={row.id} accessToken={session.accessToken} /> : null}
       {tab === "billing" && zones ? <BillingInvoices customerId={row.id} accessToken={session.accessToken} zoneOf={(l) => zones.zoneOf(l) ?? zones.first!} /> : null}
-      {!zones ? <p role="alert">GeekAPI refused the locations, so this customer&apos;s orders cannot show their times.</p> : null}
+      {!zones ? <p role="alert">Could not process the locations, so this customer&apos;s orders cannot show their times.</p> : null}
 
       {tab === "contacts" ? (<>
       <section className="flex flex-col gap-4">
@@ -240,7 +240,7 @@ export async function AccountDetail({
  */
 async function OrdersTab({ customerId, accessToken, zoneOf }: { customerId: string; accessToken: string; zoneOf: (locationId: string) => string }) {
   const jobs = await customerJobs(accessToken, customerId);
-  if (!jobs.ok) return <p role="alert">GeekAPI refused the orders ({jobs.status}): {jobs.detail}</p>;
+  if (!jobs.ok) return <p role="alert">Could not load the orders : {jobs.detail}</p>;
   if (jobs.value.length === 0) return <p>No orders yet. <Link href={`/jobs/new?customer=${customerId}`} className="font-semibold">New phone order</Link></p>;
   return (
     <ul className="border-t border-black/10">
@@ -292,7 +292,7 @@ function OrderRow({ job, customerId, zone }: { job: CateringJobSummary; customer
 /** Standing orders (Sprint 10.3): each one's schedule, its next occurrence, and pausing it. */
 async function StandingTab({ customerId, accessToken }: { customerId: string; accessToken: string }) {
   const standing = await listStandingOrders(accessToken, customerId);
-  if (!standing.ok) return <p role="alert">GeekAPI refused the standing orders ({standing.status}): {standing.detail}</p>;
+  if (!standing.ok) return <p role="alert">Could not load the standing orders : {standing.detail}</p>;
   return (
     <div className="grid gap-4">
       <p className="text-sm">A standing order makes each occurrence&apos;s job ahead of time, from the job it was made from. Each job it makes is edited on its own; make one with &quot;Repeat weekly&quot; on an order.</p>
@@ -370,7 +370,7 @@ function StandingForm({ customerId, fromJobId, standing, defaults }: {
  */
 async function BillingInvoices({ customerId, accessToken, zoneOf }: { customerId: string; accessToken: string; zoneOf: (locationId: string) => string }) {
   const jobs = await customerJobs(accessToken, customerId);
-  if (!jobs.ok) return <p role="alert">GeekAPI refused the orders ({jobs.status}): {jobs.detail}</p>;
+  if (!jobs.ok) return <p role="alert">Could not load the orders : {jobs.detail}</p>;
   const recent = jobs.value.filter((job) => job.status !== "cancelled").slice(0, 12);
   const books = await Promise.all(recent.map(async (job) => ({ job, books: await jobBooks(accessToken, job.id) })));
   return (
@@ -384,7 +384,7 @@ async function BillingInvoices({ customerId, accessToken, zoneOf }: { customerId
                 <Link href={`/jobs/${job.id}?tab=money`} className="font-semibold text-[#0B162A]">{dayLabel(dayKey(job.deliverByAt, zoneOf(job.locationId)))} · {job.venue}</Link>
                 <span className={job.pastDue ? "font-semibold text-[#8a2702]" : ""}>Total ${dollars(job.totalCents ?? 0)} · owes ${dollars(job.balanceCents ?? 0)}{job.pastDue ? " · past due" : ""}</span>
               </div>
-              {!b.ok ? <span>GeekAPI refused this order&apos;s invoices ({b.status}).</span>
+              {!b.ok ? <span>Could not load this order&apos;s invoices .</span>
                 : (b.value.invoices ?? []).length === 0 ? <span>No invoice in Geek-Accounting yet.</span>
                   : (b.value.invoices ?? []).map((invoice) => (
                     <span key={invoice.invoiceId}>

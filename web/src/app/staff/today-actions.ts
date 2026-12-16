@@ -22,7 +22,7 @@ export async function confirmFromToday(form: FormData) {
   if (!session) today("The staff session is missing. Sign in again.");
   const moved = await moveJobTo(session.accessToken, id, Number(versionRaw), "confirmed");
   if (!moved.ok && moved.status === 409) today("Someone changed that job first. Today now shows it as it is.");
-  if (!moved.ok) today(`GeekAPI refused the confirm (${moved.status}): ${moved.detail}`);
+  if (!moved.ok) today(`Could not save the confirm : ${moved.detail}`);
   today(`${client} is confirmed.`);
 }
 
@@ -36,7 +36,7 @@ export async function acceptFromToday(form: FormData) {
   if (!session) today("The staff session is missing. Sign in again.");
   const accepted = await acceptStorefrontOrder(session.accessToken, id, Number(versionRaw));
   if (!accepted.ok && accepted.status === 409) today("Someone changed that order first. Today now shows it as it is.");
-  if (!accepted.ok) today(`GeekAPI refused the accept (${accepted.status}): ${accepted.detail}`);
+  if (!accepted.ok) today(`Could not save the accept : ${accepted.detail}`);
   today(`${client}'s order is accepted, and the guest is emailed.`);
 }
 
@@ -52,7 +52,7 @@ export async function declineFromToday(form: FormData) {
   if (!session) today("The staff session is missing. Sign in again.");
   const declined = await declineStorefrontOrder(session.accessToken, id, Number(versionRaw), reason.slice(0, 500));
   if (!declined.ok && declined.status === 409) today("Someone changed that order first. Today now shows it as it is.");
-  if (!declined.ok) today(declined.status === 502 ? declined.detail : `GeekAPI refused the decline (${declined.status}): ${declined.detail}`);
+  if (!declined.ok) today(declined.status === 502 ? declined.detail : `Could not save the decline : ${declined.detail}`);
   today(`${client}'s order is declined. The guest is emailed the reason, and any payment is refunded.`);
 }
 
@@ -64,7 +64,7 @@ export async function followUpFromToday(form: FormData) {
   const session = await readSession(await cookies());
   if (!session) today("The staff session is missing. Sign in again.");
   const logged = await logQuoteActivity(session.accessToken, id, "follow_up", null, session.user.name ?? session.user.email ?? null);
-  if (!logged.ok) today(`GeekAPI refused the follow-up (${logged.status}): ${logged.detail}`);
+  if (!logged.ok) today(`Could not save the follow-up : ${logged.detail}`);
   const next = logged.value.pipeline?.followUpOn;
   today(next ? `Followed up with ${client}. The next follow-up is ${next}.` : `Followed up with ${client}.`);
 }
@@ -76,6 +76,6 @@ export async function taskDoneFromToday(form: FormData) {
   const session = await readSession(await cookies());
   if (!session) today("The staff session is missing. Sign in again.");
   const done = await setTaskDone(session.accessToken, id, true);
-  if (!done.ok) today(`GeekAPI refused the task (${done.status}): ${done.detail}`);
+  if (!done.ok) today(`Could not save the task : ${done.detail}`);
   today(`Done: ${done.value.title}.`);
 }

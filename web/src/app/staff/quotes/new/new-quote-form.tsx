@@ -24,8 +24,8 @@ export async function NewQuoteForm({ searchParams }: { searchParams: Promise<{ n
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const [locations, lists] = await Promise.all([listLocations(session.accessToken), getQuoteLists(session.accessToken)]);
-  if (!locations.ok) return <p role="alert">GeekAPI refused the locations ({locations.status}): {locations.detail}</p>;
-  if (locations.value.length === 0) return <p role="alert">GeekAPI returned no catering location.</p>;
+  if (!locations.ok) return <p role="alert">Could not load the locations : {locations.detail}</p>;
+  if (locations.value.length === 0) return <p role="alert">No catering location is configured for this portal.</p>;
   const location = chooseLocation(locations.value, await preferredLocationId(typeof params.location === "string" ? params.location : null));
   if (!location) return <LocationChoice path="/quotes/new" locations={locations.value} />;
   if (!location.timeZone) return <TimeZoneNotice names={[location.name]} />;

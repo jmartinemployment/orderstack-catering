@@ -18,6 +18,9 @@ import {
 import { taskDoneFromToday } from "@/app/staff/today-actions";
 import { jobMoney } from "@/lib/catering-ledger";
 import { readSession } from "@/lib/session";
+import { friendlyError } from "@/lib/user-errors";
+import { Alert } from "@/components/ui/alert";
+import { Card } from "@/components/ui/card";
 import {
   addDays,
   dayKey,
@@ -61,12 +64,12 @@ function Metric({
   alert?: boolean;
 }) {
   return (
-    <Link href={href} className={`block p-4 no-underline ${focus}`}>
-      <span className={`block font-[var(--font-sora)] text-3xl font-black leading-none ${alert ? "text-[#8C2703]" : "text-[#0B162A]"}`}>
+    <Link href={href} className={`block p-4 no-underline transition-colors hover:bg-[var(--surface-hover)]/40 ${focus}`}>
+      <span className={`block font-[var(--font-sora)] text-3xl font-extrabold leading-none ${alert ? "text-[#ff9473]" : "text-[var(--ink)]"}`}>
         {value}
       </span>
-      <span className="mt-2 block text-sm font-semibold text-[#0B162A]">{label}</span>
-      <span className="mt-1 block text-sm">{note}</span>
+      <span className="mt-2 block text-sm font-semibold text-[var(--ink)]">{label}</span>
+      <span className="mt-1 block text-sm text-[var(--ink-soft)]">{note}</span>
     </Link>
   );
 }
@@ -181,13 +184,13 @@ export async function TodayFigures({ searchParams }: { searchParams?: Promise<{ 
     getSetup(session.accessToken),
   ]);
   if (!locations.ok) {
-    return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
+    return <Alert tone="error">{friendlyError(locations.status, "load locations", locations.detail)}</Alert>;
   }
   if (!jobs.ok) {
-    return <p role="alert">GeekAPI refused the jobs ({jobs.status}): {jobs.detail}</p>;
+    return <Alert tone="error">{friendlyError(jobs.status, "load jobs", jobs.detail)}</Alert>;
   }
   if (!quotes.ok) {
-    return <p role="alert">GeekAPI refused the quotes ({quotes.status}): {quotes.detail}</p>;
+    return <Alert tone="error">{friendlyError(quotes.status, "load quotes", quotes.detail)}</Alert>;
   }
 
   // Each job's day is its own location's local day; "today" is the first location's (one location per business until 2.1's switcher).
@@ -229,14 +232,23 @@ export async function TodayFigures({ searchParams }: { searchParams?: Promise<{ 
 
   const balances = new Map<string, number>();
   let unpaid: number | null = 0;
-  if (open.length > 0) {
-    const monies = await Promise.all(open.map(async (job) => ({ id: job.id, money: await jobMoney(session.accessToken, job.id) })));
+  const missingBalance: CateringJobSummary[] = [];
+  for (const job of open) {
+    if (typeof job.balanceCents === "number") {
+      balances.set(job.id, job.balanceCents);
+      unpaid += job.balanceCents;
+    } else {
+      missingBalance.push(job);
+    }
+  }
+  if (missingBalance.length > 0) {
+    const monies = await Promise.all(missingBalance.map(async (job) => ({ id: job.id, money: await jobMoney(session.accessToken, job.id) })));
     if (monies.every((row) => row.money.ok)) {
-      unpaid = monies.reduce((sum, row) => {
+      for (const row of monies) {
         const cents = row.money.ok ? row.money.value.balanceDueCents : 0;
         balances.set(row.id, cents);
-        return sum + cents;
-      }, 0);
+        unpaid += cents;
+      }
     } else {
       unpaid = null;
     }
@@ -261,39 +273,41 @@ export async function TodayFigures({ searchParams }: { searchParams?: Promise<{ 
           ),
         )}
       </div>
-      <div className="grid grid-cols-2 divide-x divide-y divide-black/10 border border-black/10 lg:grid-cols-4 lg:divide-y-0">
-        <Metric
-          href="/calendar"
-          value={String(thisWeek.length)}
-          label="This week"
-          note={thisWeek.length === 0 ? "No events this week" : `${guests(thisWeek)} guests`}
-        />
-        <Metric
-          href="/jobs?status=draft"
-          value={String(awaiting.length)}
-          label="Awaiting confirmation"
-          note={awaiting.length === 0 ? "None in the next 30 days" : `${guests(awaiting)} guests, next 30 days`}
-        />
-        <Metric
-          href="/quotes"
-          value={String(waiting.length)}
-          label="Quotes waiting"
-          note={nextQuote ? (nextQuote.deliverByAt ? `Next delivers ${railDay(day({ ...nextQuote, deliverByAt: nextQuote.deliverByAt }))}` : "A request to fill in") : "None waiting"}
-        />
-        <Metric
-          href="/jobs"
-          value={unpaid === null ? "Not loaded" : `$${dollars(unpaid)}`}
-          label="Unpaid"
-          note={unpaid === null ? "Balances did not load" : unpaid > 0 ? "Still owed on open jobs" : "Nothing is owed"}
-          alert={unpaid !== null && unpaid > 0}
-        />
-      </div>
+      <Card className="overflow-hidden">
+        <div className="grid grid-cols-2 divide-x divide-y divide-[var(--line)] lg:grid-cols-4 lg:divide-y-0">
+          <Metric
+            href="/calendar"
+            value={String(thisWeek.length)}
+            label="This week"
+            note={thisWeek.length === 0 ? "No events this week" : `${guests(thisWeek)} guests`}
+          />
+          <Metric
+            href="/jobs?status=draft"
+            value={String(awaiting.length)}
+            label="Awaiting confirmation"
+            note={awaiting.length === 0 ? "None in the next 30 days" : `${guests(awaiting)} guests, next 30 days`}
+          />
+          <Metric
+            href="/quotes"
+            value={String(waiting.length)}
+            label="Quotes waiting"
+            note={nextQuote ? (nextQuote.deliverByAt ? `Next delivers ${railDay(day({ ...nextQuote, deliverByAt: nextQuote.deliverByAt }))}` : "A request to fill in") : "None waiting"}
+          />
+          <Metric
+            href="/jobs"
+            value={unpaid === null ? "Not loaded" : `$${dollars(unpaid)}`}
+            label="Unpaid"
+            note={unpaid === null ? "Balances did not load" : unpaid > 0 ? "Still owed on open jobs" : "Nothing is owed"}
+            alert={unpaid !== null && unpaid > 0}
+          />
+        </div>
+      </Card>
       <div className={showDecisions ? "grid gap-10 lg:grid-cols-12" : "flex flex-col gap-10"}>
         <section className={`flex flex-col gap-4 ${showDecisions ? "lg:col-span-8" : ""}`}>
           <SheetHeading>Today&apos;s service</SheetHeading>
-          {dueToday.length === 0 ? <p>Nothing leaves today.</p> : null}
+          {dueToday.length === 0 ? <p className="text-sm text-[var(--ink-soft)]">Nothing leaves today.</p> : null}
           {dueToday.length > 0 ? (
-            <ul className="border-t border-black/10">
+            <ul className="border-t border-[var(--line)]">
               {dueToday.map((job) => <JobTicket key={job.id} job={job} zone={zoneOf(job.locationId)} day={today} cents={balances.get(job.id)} />)}
             </ul>
           ) : null}
@@ -301,8 +315,8 @@ export async function TodayFigures({ searchParams }: { searchParams?: Promise<{ 
         {showDecisions ? (
           <section className="flex flex-col gap-6 lg:col-span-4">
             <SheetHeading>Needs action</SheetHeading>
-            {queue.ok ? <ActionRows rows={queue.value} zoneOf={zoneOf} /> : <p role="alert">GeekAPI refused the action queue ({queue.status}): {queue.detail}</p>}
-            {tasks.ok ? <MyTasks tasks={tasks.value} today={today} /> : <p role="alert">GeekAPI refused your tasks ({tasks.status}): {tasks.detail}</p>}
+            {queue.ok ? <ActionRows rows={queue.value} zoneOf={zoneOf} /> : <Alert tone="error">{friendlyError(queue.status, "load the action queue", queue.detail)}</Alert>}
+            {tasks.ok ? <MyTasks tasks={tasks.value} today={today} /> : <Alert tone="error">{friendlyError(tasks.status, "load your tasks", tasks.detail)}</Alert>}
             <OpenQuotes quotes={openQuotes} today={today} zoneOf={zoneOf} />
             {waiting.length > 0 ? (
               <div className="flex flex-col gap-3">

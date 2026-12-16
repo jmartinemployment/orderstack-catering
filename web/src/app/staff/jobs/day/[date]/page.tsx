@@ -7,8 +7,8 @@ export default function DispatchDayPage({ params }: { params: Promise<{ date: st
   return (
     <StaffPage
       title="Dispatch"
-      lede="Jobs that deliver on this UTC day, in deliver-by order. A quote stays off this board until it is confirmed."
-      action={<Link className="font-semibold text-[#0B162A] no-underline" href="/jobs">All jobs</Link>}
+      lede="Jobs delivering on this location day, in deliver-by order. Quotes stay off this board until confirmed."
+      action={<Link className="font-semibold text-[var(--accent)] no-underline hover:underline" href="/jobs">All jobs</Link>}
     >
       <Suspense fallback={<p className="text-base">Loading the day…</p>}>
         <DayBoard params={params} />

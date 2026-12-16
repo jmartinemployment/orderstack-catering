@@ -16,7 +16,7 @@ export async function RecipeEditor({
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const locations = await listLocations(session.accessToken);
-  if (!locations.ok) return <p role="alert">GeekAPI refused the locations ({locations.status}): {locations.detail}</p>;
+  if (!locations.ok) return <p role="alert">Could not load the locations : {locations.detail}</p>;
   if (locations.value.length === 0) return <p role="alert">Catering has no location.</p>;
   const groups = await Promise.all(locations.value.map(async (location) => {
     const [stations, recipes, items] = await Promise.all([
@@ -51,9 +51,9 @@ function LocationRecipes({
   recipes: Awaited<ReturnType<typeof listRecipes>>;
   items: Awaited<ReturnType<typeof listItems>>;
 }) {
-  if (!stations.ok) return <p role="alert">GeekAPI refused the stations ({stations.status}): {stations.detail}</p>;
-  if (!recipes.ok) return <p role="alert">GeekAPI refused the recipes ({recipes.status}): {recipes.detail}</p>;
-  if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
+  if (!stations.ok) return <p role="alert">Could not load the stations : {stations.detail}</p>;
+  if (!recipes.ok) return <p role="alert">Could not load the recipes : {recipes.detail}</p>;
+  if (!items.ok) return <p role="alert">Could not load the menu : {items.detail}</p>;
   return <LocationRecipeForms filled={filled} name={name} locationId={locationId} stations={stations.value} recipes={recipes.value} items={items.value} />;
 }
 

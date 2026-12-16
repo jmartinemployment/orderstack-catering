@@ -36,7 +36,7 @@ export async function DriveBoard({ searchParams }: { searchParams: Promise<{ dat
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const locations = await productionLocations(session.accessToken);
-  if (!locations.ok) return <p role="alert">GeekAPI refused the locations ({locations.status}): {locations.detail}</p>;
+  if (!locations.ok) return <p role="alert">Could not load the locations : {locations.detail}</p>;
   const zones = locationZones(locations.value);
   if (zones.missing.length > 0 || !zones.first) return <TimeZoneNotice names={zones.missing} />;
   const zoneOf = (locationId: string) => zones.zoneOf(locationId) ?? zones.first!;
@@ -46,7 +46,7 @@ export async function DriveBoard({ searchParams }: { searchParams: Promise<{ dat
   if (!day.ok && day.status === 403) {
     return <p className="text-lg">Your stops are on <Link href={`/drive/stops?date=${date}`} className="font-semibold">My stops</Link>.</p>;
   }
-  if (!day.ok) return <p role="alert">GeekAPI refused the route ({day.status}): {day.detail}</p>;
+  if (!day.ok) return <p role="alert">Could not load the route : {day.detail}</p>;
   const order = day.value.map((stop) => stop.id).join(",");
   const drivers = people.ok ? people.value : [];
 

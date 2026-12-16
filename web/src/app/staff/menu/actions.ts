@@ -39,7 +39,7 @@ export async function saveMenuItem(_previous: MenuSaveState, form: FormData): Pr
 
   if (!id) {
     const created = await createItem(session.accessToken, parsed.value);
-    if (!created.ok) return { status: "error", message: `GeekAPI refused the new item (${created.status}): ${created.detail}` };
+    if (!created.ok) return { status: "error", message: `Could not save the new item : ${created.detail}` };
     back(list, `Saved ${created.value.name}.`);
   }
   if (!/^[0-9a-f-]{36}$/i.test(id)) return { status: "error", message: "The menu item id is missing." };
@@ -58,7 +58,7 @@ export async function saveMenuItem(_previous: MenuSaveState, form: FormData): Pr
     }
     return { status: "error", message: "Someone saved this item while you were editing. Reload it and try again." };
   }
-  if (!saved.ok) return { status: "error", message: `GeekAPI refused the save (${saved.status}): ${saved.detail}` };
+  if (!saved.ok) return { status: "error", message: `Could not save the save : ${saved.detail}` };
   back(list, `Saved ${saved.value.name}.`);
 }
 
@@ -78,7 +78,7 @@ export async function saveAllergenList(form: FormData) {
   const session = await readSession(await cookies());
   if (!session) back("/settings", "The staff session is missing. Sign in again.");
   const saved = await updateBusinessSettings(session.accessToken, { name: null, logoKey: null, proposalTerms: null, allergenList: list });
-  if (!saved.ok) back("/settings", `GeekAPI refused the allergen list (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) back("/settings", `Could not save the allergen list : ${saved.detail}`);
   back("/settings", list === "us" ? "Menu items now use the nine US major allergens." : "Menu items now use the 14 UK and EU allergens.");
 }
 
@@ -97,6 +97,6 @@ export async function saveEquipmentAction(form: FormData) {
     equipment.push({ name, quantity: Number(form.get(`eq.${i}.quantity`)), perUnits: Number(form.get(`eq.${i}.per`)) });
   }
   const saved = await saveItemEquipment(session.accessToken, itemId, equipment);
-  if (!saved.ok) back(path, saved.status === 400 ? saved.detail : `GeekAPI refused the equipment (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) back(path, saved.status === 400 ? saved.detail : `Could not save the equipment : ${saved.detail}`);
   back(path, saved.value.length === 0 ? "This item needs nothing packed." : `Equipment saved: ${saved.value.map((e) => e.name).join(", ")}.`);
 }

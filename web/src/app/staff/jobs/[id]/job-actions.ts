@@ -32,13 +32,13 @@ export async function saveJobTab(_previous: TabSaveState, form: FormData): Promi
   const accessToken = await token();
   if (!accessToken) return { status: "error", message: "The staff session is missing. Sign in again." };
   const current = await getJob(accessToken, id);
-  if (!current.ok) return { status: "error", message: `GeekAPI refused the job (${current.status}): ${current.detail}` };
+  if (!current.ok) return { status: "error", message: `Could not save the job : ${current.detail}` };
   const places = await listLocations(accessToken);
-  if (!places.ok) return { status: "error", message: `GeekAPI refused the locations (${places.status}): ${places.detail}` };
+  if (!places.ok) return { status: "error", message: `Could not save the locations : ${places.detail}` };
   const zone = places.value.find((place) => place.id === current.value.locationId)?.timeZone ?? null;
   const hasLines = form.has("lines");
   const items = hasLines ? await listItems(accessToken, current.value.locationId) : null;
-  if (items && !items.ok) return { status: "error", message: `GeekAPI refused the menu (${items.status}): ${items.detail}` };
+  if (items && !items.ok) return { status: "error", message: `Could not save the menu : ${items.detail}` };
   const parsed = parseEvent(form, items?.ok ? items.value : [], current.value.locationId, zone, hasLines);
   if (!parsed.ok) return { status: "error", message: parsed.detail };
 
@@ -70,7 +70,7 @@ export async function saveJobTab(_previous: TabSaveState, form: FormData): Promi
       changes: latest?.changes ?? [],
     };
   }
-  if (!saved.ok) return { status: "error", message: `GeekAPI refused the save (${saved.status}): ${saved.detail}` };
+  if (!saved.ok) return { status: "error", message: `Could not save the save : ${saved.detail}` };
   back(id, tab, saved.value.revision === current.value.revision ? "Saved." : `Saved as revision ${saved.value.revision}.`);
 }
 
@@ -84,7 +84,7 @@ export async function moveJobStep(form: FormData) {
   if (!accessToken) back(id, "overview", "The staff session is missing. Sign in again.");
   const moved = await moveJobTo(accessToken, id, Number(versionRaw), status);
   if (!moved.ok && moved.status === 409) back(id, "overview", "Someone changed the job first. It now shows the current record; try again.");
-  if (!moved.ok) back(id, "overview", `GeekAPI refused the move (${moved.status}): ${moved.detail}`);
+  if (!moved.ok) back(id, "overview", `Could not save the move : ${moved.detail}`);
   back(id, "overview", `The job is ${status.replaceAll("_", " ")}.`);
 }
 
@@ -99,7 +99,7 @@ export async function cancelJobAction(form: FormData) {
   if (!accessToken) back(id, "overview", "The staff session is missing. Sign in again.");
   const cancelled = await cancelJob(accessToken, id, Number(versionRaw), reason.slice(0, 500));
   if (!cancelled.ok && cancelled.status === 409) back(id, "overview", "Someone changed the job first. It now shows the current record; cancel again if it still should be.");
-  if (!cancelled.ok) back(id, "overview", `GeekAPI refused the cancel (${cancelled.status}): ${cancelled.detail}`);
+  if (!cancelled.ok) back(id, "overview", `Could not save the cancel : ${cancelled.detail}`);
   back(id, "history", `Cancelled as revision ${cancelled.value.revision}.`);
 }
 
@@ -113,7 +113,7 @@ export async function addPartAction(form: FormData) {
   const accessToken = await token();
   if (!accessToken) back(id, "overview", "The staff session is missing. Sign in again.");
   const current = await getJob(accessToken, id);
-  if (!current.ok) back(id, "overview", `GeekAPI refused the job (${current.status}): ${current.detail}`);
+  if (!current.ok) back(id, "overview", `Could not save the job : ${current.detail}`);
   const places = await listLocations(accessToken);
   const zone = places.ok ? places.value.find((p) => p.id === current.value.locationId)?.timeZone ?? null : null;
   if (!zone) back(id, "overview", "Set this location's time zone in Settings first.");
@@ -133,7 +133,7 @@ export async function addPartAction(form: FormData) {
     deliverByAt: clocks.deliverByAt,
     serveEndAt: clocks.serveEndAt,
   });
-  if (!added.ok) back(id, "overview", `GeekAPI refused the part (${added.status}): ${added.detail}`);
+  if (!added.ok) back(id, "overview", `Could not save the part : ${added.detail}`);
   back(added.value.id, "menu", `${name} is a part of the booking. Add its menu.`);
 }
 
@@ -146,7 +146,7 @@ export async function setPartSubtotals(form: FormData) {
   if (!accessToken) back(id, "money", "The staff session is missing. Sign in again.");
   const show = form.get("showPartSubtotals") === "on";
   const saved = await updateBooking(accessToken, bookingId, show);
-  if (!saved.ok) back(id, "money", `GeekAPI refused the setting (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) back(id, "money", `Could not save the setting : ${saved.detail}`);
   back(id, "money", show ? "The client sees a subtotal per part." : "The client sees the booking total only.");
 }
 
@@ -161,7 +161,7 @@ export async function saveJobContact(_previous: TabSaveState, form: FormData): P
   const accessToken = await token();
   if (!accessToken) return { status: "error", message: "The staff session is missing. Sign in again." };
   const customer = await getCustomer(accessToken, customerId);
-  if (!customer.ok) return { status: "error", message: customer.status === 412 ? CONNECT_FIRST : `GeekAPI refused the customer (${customer.status}): ${customer.detail}` };
+  if (!customer.ok) return { status: "error", message: customer.status === 412 ? CONNECT_FIRST : `Could not save the customer : ${customer.detail}` };
   const contact = customer.value.contacts.find((c) => c.id === contactId);
   if (!contact) return { status: "error", message: "That contact is no longer on this customer." };
   const text = (name: string) => String(form.get(name) ?? "").trim() || null;
@@ -174,7 +174,7 @@ export async function saveJobContact(_previous: TabSaveState, form: FormData): P
     isBillTo: contact.isBillTo,
     role: contact.role ?? null,
   });
-  if (!saved.ok) return { status: "error", message: saved.status === 412 ? CONNECT_FIRST : `GeekAPI refused the contact (${saved.status}): ${saved.detail}` };
+  if (!saved.ok) return { status: "error", message: saved.status === 412 ? CONNECT_FIRST : `Could not save the contact : ${saved.detail}` };
   back(id, "overview", "The contact is saved in Geek-Accounting.");
 }
 
@@ -189,6 +189,6 @@ export async function setJobRoomAction(form: FormData) {
   if (!accessToken) back(id, "overview", "The staff session is missing. Sign in again.");
   const saved = await setJobRoom(accessToken, id, Number(versionRaw), ID.test(roomId) ? roomId : null, reason || null);
   if (!saved.ok && saved.status === 409) back(id, "overview", "Someone changed this job first. The room was not saved; the job now shows as it is.");
-  if (!saved.ok) back(id, "overview", saved.status === 400 ? saved.detail : `GeekAPI refused the room (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) back(id, "overview", saved.status === 400 ? saved.detail : `Could not save the room : ${saved.detail}`);
   back(id, "overview", saved.value.roomName ? `Room saved: ${saved.value.roomName}, revision ${saved.value.revision}.` : `No room. Revision ${saved.value.revision}.`);
 }

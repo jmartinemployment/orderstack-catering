@@ -125,7 +125,7 @@ export function StopRunner({
       const data = event.data as { type?: string; sent?: number; refused?: string[]; waiting?: number; signIn?: boolean } | null;
       if (data?.type !== "drive-outbox") return;
       if (data.signIn) setMessage("Sign in again to send what this phone kept.");
-      else if (data.refused?.length) setMessage(`GeekAPI refused a kept step: ${data.refused[0]}`);
+      else if (data.refused?.length) setMessage(`Could not process a kept step: ${data.refused[0]}`);
       else if (data.waiting) setMessage("Saved on this phone, sending when back online.");
       else if (data.sent) setMessage("Sent.");
       if (data.sent) router.refresh();

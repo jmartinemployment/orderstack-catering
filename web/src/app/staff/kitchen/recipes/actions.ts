@@ -12,7 +12,7 @@ function back(message: string): never {
 
 async function locationId(accessToken: string, form: FormData): Promise<string> {
   const locations = await listLocations(accessToken);
-  if (!locations.ok) back(`GeekAPI refused the locations (${locations.status}): ${locations.detail}`);
+  if (!locations.ok) back(`Could not save the locations : ${locations.detail}`);
   const chosen = String(form.get("locationId") ?? "").trim();
   if (/^[0-9a-f-]{36}$/i.test(chosen) && locations.value.some((location) => location.id === chosen)) return chosen;
   if (locations.value.length !== 1) back("Choose the restaurant this station belongs to.");
@@ -35,7 +35,7 @@ export async function saveStationForm(form: FormData) {
     name,
     sortOrder: Number(sortRaw),
   });
-  if (!saved.ok) back(`GeekAPI refused the station (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) back(`Could not save the station : ${saved.detail}`);
   back(`Saved station ${saved.value.name}.`);
 }
 
@@ -80,6 +80,6 @@ export async function saveRecipeForm(form: FormData) {
     name,
     prepItems,
   });
-  if (!saved.ok) back(`GeekAPI refused the recipe (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) back(`Could not save the recipe : ${saved.detail}`);
   back(`Saved recipe ${saved.value.name}.`);
 }

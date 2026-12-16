@@ -176,14 +176,14 @@ export async function KitchenBoard({ searchParams }: { searchParams: Promise<Kit
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const locations = await productionLocations(session.accessToken);
-  if (!locations.ok) return <p role="alert">GeekAPI refused the locations ({locations.status}): {locations.detail}</p>;
+  if (!locations.ok) return <p role="alert">Could not load the locations : {locations.detail}</p>;
   const zones = locationZones(locations.value);
   if (zones.missing.length > 0 || !zones.first) return <TimeZoneNotice names={zones.missing} />;
   const zoneOf = (locationId: string) => zones.zoneOf(locationId) ?? zones.first!;
   const date = chosenDay(one(params.date), todayIn(zones.first));
   const view = one(params.view) === "station" ? "station" : "job";
   const day = await kitchenDay(session.accessToken, date);
-  if (!day.ok) return <p role="alert">GeekAPI refused the kitchen ({day.status}): {day.detail}</p>;
+  if (!day.ok) return <p role="alert">Could not load the kitchen : {day.detail}</p>;
   const stations = [...new Set(day.value.flatMap((job) => job.tasks.map((task) => task.stationName)))];
   const station = one(params.station) && stations.includes(one(params.station)!) ? one(params.station)! : "";
   const query = (change: Record<string, string>) => {

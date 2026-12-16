@@ -31,7 +31,7 @@ export function TasksCard({
   return (
     <section className="grid gap-2" aria-label="Tasks">
       <p className={heading}>Tasks</p>
-      {!tasks.ok ? <p role="alert">GeekAPI refused the tasks ({tasks.status}): {tasks.detail}</p> : tasks.value.length === 0 ? <p>No tasks.</p> : (
+      {!tasks.ok ? <p role="alert">Could not load the tasks : {tasks.detail}</p> : tasks.value.length === 0 ? <p>No tasks.</p> : (
         <ul className="grid gap-2">
           {tasks.value.map((task) => (
             <li key={task.id} className="flex items-start gap-2">

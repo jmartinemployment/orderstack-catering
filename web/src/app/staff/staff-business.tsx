@@ -1,74 +1,82 @@
+import Link from "next/link";
 import { cookies } from "next/headers";
-import { chooseBusiness } from "@/app/staff/businesses/actions";
+import { Building2, Users } from "lucide-react";
+import { PortalSelect } from "@/app/staff/portal-select";
 import { activeBusiness, activeScopes } from "@/lib/active-business";
 import { oauthConfig } from "@/lib/env";
 import { listMyBusinesses } from "@/lib/catering-businesses";
+import { isSuperUser } from "@/lib/memberships";
 import { readSession } from "@/lib/session";
 
-/** The business switcher (P1.2): shown when the person belongs to several businesses; a person with none is offered to create one. */
 export async function StaffBusiness() {
   const session = await readSession(await cookies());
   if (!session) return null;
-  const mine = await listMyBusinesses(session.accessToken);
-  if (!mine.ok)
+  if (session.demo) {
     return (
-      <p role="alert" className="text-sm text-white">
-        GeekAPI refused the businesses ({mine.status}).
-      </p>
-    );
-  if (mine.value.length === 0) {
-    return (
-      <p className="text-sm text-white/75">
-        No portal assigned yet.
-      </p>
-    );
-  }
-  const active = await activeBusiness(session.accessToken);
-  // Admins invite people and pick their scopes in GeekOAuth, which owns memberships.
-  const people =
-    active &&
-    (await activeScopes(session.accessToken)).has("catering.admin") ? (
-      <a
-        href={`${oauthConfig.issuer.replace(/\/$/, "")}/Business/${active}/Members`}
-        className="text-sm text-white underline"
-      >
-        People
-      </a>
-    ) : null;
-  if (mine.value.length === 1) {
-    return (
-      <div className="flex flex-col gap-1">
-        <p className="text-sm font-semibold text-white">{mine.value[0].name}</p>
-        {people}
+      <div className="flex flex-col gap-1 rounded-[4px] border border-white/15 bg-[#132340] px-3 py-2.5">
+        <span className="text-xs font-semibold uppercase tracking-wide text-[#C83803]">Demonstration Portal</span>
+        <p className="text-sm font-bold text-white">Brickell Table Catering</p>
       </div>
     );
   }
-  return (
-    <div className="flex flex-col gap-1">
-      <form
-        action={chooseBusiness}
-        className="flex flex-col gap-2 text-sm text-white"
+
+  const mine = await listMyBusinesses(session.accessToken);
+  if (!mine.ok) {
+    return (
+      <p role="alert" className="text-sm text-white/80">
+        Portal list is unavailable right now.
+      </p>
+    );
+  }
+
+  const superUser = isSuperUser(session.accessToken, session.user.roles);
+  if (mine.value.length === 0) {
+    return (
+      <div className="flex flex-col gap-2 text-sm text-white/80">
+        <p>No portal assigned yet.</p>
+        {superUser ? (
+          <Link href="/admin/portals" className="inline-flex items-center gap-1.5 font-semibold text-[#C83803] hover:underline">
+            <Building2 className="h-4 w-4" aria-hidden />
+            Manage portals
+          </Link>
+        ) : null}
+      </div>
+    );
+  }
+
+  const active = await activeBusiness(session.accessToken);
+  const activeEntry = mine.value.find((b) => b.id.toLowerCase() === active) ?? mine.value[0];
+  const scopes = await activeScopes(session.accessToken);
+  const people =
+    active && scopes.has("catering.admin") ? (
+      <a
+        href={`${oauthConfig.issuer.replace(/\/$/, "")}/Business/${active}/Members?businessName=${encodeURIComponent(activeEntry?.name ?? "")}`}
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/80 no-underline hover:text-white hover:underline"
       >
-        <label className="flex flex-col gap-1">
-          <span className="text-white/60">Business</span>
-          <select
-            name="businessId"
-            defaultValue={active ?? ""}
-            className="rounded bg-white px-2 py-1 text-black"
-          >
-            {active ? null : <option value="">Choose a business</option>}
-            {mine.value.map((b) => (
-              <option key={b.id} value={b.id.toLowerCase()}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" className="w-fit underline">
-          Switch
-        </button>
-      </form>
-      {people}
+        <Users className="h-3.5 w-3.5" aria-hidden />
+        Staff access
+      </a>
+    ) : null;
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      {mine.value.length === 1 ? (
+        <div className="rounded-[4px] border border-white/15 bg-[#132340] px-3 py-2">
+          <span className="block text-[11px] font-semibold uppercase tracking-wide text-white/60">Active Portal</span>
+          <p className="truncate text-sm font-bold text-white">{mine.value[0].name}</p>
+        </div>
+      ) : (
+        <PortalSelect businesses={mine.value.map((b) => ({ id: b.id, name: b.name }))} active={active} />
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        {people}
+        {superUser ? (
+          <Link href="/admin/portals" className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C83803] no-underline hover:underline">
+            <Building2 className="h-3.5 w-3.5" aria-hidden />
+            All portals
+          </Link>
+        ) : null}
+      </div>
     </div>
   );
 }

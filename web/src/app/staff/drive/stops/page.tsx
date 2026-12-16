@@ -27,13 +27,13 @@ async function Stops({ searchParams }: { searchParams: Promise<Params> }) {
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const locations = await productionLocations(session.accessToken);
-  if (!locations.ok) return <p role="alert">GeekAPI refused the locations ({locations.status}): {locations.detail}</p>;
+  if (!locations.ok) return <p role="alert">Could not load the locations : {locations.detail}</p>;
   const zones = locationZones(locations.value);
   if (zones.missing.length > 0 || !zones.first) return <TimeZoneNotice names={zones.missing} />;
   const raw = one(params.date);
   const date = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : todayIn(zones.first);
   const stops = await myStops(session.accessToken, date);
-  if (!stops.ok) return <p role="alert">GeekAPI refused your stops ({stops.status}): {stops.detail}</p>;
+  if (!stops.ok) return <p role="alert">Could not load your stops : {stops.detail}</p>;
   if (stops.value.length === 0) return <p className="text-lg">No stops for you on {dayLabel(date)}. Drive assigns them.</p>;
   const index = Math.min(Math.max(Number(one(params.stop) ?? "1") || 1, 1), stops.value.length) - 1;
   const stop = stops.value[index];

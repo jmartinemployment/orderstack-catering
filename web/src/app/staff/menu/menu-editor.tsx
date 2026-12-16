@@ -33,14 +33,14 @@ export async function MenuEditor({ searchParams }: { searchParams: Promise<Param
   if (!session) return <p>No staff session on this request.</p>;
 
   const locations = await listLocations(session.accessToken);
-  if (!locations.ok) return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
-  if (locations.value.length === 0) return <p role="alert">GeekAPI returned no catering locations. The menu cannot be edited until a location exists.</p>;
+  if (!locations.ok) return <p role="alert">Could not load the location list : {locations.detail}</p>;
+  if (locations.value.length === 0) return <p role="alert">the server returned no catering locations. The menu cannot be edited until a location exists.</p>;
   const location = chooseLocation(locations.value, await preferredLocationId(one(params.location) ?? null)) ?? locations.value[0];
 
   // Sales and kitchen read the menu; only catering.admin edits it (GeekAPI refuses their writes either way).
   const canEdit = (await activeScopes(session.accessToken)).has("catering.admin");
   const [items, lists] = await Promise.all([listItems(session.accessToken, location.id), getMenuLists(session.accessToken)]);
-  if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
+  if (!items.ok) return <p role="alert">Could not load the menu : {items.detail}</p>;
   const allergenLabel = new Map((lists.ok ? lists.value.allergens : []).map((a) => [a.key, a.label]));
 
   const q = (one(params.q) ?? "").trim().toLowerCase();

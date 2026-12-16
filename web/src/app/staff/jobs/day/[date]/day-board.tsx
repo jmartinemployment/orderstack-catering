@@ -28,8 +28,8 @@ export async function DayBoard({ params }: { params: Promise<{ date: string }> }
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const [locations, jobs] = await Promise.all([listLocations(session.accessToken), listJobs(session.accessToken)]);
-  if (!locations.ok) return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
-  if (!jobs.ok) return <p role="alert">GeekAPI refused the jobs ({jobs.status}): {jobs.detail}</p>;
+  if (!locations.ok) return <p role="alert">Could not load the location list : {locations.detail}</p>;
+  if (!jobs.ok) return <p role="alert">Could not load the jobs : {jobs.detail}</p>;
   const zones = locationZones(locations.value);
   if (zones.missing.length > 0 || !zones.first) return <TimeZoneNotice names={zones.missing} />;
   const zoneOf = (locationId: string) => zones.zoneOf(locationId) ?? zones.first!;

@@ -46,7 +46,7 @@ export async function AccountList({
     customersConnected(session.accessToken),
     accountStats(session.accessToken),
   ]);
-  if (!customers.ok) return <p role="alert">GeekAPI refused the customers ({customers.status}): {customers.detail}</p>;
+  if (!customers.ok) return <p role="alert">Could not load the customers : {customers.detail}</p>;
   const byId = new Map((stats.ok ? stats.value : []).map((s) => [s.customerId, s]));
   const rows = sorted(customers.value, byId, sort);
   const canCreate = connected.ok && connected.value;
@@ -72,7 +72,7 @@ export async function AccountList({
         <p>{search ? `No customer matches “${search}”.` : "No customers yet. A phone order, a sent proposal, or the form below creates one."}</p>
       ) : (
         <>
-          {stats.ok ? null : <p role="alert" className="text-sm">GeekAPI refused the account numbers ({stats.status}): {stats.detail}</p>}
+          {stats.ok ? null : <p role="alert" className="text-sm">Could not load the account numbers : {stats.detail}</p>}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[56rem] text-left text-sm">
               <thead className="text-xs uppercase tracking-wide text-black/60">

@@ -10,7 +10,7 @@ const field = "h-10 rounded border border-black/15 px-2";
  */
 export async function RoomPicker({ job, accessToken }: { job: CateringJob; accessToken: string }) {
   const choices = await roomChoices(accessToken, job.id);
-  if (!choices.ok) return <p role="alert">GeekAPI refused the rooms ({choices.status}): {choices.detail}</p>;
+  if (!choices.ok) return <p role="alert">Could not load the rooms : {choices.detail}</p>;
   if (choices.value.length === 0) {
     return <p className="text-sm">No party room at this location yet. Add rooms in Settings, under the location.</p>;
   }

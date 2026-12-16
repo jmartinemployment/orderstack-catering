@@ -54,7 +54,7 @@ const heading = "font-black font-[var(--font-sora)] leading-[0.95] text-white sh
 
 export default function Home() {
   return (
-    <>
+    <div className="geek-marketing">
       <SiteHeader />
       <main>
         <header className="min-h-screen w-full bg-[#0B162A] lg:hidden">
@@ -134,6 +134,6 @@ export default function Home() {
         ))}
       </main>
       <SiteFooter />
-    </>
+    </div>
   );
 }

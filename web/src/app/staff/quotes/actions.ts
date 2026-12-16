@@ -68,7 +68,7 @@ export async function createLeadQuote(form: FormData) {
     message: text("message", 2000),
     source: text("source", 60),
   });
-  if (!saved.ok) notice("/quotes/new", saved.status === 400 ? saved.detail : `GeekAPI refused the quote (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice("/quotes/new", saved.status === 400 ? saved.detail : `Could not save the quote : ${saved.detail}`);
   redirect(`/quotes/${saved.value.id}?tab=request`);
 }
 
@@ -83,10 +83,10 @@ export async function reviseDraftTab(_previous: TabSaveState, form: FormData): P
   const session = await readSession(await cookies());
   if (!session) return { status: "error", message: "The staff session is missing. Sign in again." };
   const current = await getQuote(session.accessToken, id);
-  if (!current.ok) return { status: "error", message: `GeekAPI refused the quote (${current.status}): ${current.detail}` };
+  if (!current.ok) return { status: "error", message: `Could not save the quote : ${current.detail}` };
   const [items, places] = await Promise.all([listItems(session.accessToken, current.value.locationId), listLocations(session.accessToken)]);
-  if (!items.ok) return { status: "error", message: `GeekAPI refused the menu (${items.status}): ${items.detail}` };
-  if (!places.ok) return { status: "error", message: `GeekAPI refused the locations (${places.status}): ${places.detail}` };
+  if (!items.ok) return { status: "error", message: `Could not save the menu : ${items.detail}` };
+  if (!places.ok) return { status: "error", message: `Could not save the locations : ${places.detail}` };
   const zone = places.value.find((place) => place.id === current.value.locationId)?.timeZone ?? null;
   const parsed = parseEvent(form, items.value, current.value.locationId, zone);
   if (!parsed.ok) return { status: "error", message: parsed.detail };
@@ -102,7 +102,7 @@ export async function reviseDraftTab(_previous: TabSaveState, form: FormData): P
       changes: [],
     };
   }
-  if (!saved.ok) return { status: "error", message: `GeekAPI refused the version (${saved.status}): ${saved.detail}` };
+  if (!saved.ok) return { status: "error", message: `Could not save the version : ${saved.detail}` };
   notice(`/quotes/${id}`, `Saved as version ${saved.value.current.versionNumber}.`);
 }
 
@@ -121,7 +121,7 @@ export async function sendDraft(form: FormData) {
   };
   const accessToken = await token();
   const sent = await sendQuote(accessToken, id, { versionIds: form.get("together") ? versionIds : null, expiresOn: day("expiresOn"), choicesLockOn: day("choicesLockOn") });
-  if (!sent.ok) notice(`/quotes/${id}`, `GeekAPI refused the link (${sent.status}): ${sent.detail}`);
+  if (!sent.ok) notice(`/quotes/${id}`, `Could not save the link : ${sent.detail}`);
   const what = sent.value.versionNumbers.length > 1 ? `Versions ${sent.value.versionNumbers.join(" and ")} sent together` : `Version ${sent.value.versionNumber} sent`;
   const message = sent.value.emailedTo ? `${what} and emailed to ${sent.value.emailedTo}.` : `${what}. No email went out: copy the link below.`;
   redirect(`/quotes/${id}?link=${encodeURIComponent(sent.value.token)}&notice=${encodeURIComponent(message)}`);
@@ -134,7 +134,7 @@ export async function confirmDraft(form: FormData) {
   const accessToken = await token();
   const saved = await confirmQuote(accessToken, id, Number(versionRaw));
   if (!saved.ok && saved.status === 409) notice(`/quotes/${id}`, "That confirmation was refused because the quote changed. Reload it and try again.");
-  if (!saved.ok) notice(`/quotes/${id}`, `GeekAPI refused the confirmation (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(`/quotes/${id}`, `Could not save the confirmation : ${saved.detail}`);
   redirect(`/jobs/${saved.value.id}`);
 }
 
@@ -172,7 +172,7 @@ export async function markContacted(form: FormData) {
   const id = quoteId(form);
   const me = await actor();
   const saved = await markQuoteContacted(me.accessToken, id, me.name);
-  if (!saved.ok) landing(back(form, id), saved.status === 400 ? saved.detail : `GeekAPI refused it (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) landing(back(form, id), saved.status === 400 ? saved.detail : `Could not save it : ${saved.detail}`);
   landing(back(form, id), "Marked contacted.");
 }
 
@@ -184,7 +184,7 @@ export async function markLost(form: FormData) {
   if (!reason) landing(back(form, id), "Choose why the quote was lost.");
   const me = await actor();
   const saved = await markQuoteLost(me.accessToken, id, reason.slice(0, 60), note ? note.slice(0, 2000) : null, me.name);
-  if (!saved.ok) landing(back(form, id), saved.status === 400 ? saved.detail : `GeekAPI refused it (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) landing(back(form, id), saved.status === 400 ? saved.detail : `Could not save it : ${saved.detail}`);
   landing(back(form, id), `Marked lost: ${saved.value.pipeline?.lostReason ?? reason}.`);
 }
 
@@ -192,7 +192,7 @@ export async function reopenLost(form: FormData) {
   const id = quoteId(form);
   const me = await actor();
   const saved = await reopenQuote(me.accessToken, id, me.name);
-  if (!saved.ok) landing(back(form, id), saved.status === 400 ? saved.detail : `GeekAPI refused it (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) landing(back(form, id), saved.status === 400 ? saved.detail : `Could not save it : ${saved.detail}`);
   landing(back(form, id), "Reopened. Send it again to give the client a working link.");
 }
 
@@ -203,7 +203,7 @@ export async function setFollowUp(form: FormData) {
   const on = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : null;
   const me = await actor();
   const saved = await setQuoteFollowUp(me.accessToken, id, on);
-  if (!saved.ok) landing(back(form, id), saved.status === 400 ? saved.detail : `GeekAPI refused it (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) landing(back(form, id), saved.status === 400 ? saved.detail : `Could not save it : ${saved.detail}`);
   landing(back(form, id), on ? `Follow up on ${on}.` : "No follow-up set.");
 }
 
@@ -215,7 +215,7 @@ export async function logActivity(form: FormData) {
   const body = String(form.get("body") ?? "").trim();
   const me = await actor();
   const saved = await logQuoteActivity(me.accessToken, id, kind, body ? body.slice(0, 2000) : null, me.name);
-  if (!saved.ok) landing(back(form, id), saved.status === 400 ? saved.detail : `GeekAPI refused it (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) landing(back(form, id), saved.status === 400 ? saved.detail : `Could not save it : ${saved.detail}`);
   const next = saved.value.pipeline?.followUpOn;
   const what = kind === "note" ? "Note saved." : kind === "call" ? "Call logged." : "Follow-up logged.";
   landing(back(form, id), kind !== "note" && next ? `${what} Next follow-up ${next}.` : what);
@@ -226,6 +226,6 @@ export async function duplicate(form: FormData) {
   const id = quoteId(form);
   const me = await actor();
   const copy = await duplicateQuote(me.accessToken, id);
-  if (!copy.ok) landing(back(form, id), `GeekAPI refused the copy (${copy.status}): ${copy.detail}`);
+  if (!copy.ok) landing(back(form, id), `Could not save the copy : ${copy.detail}`);
   redirect(`/quotes/${copy.value.id}?notice=${encodeURIComponent("A copy of the quote, as a new draft.")}`);
 }

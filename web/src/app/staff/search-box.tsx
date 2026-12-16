@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Search } from "lucide-react";
 
 interface Hit {
   id: string;
@@ -32,10 +33,7 @@ function whenLabel(value: string | null | undefined, timeZone: string | null): s
   return date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: timeZone ?? undefined });
 }
 
-/**
- * The staff frame's search (Sprint 2.1). "/" focuses it from anywhere but a text field; from two characters it finds customers,
- * contacts, jobs and quotes by name, phone, email or job number. Enter opens the first result.
- */
+/** Accessible combobox search ("/" shortcut, ArrowUp/ArrowDown/Enter/Escape, proper role="option" & aria-activedescendant). */
 export function SearchBox({ timeZone }: { timeZone: string | null }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
@@ -43,6 +41,7 @@ export function SearchBox({ timeZone }: { timeZone: string | null }) {
   const [query, setQuery] = useState("");
   const [found, setResults] = useState<Results | null>(null);
   const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -61,7 +60,6 @@ export function SearchBox({ timeZone }: { timeZone: string | null }) {
     const q = query.trim();
     if (q.length < 2) return;
     const controller = new AbortController();
-    // Typing waits a moment so one search goes out per pause, not one per key.
     const timer = setTimeout(async () => {
       try {
         const response = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: controller.signal, cache: "no-store" });
@@ -72,9 +70,10 @@ export function SearchBox({ timeZone }: { timeZone: string | null }) {
         }
         setError(null);
         setResults((await response.json()) as Results);
+        setActiveIndex(0);
         setOpen(true);
       } catch {
-        // A newer search replaced this one.
+        // Newer search superseded this request.
       }
     }, 200);
     return () => {
@@ -83,72 +82,108 @@ export function SearchBox({ timeZone }: { timeZone: string | null }) {
     };
   }, [query]);
 
-  // Under two characters nothing is searched, and an earlier answer is not shown.
   const results = query.trim().length >= 2 ? found : null;
-  const first = results ? GROUPS.map((g) => (results[g.key][0] ? g.href(results[g.key][0].id) : null)).find(Boolean) : null;
-  const empty = results && GROUPS.every((g) => results[g.key].length === 0);
+  const flatItems = useMemo(() => {
+    if (!results) return [];
+    const list: { optionId: string; href: string }[] = [];
+    for (const g of GROUPS) {
+      for (const hit of results[g.key]) {
+        list.push({ optionId: `${listId}-${g.key}-${hit.id}-${list.length}`, href: g.href(hit.id) });
+      }
+    }
+    return list;
+  }, [results, listId]);
+
+  const empty = results && flatItems.length === 0;
+  const activeOptionId = activeIndex >= 0 && activeIndex < flatItems.length ? flatItems[activeIndex].optionId : undefined;
 
   return (
-    <div className="relative w-full max-w-xl">
+    <div className="relative w-full max-w-md">
       <label htmlFor={`${listId}-input`} className="sr-only">Search customers, jobs and quotes</label>
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-soft)]" aria-hidden />
       <input
         ref={input}
         id={`${listId}-input`}
         type="search"
         value={query}
         autoComplete="off"
-        placeholder="/  Search customers, jobs, quotes…"
+        placeholder="Search customers, jobs, quotes ( / )"
         role="combobox"
         aria-controls={listId}
         aria-autocomplete="list"
         aria-expanded={open && !!results}
-        onChange={(event) => setQuery(event.target.value)}
+        aria-activedescendant={open ? activeOptionId : undefined}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setActiveIndex(-1);
+        }}
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && first) {
+          if (event.key === "ArrowDown" && flatItems.length > 0) {
             event.preventDefault();
-            setOpen(false);
-            router.push(first);
+            setOpen(true);
+            setActiveIndex((prev) => (prev + 1) % flatItems.length);
+          } else if (event.key === "ArrowUp" && flatItems.length > 0) {
+            event.preventDefault();
+            setOpen(true);
+            setActiveIndex((prev) => (prev <= 0 ? flatItems.length - 1 : prev - 1));
+          } else if (event.key === "Enter" && flatItems.length > 0) {
+            event.preventDefault();
+            const chosen = flatItems[activeIndex >= 0 ? activeIndex : 0];
+            if (chosen) {
+              setOpen(false);
+              router.push(chosen.href);
+            }
           } else if (event.key === "Escape") {
             setOpen(false);
             input.current?.blur();
           }
         }}
-        className="h-10 w-full rounded border border-black/15 bg-white px-3 text-sm text-black"
+        className="h-9 w-full rounded-[4px] border border-[var(--line)] bg-[var(--field-bg)] pl-9 pr-3 text-sm text-[var(--ink)] placeholder:text-[var(--ink-soft)]"
       />
       {open && (results || error) ? (
-        <div id={listId} role="listbox" className="absolute left-0 right-0 top-11 z-30 max-h-[70vh] overflow-y-auto rounded border border-black/15 bg-white p-2 text-sm text-black shadow-lg">
-          {error ? <p role="alert" className="px-2 py-1">{error}</p> : null}
-          {empty ? <p className="px-2 py-1">Nothing matches “{query.trim()}”.</p> : null}
-          {results
-            ? GROUPS.filter((g) => results[g.key].length > 0).map((g) => (
-                <div key={g.key} className="py-1">
-                  <p className="px-2 text-xs font-semibold uppercase tracking-wide text-black/60">{g.label}</p>
-                  <ul>
-                    {results[g.key].map((hit) => (
-                      <li key={`${g.key}-${hit.id}-${hit.title}`}>
-                        <Link href={g.href(hit.id)} onClick={() => setOpen(false)} className="block rounded px-2 py-1.5 no-underline hover:bg-black/5">
-                          <span className="block font-semibold text-[#0B162A]">{hit.title}</span>
-                          <span className="block text-xs text-black/70">
-                            {[whenLabel(hit.when, timeZone), hit.detail].filter(Boolean).join(" · ") || " "}
+        <div id={listId} role="listbox" className="absolute left-0 right-0 top-11 z-40 max-h-[70vh] overflow-y-auto rounded-md border border-[var(--line)] bg-[var(--surface)] p-2 text-sm text-[var(--ink)] shadow-xl">
+          {error ? <p role="alert" className="px-2 py-1 text-[var(--accent)]">{error}</p> : null}
+          {empty ? <p className="px-2 py-1 text-[var(--ink-soft)]">Nothing matches &ldquo;{query.trim()}&rdquo;.</p> : null}
+          {results ? (() => {
+            let idx = 0;
+            return GROUPS.filter((g) => results[g.key].length > 0).map((g) => (
+              <div key={g.key} className="py-1">
+                <p className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-[var(--ink-soft)]">{g.label}</p>
+                <ul className="grid gap-0.5">
+                  {results[g.key].map((hit) => {
+                    const currentIdx = idx++;
+                    const optionId = `${listId}-${g.key}-${hit.id}-${currentIdx}`;
+                    const selected = currentIdx === activeIndex;
+                    return (
+                      <li key={optionId} id={optionId} role="option" aria-selected={selected}>
+                        <Link
+                          href={g.href(hit.id)}
+                          onClick={() => setOpen(false)}
+                          className={`block rounded px-2 py-1.5 no-underline ${selected ? "bg-[var(--surface-hover)]" : "hover:bg-[var(--surface-hover)]"}`}
+                        >
+                          <span className="block font-semibold text-[var(--ink)]">{hit.title}</span>
+                          <span className="block text-xs text-[var(--ink-soft)]">
+                            {[whenLabel(hit.when, timeZone), hit.detail].filter(Boolean).join(" · ") || "\u00A0"}
                           </span>
                         </Link>
                       </li>
-                    ))}
-                  </ul>
-                  {g.key === "jobs" || g.key === "quotes" ? (
-                    <Link
-                      href={`/${g.key}?q=${encodeURIComponent(query.trim())}`}
-                      onClick={() => setOpen(false)}
-                      className="block px-2 py-1 text-xs font-semibold text-[#0B162A]"
-                    >
-                      See all {g.label.toLowerCase()}
-                    </Link>
-                  ) : null}
-                </div>
-              ))
-            : null}
+                    );
+                  })}
+                </ul>
+                {g.key === "jobs" || g.key === "quotes" ? (
+                  <Link
+                    href={`/${g.key}?q=${encodeURIComponent(query.trim())}`}
+                    onClick={() => setOpen(false)}
+                    className="block px-2 py-1 text-xs font-semibold text-[var(--accent)] hover:underline"
+                  >
+                    See all {g.label.toLowerCase()}
+                  </Link>
+                ) : null}
+              </div>
+            ));
+          })() : null}
         </div>
       ) : null}
     </div>

@@ -39,7 +39,7 @@ async function Preview({ params, searchParams }: {
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const [page, settings] = await Promise.all([previewQuote(session.accessToken, id, versions), getBusinessSettings(session.accessToken)]);
-  if (!page.ok) return <p role="alert">GeekAPI refused the preview ({page.status}): {page.detail}</p>;
+  if (!page.ok) return <p role="alert">Could not load the preview : {page.detail}</p>;
   const name = settings.ok ? settings.value.name : "Your business";
   const logoUrl = settings.ok ? settings.value.logoUrl : null;
   return (

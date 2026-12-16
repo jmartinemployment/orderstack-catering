@@ -2,14 +2,15 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
+import { Bell, ChevronDown, Plus } from "lucide-react";
 import { chooseFrameLocation, openNotification, readAllNotifications } from "@/app/staff/frame-actions";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
 
 interface FrameNotification {
   id: string;
   title: string;
   detail: string | null;
   jobId: string | null;
-  /** Sprint 6: a proposal notification opens its quote. */
   quoteId?: string | null;
   createdAt: string;
   read: boolean;
@@ -29,64 +30,95 @@ function ago(value: string): string {
   return hours < 24 ? `${hours} h ago` : `${Math.round(hours / 24)} d ago`;
 }
 
-/** New ▾ (Sprint 2.1): a phone order, a quote, or a customer. */
+/** Accessible + New dropdown (only shown to SuperUser, Portal Admin, and Sales). */
 export function NewMenu() {
   return (
-    <details className="relative">
-      <summary className="flex h-10 cursor-pointer list-none items-center rounded bg-[#0B162A] px-3 text-sm font-semibold text-white">+ New ▾</summary>
-      <ul className="absolute right-0 top-11 z-30 w-48 rounded border border-black/15 bg-white p-1 text-sm shadow-lg">
-        <li><Link href="/jobs/new" className="block rounded px-3 py-2 no-underline hover:bg-black/5">Phone order</Link></li>
-        <li><Link href="/quotes/new" className="block rounded px-3 py-2 no-underline hover:bg-black/5">Quote</Link></li>
-        <li><Link href="/accounts?new=1" className="block rounded px-3 py-2 no-underline hover:bg-black/5">Customer</Link></li>
-      </ul>
-    </details>
+    <DropdownMenu
+      triggerLabel="Create new record"
+      triggerClassName="inline-flex h-9 items-center gap-1.5 rounded-[4px] bg-[var(--accent)] px-3 text-sm font-semibold text-white transition-colors hover:bg-[var(--accent-hover)]"
+      panelClassName="w-48"
+      trigger={
+        <>
+          <Plus className="h-4 w-4" aria-hidden />
+          <span>New</span>
+          <ChevronDown className="h-3.5 w-3.5 opacity-80" aria-hidden />
+        </>
+      }
+    >
+      {(close) => (
+        <ul className="grid gap-0.5">
+          <li>
+            <Link role="menuitem" href="/jobs/new" onClick={close} className="block rounded px-3 py-2 text-[var(--ink)] no-underline hover:bg-[var(--surface-hover)]">
+              Phone order
+            </Link>
+          </li>
+          <li>
+            <Link role="menuitem" href="/quotes/new" onClick={close} className="block rounded px-3 py-2 text-[var(--ink)] no-underline hover:bg-[var(--surface-hover)]">
+              Quote
+            </Link>
+          </li>
+          <li>
+            <Link role="menuitem" href="/accounts?new=1" onClick={close} className="block rounded px-3 py-2 text-[var(--ink)] no-underline hover:bg-[var(--surface-hover)]">
+              Customer
+            </Link>
+          </li>
+        </ul>
+      )}
+    </DropdownMenu>
   );
 }
 
-/** The bell (Sprint 2.1): this person's unread count and the newest notifications. Opening one marks it read. */
+/** Accessible notifications dropdown replacing raw <details> + emoji bell. */
 export function NotificationsMenu({ unread, items }: { unread: number; items: FrameNotification[] }) {
   const back = useBack();
   return (
-    <details className="relative">
-      <summary
-        aria-label={unread ? `${unread} unread notifications` : "Notifications"}
-        className="flex h-10 cursor-pointer list-none items-center gap-1 rounded border border-black/15 bg-white px-3 text-sm text-[#0B162A]"
-      >
-        <span aria-hidden>🔔</span>
-        {unread ? <span className="rounded-full bg-[#C83803] px-1.5 text-xs font-bold text-white">{unread}</span> : null}
-      </summary>
-      <div className="absolute right-0 top-11 z-30 w-80 rounded border border-black/15 bg-white p-2 text-sm shadow-lg">
-        {items.length === 0 ? <p className="px-2 py-1">No notifications yet.</p> : null}
-        <ul>
-          {items.map((item) => (
-            <li key={item.id}>
-              <form action={openNotification}>
-                <input type="hidden" name="id" value={item.id} />
-                <input type="hidden" name="jobId" value={item.jobId ?? ""} />
-                <input type="hidden" name="quoteId" value={item.quoteId ?? ""} />
-                <button type="submit" className="block w-full rounded px-2 py-1.5 text-left hover:bg-black/5">
-                  <span className={`block ${item.read ? "text-black/70" : "font-semibold text-[#0B162A]"}`}>
-                    {item.read ? null : <span className="sr-only">Unread: </span>}
-                    {item.title}
-                  </span>
-                  <span className="block text-xs text-black/70">{[item.detail, ago(item.createdAt)].filter(Boolean).join(" · ")}</span>
-                </button>
-              </form>
-            </li>
-          ))}
-        </ul>
-        {unread ? (
-          <form action={readAllNotifications} className="border-t border-black/10 pt-1">
-            <input type="hidden" name="back" value={back} />
-            <button type="submit" className="px-2 py-1 text-xs font-semibold text-[#0B162A]">Mark all read</button>
-          </form>
-        ) : null}
-      </div>
-    </details>
+    <DropdownMenu
+      triggerLabel={unread ? `${unread} unread notifications` : "Notifications"}
+      triggerClassName="inline-flex h-9 items-center gap-1.5 rounded-[4px] border border-[var(--line)] bg-[var(--surface-alt)] px-3 text-sm text-[var(--ink)] transition-colors hover:bg-[var(--surface-hover)]"
+      panelClassName="w-80 max-h-[70vh] overflow-y-auto"
+      trigger={
+        <>
+          <Bell className="h-4 w-4" aria-hidden />
+          {unread ? <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-xs font-bold leading-none text-white">{unread}</span> : null}
+        </>
+      }
+    >
+      {(close) => (
+        <div>
+          {items.length === 0 ? <p className="px-2.5 py-2 text-sm text-[var(--ink-soft)]">No notifications yet.</p> : null}
+          <ul className="grid gap-0.5">
+            {items.map((item) => (
+              <li key={item.id}>
+                <form action={openNotification} onSubmit={close}>
+                  <input type="hidden" name="id" value={item.id} />
+                  <input type="hidden" name="jobId" value={item.jobId ?? ""} />
+                  <input type="hidden" name="quoteId" value={item.quoteId ?? ""} />
+                  <button type="submit" role="menuitem" className="block w-full rounded px-2.5 py-2 text-left hover:bg-[var(--surface-hover)]">
+                    <span className={`block ${item.read ? "text-[var(--ink-soft)]" : "font-semibold text-[var(--ink)]"}`}>
+                      {item.read ? null : <span className="sr-only">Unread: </span>}
+                      {item.title}
+                    </span>
+                    <span className="block text-xs text-[var(--ink-soft)]">{[item.detail, ago(item.createdAt)].filter(Boolean).join(" · ")}</span>
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+          {unread ? (
+            <form action={readAllNotifications} onSubmit={close} className="mt-1 border-t border-[var(--line)] pt-1.5">
+              <input type="hidden" name="back" value={back} />
+              <button type="submit" className="px-2.5 py-1 text-xs font-semibold text-[var(--accent)] hover:underline">
+                Mark all read
+              </button>
+            </form>
+          ) : null}
+        </div>
+      )}
+    </DropdownMenu>
   );
 }
 
-/** Shown only when the business has more than one location; it sets the location and its time zone for every staff page. */
+/** Auto-submitting location switcher when a portal has more than one kitchen/location. */
 export function LocationSwitcher({ locations, current }: { locations: { id: string; name: string }[]; current: string | null }) {
   const back = useBack();
   return (
@@ -98,7 +130,7 @@ export function LocationSwitcher({ locations, current }: { locations: { id: stri
         name="location"
         defaultValue={current ?? ""}
         onChange={(event) => event.currentTarget.form?.requestSubmit()}
-        className="h-10 rounded border border-black/15 bg-white px-2 text-sm"
+        className="h-9 rounded-[4px] border border-[var(--line)] bg-[var(--field-bg)] px-2.5 text-sm text-[var(--ink)]"
       >
         {current ? null : <option value="">Location</option>}
         {locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}

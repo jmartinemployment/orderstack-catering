@@ -274,8 +274,8 @@ export async function CalendarBoard({ searchParams }: { searchParams: Promise<Ca
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const locations = await listLocations(session.accessToken);
-  if (!locations.ok) return <p role="alert">GeekAPI refused the locations ({locations.status}): {locations.detail}</p>;
-  if (locations.value.length === 0) return <p role="alert">GeekAPI returned no catering location.</p>;
+  if (!locations.ok) return <p role="alert">Could not load the locations : {locations.detail}</p>;
+  if (locations.value.length === 0) return <p role="alert">No catering location is configured for this portal.</p>;
   const location = chooseLocation(locations.value, await preferredLocationId(one(params.location) ?? null));
   if (!location) return <LocationChoice path="/calendar" locations={locations.value} />;
   if (!location.timeZone) return <TimeZoneNotice names={[location.name]} />;
@@ -301,7 +301,7 @@ export async function CalendarBoard({ searchParams }: { searchParams: Promise<Ca
 
   const { from, to } = rangeOf(view, date);
   const calendar = await getCalendar(session.accessToken, location.id, from, to);
-  if (!calendar.ok) return <p role="alert">GeekAPI refused the calendar ({calendar.status}): {calendar.detail}</p>;
+  if (!calendar.ok) return <p role="alert">Could not load the calendar : {calendar.detail}</p>;
 
   const jobs = calendar.value.jobs.filter(
     (job) =>

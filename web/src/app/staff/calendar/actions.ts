@@ -17,7 +17,7 @@ async function blockedDays(locationId: string, path: string, change: (days: Bloc
   const session = await readSession(await cookies());
   if (!session) back(path, "The staff session is missing. Sign in again.");
   const locations = await listLocations(session.accessToken);
-  if (!locations.ok) back(path, `GeekAPI refused the locations (${locations.status}): ${locations.detail}`);
+  if (!locations.ok) back(path, `Could not save the locations : ${locations.detail}`);
   const location = locations.value.find((l) => l.id === locationId);
   if (!location) back(path, "That location does not exist.");
   const settings: OrderingSettings = location.ordering ?? { slotMinutes: 30, leadHours: 24 };
@@ -26,7 +26,7 @@ async function blockedDays(locationId: string, path: string, change: (days: Bloc
     blockedDays: change(settings.blockedDays ?? []).sort((a, b) => a.date.localeCompare(b.date)),
   });
   if (!saved.ok && saved.status === 409) back(path, "Someone changed this location's ordering first. Try again.");
-  if (!saved.ok) back(path, saved.status === 400 ? saved.detail : `GeekAPI refused the blocked day (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) back(path, saved.status === 400 ? saved.detail : `Could not save the blocked day : ${saved.detail}`);
   back(path, done);
 }
 

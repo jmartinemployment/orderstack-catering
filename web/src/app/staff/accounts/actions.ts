@@ -17,7 +17,7 @@ function notice(path: string, message: string): never {
 }
 
 function refused(path: string, what: string, status: number, detail: string): never {
-  notice(path, status === 412 ? CONNECT_FIRST : `GeekAPI refused ${what} (${status}): ${detail}`);
+  notice(path, status === 412 ? CONNECT_FIRST : `Could not process ${what} (${status}): ${detail}`);
 }
 
 function text(form: FormData, name: string): string | null {
@@ -135,7 +135,7 @@ export async function reorderAction(form: FormData) {
   if (!deliverByAt) notice(path, "Choose the new deliver-by.");
   const token = await accessToken(path);
   const saved = await reorderJob(token, jobId, deliverByAt, text(form, "overrideReason"));
-  if (!saved.ok) notice(path, saved.status === 400 ? saved.detail : `GeekAPI refused the reorder (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(path, saved.status === 400 ? saved.detail : `Could not save the reorder : ${saved.detail}`);
   redirect(`/jobs/${saved.value.id}?notice=${encodeURIComponent("Reordered as a new job at revision 1. The earlier job is unchanged.")}`);
 }
 
@@ -158,7 +158,7 @@ export async function standingOrderAction(form: FormData) {
     endsOn: text(form, "endsOn"),
     active: form.get("active") === "on",
   });
-  if (!saved.ok) notice(path, saved.status === 400 ? saved.detail : `GeekAPI refused the standing order (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) notice(path, saved.status === 400 ? saved.detail : `Could not save the standing order : ${saved.detail}`);
   notice(path, saved.value.nextOn
     ? `${saved.value.name}: the next job, for ${saved.value.nextOn}, is made ${saved.value.generateDaysAhead} days ahead.`
     : `${saved.value.name} is paused; nothing is scheduled.`);

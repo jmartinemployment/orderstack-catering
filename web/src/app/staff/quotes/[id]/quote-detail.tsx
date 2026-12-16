@@ -49,7 +49,7 @@ function Papers({ papers }: { papers: CateringResult<CateringDocumentInfo[]> }) 
             ))}
           </ul>
         )
-      ) : <p role="alert">GeekAPI refused the papers ({papers.status}): {papers.detail}</p>}
+      ) : <p role="alert">Could not load the papers : {papers.detail}</p>}
     </section>
   );
 }
@@ -175,7 +175,7 @@ export async function QuoteDetail({ params, searchParams }: { params: Promise<{ 
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const quote = await getQuote(session.accessToken, id);
-  if (!quote.ok) return <p role="alert">GeekAPI refused the quote ({quote.status}): {quote.detail}</p>;
+  if (!quote.ok) return <p role="alert">Could not load the quote : {quote.detail}</p>;
   const row = quote.value;
   const [menuLists, placeLocations, papers, lists, tasks, people, jobs] = await Promise.all([
     getMenuLists(session.accessToken),
@@ -186,7 +186,7 @@ export async function QuoteDetail({ params, searchParams }: { params: Promise<{ 
     listPeople(session.accessToken),
     listJobs(session.accessToken),
   ]);
-  if (!placeLocations.ok) return <p role="alert">GeekAPI refused the location list ({placeLocations.status}): {placeLocations.detail}</p>;
+  if (!placeLocations.ok) return <p role="alert">Could not load the location list : {placeLocations.detail}</p>;
   const placeZones = locationZones(placeLocations.value);
   const zone = placeZones.zoneOf(row.locationId);
   if (!zone) return <TimeZoneNotice names={placeZones.missing} />;
@@ -359,7 +359,7 @@ async function DraftEditor({
   onDay: (iso: string | null) => string;
 }) {
   const items = await listItems(accessToken, quote.locationId);
-  if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
+  if (!items.ok) return <p role="alert">Could not load the menu : {items.detail}</p>;
   const style = useRequest?.serviceStyle && useRequest.serviceStyle !== "not_sure" ? useRequest.serviceStyle : quote.current.serviceStyle;
   const guests = useRequest?.approximateGuests ?? quote.current.guestCount ?? quote.request?.approximateGuests ?? undefined;
   const missingTimes = useRequest?.eventDate && !quote.current.deliverByAt;

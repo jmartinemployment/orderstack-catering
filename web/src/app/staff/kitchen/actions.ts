@@ -28,7 +28,7 @@ export async function startProduction(form: FormData) {
   const accessToken = await token(date);
   const moved = await moveJob(accessToken, id, Number(version), "in_production");
   if (!moved.ok && moved.status === 409) back(date, "That job changed. Reload the kitchen.");
-  if (!moved.ok) back(date, `GeekAPI refused the move (${moved.status}): ${moved.detail}`);
+  if (!moved.ok) back(date, `Could not save the move : ${moved.detail}`);
   back(date, "The job is in production. The revision did not change.");
 }
 
@@ -40,7 +40,7 @@ export async function releaseToDriver(form: FormData) {
   const accessToken = await token(date);
   const moved = await moveJob(accessToken, id, Number(version), "out_for_delivery");
   if (!moved.ok && moved.status === 409) back(date, "That job changed. Reload the kitchen.");
-  if (!moved.ok) back(date, `GeekAPI refused the move (${moved.status}): ${moved.detail}`);
+  if (!moved.ok) back(date, `Could not save the move : ${moved.detail}`);
   back(date, "The job is out for delivery. The revision did not change.");
 }
 
@@ -50,7 +50,7 @@ export async function printLabels(form: FormData) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) back(date, "The job is missing. Reload the kitchen.");
   const accessToken = await token(date);
   const issued = await issueLabels(accessToken, id);
-  if (!issued.ok) back(date, `GeekAPI refused the labels (${issued.status}): ${issued.detail}`);
+  if (!issued.ok) back(date, `Could not save the labels : ${issued.detail}`);
   redirect(`/api/catering/documents/${issued.value.id}`);
 }
 
@@ -65,6 +65,6 @@ export async function togglePrep(form: FormData) {
   const session = await readSession(await cookies());
   if (!session) redirect(notice("The staff session is missing. Sign in again."));
   const saved = await checkPrep(session.accessToken, id, key, form.get("done") === "1");
-  if (!saved.ok) redirect(notice(saved.status === 400 ? saved.detail : `GeekAPI refused the check (${saved.status}): ${saved.detail}`));
+  if (!saved.ok) redirect(notice(saved.status === 400 ? saved.detail : `Could not save the check : ${saved.detail}`));
   redirect(path);
 }

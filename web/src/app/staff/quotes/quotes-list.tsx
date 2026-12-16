@@ -90,8 +90,8 @@ export async function QuotesList({ searchParams }: { searchParams: Promise<Param
     listQuotes(session.accessToken),
     getQuoteLists(session.accessToken),
   ]);
-  if (!locations.ok) return <p role="alert">GeekAPI refused the location list ({locations.status}): {locations.detail}</p>;
-  if (!quotes.ok) return <p role="alert">GeekAPI refused the quotes ({quotes.status}): {quotes.detail}</p>;
+  if (!locations.ok) return <p role="alert">Could not load the location list : {locations.detail}</p>;
+  if (!quotes.ok) return <p role="alert">Could not load the quotes : {quotes.detail}</p>;
   const zones = locationZones(locations.value);
   if (zones.missing.length > 0 || !zones.first) return <TimeZoneNotice names={zones.missing} />;
   const zoneOf = (locationId: string) => zones.zoneOf(locationId) ?? zones.first!;

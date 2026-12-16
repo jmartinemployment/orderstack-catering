@@ -84,7 +84,7 @@ export async function ReportBoard({ searchParams }: { searchParams: Promise<Repo
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const locations = await listLocations(session.accessToken);
-  if (!locations.ok) return <p role="alert">GeekAPI refused the locations ({locations.status}): {locations.detail}</p>;
+  if (!locations.ok) return <p role="alert">Could not load the locations : {locations.detail}</p>;
   const zones = locationZones(locations.value);
   if (!zones.first) return <TimeZoneNotice names={zones.missing} />;
   const tab: ReportTab = REPORT_TABS.find(([value]) => value === one(params.tab))?.[0] ?? "sales";
@@ -130,7 +130,7 @@ export async function ReportBoard({ searchParams }: { searchParams: Promise<Repo
       </form>
       <p className="text-sm">{dayLabel(range.from)} to {dayLabel(range.to)}{location ? ` · ${location.name}` : " · every location"}</p>
 
-      {!report.ok ? <p role="alert">GeekAPI refused the report ({report.status}): {report.detail}</p> : (
+      {!report.ok ? <p role="alert">Could not load the report : {report.detail}</p> : (
         <>
           <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {report.value.headlines.slice(0, 4).map((figure) => (

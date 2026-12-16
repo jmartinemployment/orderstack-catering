@@ -38,7 +38,7 @@ export async function addTaskAction(form: FormData) {
     ownerId: owner && owner !== session.user.sub ? owner.slice(0, 200) : null,
     name: session.user.name ?? session.user.email ?? null,
   });
-  if (!added.ok) land(form, added.status === 400 ? added.detail : `GeekAPI refused the task (${added.status}): ${added.detail}`);
+  if (!added.ok) land(form, added.status === 400 ? added.detail : `Could not save the task : ${added.detail}`);
   land(form, `Task added for ${added.value.ownerName}, due ${added.value.dueOn}.`);
 }
 
@@ -50,6 +50,6 @@ export async function taskDoneAction(form: FormData) {
   const session = await readSession(await cookies());
   if (!session) land(form, "The staff session is missing. Sign in again.");
   const saved = await setTaskDone(session.accessToken, id, done);
-  if (!saved.ok) land(form, `GeekAPI refused the task (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) land(form, `Could not save the task : ${saved.detail}`);
   land(form, done ? `Done: ${saved.value.title}.` : `Open again: ${saved.value.title}.`);
 }

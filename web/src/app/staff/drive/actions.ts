@@ -23,7 +23,7 @@ export async function voidDelivery(form: FormData) {
   const session = await readSession(await cookies());
   if (!session) back(date, "The staff session is missing. Sign in again.");
   const saved = await voidProof(session.accessToken, id, reason);
-  if (!saved.ok) back(date, `GeekAPI refused the void (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) back(date, `Could not save the void : ${saved.detail}`);
   back(date, "The proof is voided. The row is still stored.");
 }
 
@@ -37,7 +37,7 @@ export async function assignDriverAction(form: FormData) {
   const session = await readSession(await cookies());
   if (!session) back(date, "The staff session is missing. Sign in again.");
   const saved = await assignDriver(session.accessToken, id, driverId, vehicle);
-  if (!saved.ok) back(date, saved.status === 400 ? saved.detail : `GeekAPI refused the driver (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) back(date, saved.status === 400 ? saved.detail : `Could not save the driver : ${saved.detail}`);
   back(date, saved.value.driverName ? `${saved.value.driverName} drives this stop${saved.value.vehicle ? ` in ${saved.value.vehicle}` : ""}.` : "The stop has no driver.");
 }
 
@@ -53,6 +53,6 @@ export async function moveStopAction(form: FormData) {
   const session = await readSession(await cookies());
   if (!session) back(date, "The staff session is missing. Sign in again.");
   const saved = await orderStops(session.accessToken, ids);
-  if (!saved.ok) back(date, `GeekAPI refused the order (${saved.status}): ${saved.detail}`);
+  if (!saved.ok) back(date, `Could not save the order : ${saved.detail}`);
   redirect(`/drive?date=${encodeURIComponent(date)}`);
 }

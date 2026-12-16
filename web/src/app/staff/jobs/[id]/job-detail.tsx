@@ -77,7 +77,7 @@ export async function JobDetail({
   const session = await readSession(await cookies());
   if (!session) return <p>No staff session on this request.</p>;
   const job = await getJob(session.accessToken, id);
-  if (!job.ok) return <p role="alert">GeekAPI refused the job ({job.status}): {job.detail}</p>;
+  if (!job.ok) return <p role="alert">Could not load the job : {job.detail}</p>;
   const row = job.value;
   const [money, documents, books, places, tasks, people] = await Promise.all([
     jobMoney(session.accessToken, id),
@@ -87,7 +87,7 @@ export async function JobDetail({
     listTasks(session.accessToken, "job", id),
     listPeople(session.accessToken),
   ]);
-  if (!places.ok) return <p role="alert">GeekAPI refused the location list ({places.status}): {places.detail}</p>;
+  if (!places.ok) return <p role="alert">Could not load the location list : {places.detail}</p>;
   const placeZones = locationZones(places.value);
   const zone = placeZones.zoneOf(row.locationId);
   if (!zone) return <TimeZoneNotice names={placeZones.missing} />;
@@ -207,7 +207,7 @@ export async function JobDetail({
                   ))}
                 </ul>
               )
-            ) : <p role="alert">GeekAPI refused the documents ({documents.status}): {documents.detail}</p>
+            ) : <p role="alert">Could not load the documents : {documents.detail}</p>
           ) : null}
           {tab === "history" ? <HistoryTab id={row.id} zone={zone} accessToken={session.accessToken} /> : null}
         </div>
@@ -343,7 +343,7 @@ async function Overview({ job, zone, closed, customer, accessToken }: {
 async function MenuTab({ job, zone, closed, accessToken }: { job: CateringJob; zone: string; closed: boolean; accessToken: string }) {
   if (closed) return <MenuLines lines={menuRows(job.lines)} />;
   const [items, zones] = await Promise.all([listItems(accessToken, job.locationId), listZones(accessToken, job.locationId)]);
-  if (!items.ok) return <p role="alert">GeekAPI refused the menu ({items.status}): {items.detail}</p>;
+  if (!items.ok) return <p role="alert">Could not load the menu : {items.detail}</p>;
   const names: Record<string, string> = Object.fromEntries([...items.value.map((i) => [i.id, i.name]), ...job.lines.map((l) => [l.cateringItemId, l.name])]);
   return (
     <SaveBar
@@ -386,7 +386,7 @@ async function MoneyPanel({ job, money, books, zone, accessToken }: {
   zone: string;
   accessToken: string;
 }) {
-  if (!money.ok) return <p role="alert">GeekAPI refused the balance ({money.status}): {money.detail}</p>;
+  if (!money.ok) return <p role="alert">Could not load the balance : {money.detail}</p>;
   const [schedule, payments] = await Promise.all([
     job.bookingId ? getSchedule(accessToken, job.bookingId) : Promise.resolve(null),
     getPaymentsStatus(accessToken),
@@ -397,7 +397,7 @@ async function MoneyPanel({ job, money, books, zone, accessToken }: {
 
 async function WholeBookingMoney({ job, accessToken }: { job: CateringJob; accessToken: string }) {
   const money = await getBookingMoney(accessToken, job.bookingId!);
-  if (!money.ok) return <p role="alert">GeekAPI refused the booking&apos;s money ({money.status}): {money.detail}</p>;
+  if (!money.ok) return <p role="alert">Could not load the booking&apos;s money : {money.detail}</p>;
   return <BookingMoney job={job} money={money.value} />;
 }
 
@@ -409,7 +409,7 @@ async function WholeBookingPapers({ job, accessToken }: { job: CateringJob; acce
       {papers.map(({ part, documents }) => (
         <section key={part.id} className="grid gap-1">
           <p className="text-sm font-bold">{partLabel(part.partName)} · revision {part.revision}</p>
-          {!documents.ok ? <p role="alert" className="text-sm">GeekAPI refused the papers ({documents.status}).</p>
+          {!documents.ok ? <p role="alert" className="text-sm">Could not load the papers .</p>
             : documents.value.length === 0 ? <p className="text-sm">No papers yet.</p>
             : (
               <ul className="border-t border-black/10 text-sm">
@@ -429,6 +429,6 @@ async function WholeBookingPapers({ job, accessToken }: { job: CateringJob; acce
 
 async function HistoryTab({ id, zone, accessToken }: { id: string; zone: string; accessToken: string }) {
   const history = await getJobHistory(accessToken, id);
-  if (!history.ok) return <p role="alert">GeekAPI refused the history ({history.status}): {history.detail}</p>;
+  if (!history.ok) return <p role="alert">Could not load the history : {history.detail}</p>;
   return <HistoryList entries={history.value} timeZone={zone} />;
 }
