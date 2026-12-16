@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { GuestShell } from "@/app/guest-shell";
+import { PortalShell } from "@/components/portal/portal-shell";
 import { guestOrder, publicBusiness } from "@/lib/catering-public";
 import { choiceText } from "@/lib/choices";
 import { formatDay, formatTime, localDay } from "@/lib/local-time";
@@ -11,7 +11,7 @@ const money = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 /** The guest's own page for an order (Sprint 5.6): what happens next, the summary, add to calendar, and "Order again". */
 export default function ConfirmedPage({ params }: { params: Promise<{ token: string }> }) {
   return (
-    <Suspense fallback={<GuestShell brand={null}><p>Loading your order…</p></GuestShell>}>
+    <Suspense fallback={<PortalShell brand={null}><p>Loading your order…</p></PortalShell>}>
       <Confirmed params={params} />
     </Suspense>
   );
@@ -22,12 +22,12 @@ async function Confirmed({ params }: { params: Promise<{ token: string }> }) {
   const [business, order] = await Promise.all([publicBusiness(), guestOrder(token)]);
   if (!business.ok || (!order.ok && order.status === 404)) notFound();
   const brand = business.value.brand;
-  if (!order.ok) return <GuestShell brand={brand}><p role="alert">Your order could not be shown right now. Please try again in a moment.</p></GuestShell>;
+  if (!order.ok) return <PortalShell brand={brand}><p role="alert">Your order could not be shown right now. Please try again in a moment.</p></PortalShell>;
   const o = order.value;
   const zone = o.timeZone ?? "UTC";
   const tone = o.status === "cancelled" ? "text-[var(--guest-bad)]" : o.status === "confirmed" ? "text-[var(--guest-ok)]" : "text-[var(--guest-warn)]";
   return (
-    <GuestShell brand={brand}>
+    <PortalShell brand={brand}>
       <article className="grid gap-5">
         <header className="grid gap-1">
           <p className="text-sm text-[var(--guest-muted)]">Order {o.number}</p>
@@ -60,6 +60,6 @@ async function Confirmed({ params }: { params: Promise<{ token: string }> }) {
           </Link>
         </div>
       </article>
-    </GuestShell>
+    </PortalShell>
   );
 }

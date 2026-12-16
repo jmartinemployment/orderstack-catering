@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { GuestShell } from "@/app/guest-shell";
+import { PortalShell } from "@/components/portal/portal-shell";
 import { ProposalView } from "@/app/p/[token]/proposal-view";
 import { openProposal, publicBusiness } from "@/lib/catering-public";
 
@@ -18,19 +18,19 @@ async function Proposal({ params }: { params: Promise<{ token: string }> }) {
   const brand = business.ok ? business.value.brand : null;
   const name = brand?.displayName ?? "us";
   return (
-    <GuestShell brand={brand}>
+    <PortalShell brand={brand}>
       {proposal.ok ? (
         <ProposalView token={token} page={proposal.value} business={name} cardPayments={business.ok && business.value.cardPayments === true} />
       ) : (
         <p role="alert">This proposal could not be opened right now. Please try again in a moment.</p>
       )}
-    </GuestShell>
+    </PortalShell>
   );
 }
 
 export default function ProposalPage({ params }: { params: Promise<{ token: string }> }) {
   return (
-    <Suspense fallback={<GuestShell brand={null}><p>Loading the proposal…</p></GuestShell>}>
+    <Suspense fallback={<PortalShell brand={null}><p>Loading the proposal…</p></PortalShell>}>
       <Proposal params={params} />
     </Suspense>
   );

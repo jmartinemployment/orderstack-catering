@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { GuestLocationChoice } from "@/app/guest-location";
-import { GuestShell } from "@/app/guest-shell";
+import { PortalShell } from "@/components/portal/portal-shell";
 import { cookies } from "next/headers";
 import { Storefront, type StorefrontClient, type StorefrontStart } from "@/app/order/storefront";
 import { myClientLogin } from "@/lib/catering-clients";
@@ -19,12 +19,12 @@ function weekAfter(date: string): string {
 /** A signed-in person who is no caterer's client yet: the caterer's own link is the way in. */
 function NoCaterer() {
   return (
-    <GuestShell brand={null} nav={false} account>
+    <PortalShell brand={null} nav={false} account>
       <section className="grid max-w-xl gap-3">
         <h1 className="text-2xl font-semibold">Which caterer?</h1>
         <p>You&apos;re signed in, but not as a client of a caterer yet. Open the link your caterer gave you, or the invitation they emailed, to join them.</p>
       </section>
-    </GuestShell>
+    </PortalShell>
   );
 }
 
@@ -42,14 +42,14 @@ export async function OrderForm({ searchParams }: { searchParams: Promise<{ loca
     notFound();
   }
   if (!business.ok) {
-    return <GuestShell brand={null} account={session !== null}><p role="alert">Ordering is not available right now. Please try again in a moment, or call us.</p></GuestShell>;
+    return <PortalShell brand={null} account={session !== null}><p role="alert">Ordering is not available right now. Please try again in a moment, or call us.</p></PortalShell>;
   }
   const brand = business.value.brand;
   if (business.value.orderingOpen === false) {
     return (
-      <GuestShell brand={brand} account={session !== null}>
+      <PortalShell brand={brand} account={session !== null}>
         <p role="status">Online ordering isn&apos;t open yet. Call us or <Link href="/quote" className="underline">request a quote</Link>.</p>
-      </GuestShell>
+      </PortalShell>
     );
   }
 
@@ -57,19 +57,19 @@ export async function OrderForm({ searchParams }: { searchParams: Promise<{ loca
   const previous = again?.ok ? again.value : null;
   const chosen = previous?.locationId ?? (typeof params.location === "string" ? params.location : null);
   const locationId = guestLocation(business.value, chosen);
-  if (!locationId) return <GuestShell brand={brand} account={session !== null}><GuestLocationChoice path="/order" business={business.value} /></GuestShell>;
+  if (!locationId) return <PortalShell brand={brand} account={session !== null}><GuestLocationChoice path="/order" business={business.value} /></PortalShell>;
   const location = business.value.locations.find((place) => place.id === locationId)!;
   if (!location.timeZone) {
-    return <GuestShell brand={brand} account={session !== null}><p role="status">Online ordering isn&apos;t open yet. Call us or <Link href="/quote" className="underline">request a quote</Link>.</p></GuestShell>;
+    return <PortalShell brand={brand} account={session !== null}><p role="status">Online ordering isn&apos;t open yet. Call us or <Link href="/quote" className="underline">request a quote</Link>.</p></PortalShell>;
   }
   // Sprint 5.8: a special menu's own link shows only that menu, only on its dates.
   const slug = typeof params.menu === "string" && /^[a-z0-9-]{2,42}$/i.test(params.menu) ? params.menu.toLowerCase() : null;
   const [menu, zones, specials] = await Promise.all([publicMenu(locationId, slug), publicZones(locationId), publicSpecialMenus(locationId)]);
   if (slug && !menu.ok && menu.status === 404) {
-    return <GuestShell brand={brand} account={session !== null}><p role="status">That menu isn&apos;t offered any more. <Link href="/order" className="underline">See the menu</Link>.</p></GuestShell>;
+    return <PortalShell brand={brand} account={session !== null}><p role="status">That menu isn&apos;t offered any more. <Link href="/order" className="underline">See the menu</Link>.</p></PortalShell>;
   }
   const special = slug && specials.ok ? specials.value.find((m) => m.slug === slug) ?? null : null;
-  if (!menu.ok) return <GuestShell brand={brand} account={session !== null}><p role="alert">The menu is not available right now. Please try again in a moment, or call us.</p></GuestShell>;
+  if (!menu.ok) return <PortalShell brand={brand} account={session !== null}><p role="alert">The menu is not available right now. Please try again in a moment, or call us.</p></PortalShell>;
 
   let start: StorefrontStart | null = null;
   if (previous) {
@@ -98,7 +98,7 @@ export async function OrderForm({ searchParams }: { searchParams: Promise<{ loca
     : null;
 
   return (
-    <GuestShell brand={brand} account={session !== null}>
+    <PortalShell brand={brand} account={session !== null}>
       <Storefront
         client={client}
         locationId={locationId}
@@ -129,6 +129,6 @@ export async function OrderForm({ searchParams }: { searchParams: Promise<{ loca
         zones={zones.ok ? zones.value.map(({ id, name, minimumSubtotalCents, feeCents, postalCodes }) => ({ id, name, minimumSubtotalCents, feeCents, postalCodes: postalCodes ?? [] })) : []}
         start={start}
       />
-    </GuestShell>
+    </PortalShell>
   );
 }

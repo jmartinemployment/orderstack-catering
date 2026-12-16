@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { GuestShell } from "@/app/guest-shell";
+import { PortalShell } from "@/components/portal/portal-shell";
 import { QuoteForm } from "@/app/quote/quote-form";
 
 /** /quote (blueprint 1.5): a short request, framed by the signed-in person's caterer's own brand. */
@@ -9,7 +9,7 @@ export default function QuotePage({
   searchParams: Promise<{ location?: string | string[] }>;
 }) {
   return (
-    <Suspense fallback={<GuestShell brand={null} nav={false}><p>Loading…</p></GuestShell>}>
+    <Suspense fallback={<PortalShell brand={null} nav={false}><p>Loading…</p></PortalShell>}>
       <QuoteForm searchParams={searchParams} />
     </Suspense>
   );

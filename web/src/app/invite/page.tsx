@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { GuestShell } from "@/app/guest-shell";
+import { PortalShell } from "@/components/portal/portal-shell";
 import { acceptInviteAction, continueAsClientAction } from "@/app/invite/actions";
 import { inviteStatus } from "@/lib/catering-clients";
 import { readSession } from "@/lib/session";
@@ -15,7 +15,7 @@ const primary =
 /** Opaque client invitation acceptance (/invite?code=...): zero tenant slugs in the URL. */
 export default function InvitePage({ searchParams }: { searchParams: Search }) {
   return (
-    <Suspense fallback={<GuestShell brand={null} nav={false}><p>Loading invitation...</p></GuestShell>}>
+    <Suspense fallback={<PortalShell brand={null} nav={false}><p>Loading invitation...</p></PortalShell>}>
       <InviteView searchParams={searchParams} />
     </Suspense>
   );
@@ -34,9 +34,9 @@ async function InviteView({ searchParams }: { searchParams: Search }) {
   if (!status.ok && status.status === 404) notFound();
   if (!status.ok) {
     return (
-      <GuestShell brand={null} nav={false} account>
+      <PortalShell brand={null} nav={false} account>
         <p role="alert">This invitation could not be loaded right now. Try again in a moment.</p>
-      </GuestShell>
+      </PortalShell>
     );
   }
 
@@ -44,7 +44,7 @@ async function InviteView({ searchParams }: { searchParams: Search }) {
   const name = brand.displayName;
   if (login?.status === "active") {
     return (
-      <GuestShell brand={brand} nav account>
+      <PortalShell brand={brand} nav account>
         <section className="grid max-w-xl gap-4">
           <h1 className="text-2xl font-semibold">You are already a client of {name}</h1>
           <p>{login.customerName ? `You order as ${login.customerName}.` : "Your portal account is ready."}</p>
@@ -53,13 +53,13 @@ async function InviteView({ searchParams }: { searchParams: Search }) {
             <button type="submit" className={primary}>Open portal</button>
           </form>
         </section>
-      </GuestShell>
+      </PortalShell>
     );
   }
 
   const user = session.user;
   return (
-    <GuestShell brand={brand} nav={false} account>
+    <PortalShell brand={brand} nav={false} account>
       <section className="grid max-w-xl gap-4">
         {notice ? <p role="alert" className="font-semibold text-[var(--guest-bad)]">{notice}</p> : null}
         <h1 className="text-2xl font-semibold">Accept {name}&apos;s portal invitation</h1>
@@ -81,6 +81,6 @@ async function InviteView({ searchParams }: { searchParams: Search }) {
           <button type="submit" className={primary}>Accept invitation</button>
         </form>
       </section>
-    </GuestShell>
+    </PortalShell>
   );
 }

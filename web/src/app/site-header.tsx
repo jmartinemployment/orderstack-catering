@@ -6,9 +6,9 @@ import { Suspense } from "react";
 import { usePathname } from "next/navigation";
 
 const links = [
-  { href: "/order", label: "Order now" },
-  { href: "/quote", label: "Request a quote" },
-  { href: "/dashboard", label: "Dashboard" },
+  { href: "/api/auth/demo?view=admin", label: "Launch Demonstration", external: true },
+  { href: "/api/auth/login", label: "Portal Sign In", external: true },
+  { href: "/dashboard", label: "Dashboard", external: false },
 ];
 
 function selected(pathname: string | null, href: string): boolean {
@@ -24,11 +24,17 @@ function linkClass(isCurrent: boolean): string {
 function Links({ pathname }: { pathname: string | null }) {
   return (
     <>
-      {links.map((link) => (
-        <Link key={link.href} href={link.href} className={linkClass(selected(pathname, link.href))}>
-          {link.label}
-        </Link>
-      ))}
+      {links.map((link) =>
+        link.external ? (
+          <a key={link.href} href={link.href} className={linkClass(false)}>
+            {link.label}
+          </a>
+        ) : (
+          <Link key={link.href} href={link.href} className={linkClass(selected(pathname, link.href))}>
+            {link.label}
+          </Link>
+        ),
+      )}
     </>
   );
 }

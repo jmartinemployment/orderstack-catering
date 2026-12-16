@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { GuestLocationChoice } from "@/app/guest-location";
-import { GuestShell } from "@/app/guest-shell";
+import { PortalShell } from "@/components/portal/portal-shell";
 import { QuoteRequestForm } from "@/app/quote/quote-request-form";
 import { guestLocation, publicBusiness } from "@/lib/catering-public";
 import { todayIn } from "@/lib/local-time";
@@ -15,28 +15,28 @@ export async function QuoteForm({ searchParams }: { searchParams: Promise<{ loca
   if (!business.ok && business.status === 404) {
     if (!session) notFound();
     return (
-      <GuestShell brand={null} nav={false} account>
+      <PortalShell brand={null} nav={false} account>
         <section className="grid max-w-xl gap-3">
           <h1 className="text-2xl font-semibold">Which caterer?</h1>
           <p>You&apos;re signed in, but not as a client of a caterer yet. Open the link your caterer gave you, or the invitation they emailed, to join them.</p>
         </section>
-      </GuestShell>
+      </PortalShell>
     );
   }
   if (!business.ok) {
-    return <GuestShell brand={null} account={session !== null}><p role="alert">Quote requests are not available right now. Please try again in a moment, or call us.</p></GuestShell>;
+    return <PortalShell brand={null} account={session !== null}><p role="alert">Quote requests are not available right now. Please try again in a moment, or call us.</p></PortalShell>;
   }
   const brand = business.value.brand;
   const locationId = guestLocation(business.value, typeof params.location === "string" ? params.location : null);
-  if (!locationId) return <GuestShell brand={brand} account={session !== null}><GuestLocationChoice path="/quote" business={business.value} /></GuestShell>;
+  if (!locationId) return <PortalShell brand={brand} account={session !== null}><GuestLocationChoice path="/quote" business={business.value} /></PortalShell>;
   const zone = business.value.locations.find((place) => place.id === locationId)?.timeZone ?? null;
   return (
-    <GuestShell brand={brand} account={session !== null}>
+    <PortalShell brand={brand} account={session !== null}>
       <section className="grid gap-4">
         <h1 className="text-2xl font-semibold">Request a quote</h1>
         <p>Tell us about your event. It takes under a minute.</p>
         <QuoteRequestForm locationId={locationId} today={zone ? todayIn(zone) : new Date().toISOString().slice(0, 10)} />
       </section>
-    </GuestShell>
+    </PortalShell>
   );
 }
