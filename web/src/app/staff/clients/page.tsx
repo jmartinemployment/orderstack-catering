@@ -3,11 +3,8 @@ import { cookies } from "next/headers";
 import { approveAction, declineAction, removeAction, withdrawAction } from "@/app/staff/clients/actions";
 import { InviteForm } from "@/app/staff/clients/invite-form";
 import { StaffPage } from "@/app/staff/staff-page";
-import { activeBusiness } from "@/lib/active-business";
-import { listMyBusinesses } from "@/lib/catering-businesses";
 import { clientRoster } from "@/lib/catering-clients";
 import { listCustomers } from "@/lib/catering-ledger";
-import { oauthConfig } from "@/lib/env";
 import { readSession } from "@/lib/session";
 
 type Search = Promise<{ notice?: string | string[] }>;
@@ -33,15 +30,11 @@ async function ClientsBoard({ searchParams }: { searchParams: Search }) {
   const notice = typeof search.notice === "string" ? search.notice : null;
   const session = await readSession(await cookies());
   if (!session) return <p role="alert">Sign in again to see your clients.</p>;
-  const [roster, customers, businesses, businessId] = await Promise.all([
+  const [roster, customers] = await Promise.all([
     clientRoster(session.accessToken),
     listCustomers(session.accessToken),
-    listMyBusinesses(session.accessToken),
-    activeBusiness(session.accessToken),
   ]);
-  if (!roster.ok) return <p role="alert">Clients aren&apos;t available right now ({roster.status}): {roster.detail}</p>;
-  const slug = businesses.ok ? businesses.value.find((b) => b.id.toLowerCase() === businessId)?.slug ?? null : null;
-  const link = slug ? new URL(`/join/${slug}`, oauthConfig.appOrigin).toString() : null;
+  if (!roster.ok) return <p role="alert">Client sign-ins are not available right now. Try again in a moment.</p>;
   const accounts = customers.ok
     ? customers.value.filter((c) => !c.archived).map((c) => ({ id: c.id, name: c.name, contacts: c.contacts.map(({ id, name, email }) => ({ id, name, email })) }))
     : [];
@@ -53,13 +46,8 @@ async function ClientsBoard({ searchParams }: { searchParams: Search }) {
       {notice ? <p role="status" className="rounded border border-black/15 bg-black/5 px-3 py-2">{notice}</p> : null}
 
       <section className="grid gap-2">
-        <h2 className="text-xl font-semibold">Your sign-up link</h2>
-        {link ? (
-          <>
-            <p>Put this on your website and in your emails. New clients sign in (or create a sign-in), then ask to join; you approve them here.</p>
-            <p className="break-all rounded border border-black/15 px-3 py-2 font-mono text-sm">{link}</p>
-          </>
-        ) : <p>Your link isn&apos;t available right now.</p>}
+        <h2 className="text-xl font-semibold">Client portal access</h2>
+        <p>Invite customer contacts below so they can sign in and access your white-label client portal, or configure your custom Portal Alias domain in Portal Studio for public ordering and quote requests.</p>
       </section>
 
       <section className="grid gap-3">

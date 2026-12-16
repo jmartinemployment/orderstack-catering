@@ -70,13 +70,13 @@ const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "Cont
 
 // ---- the client's side: joining a caterer by its link, and their own sign-in -----------------------------------------------------------
 
-/** The join page names its caterer by slug, so no business header is sent: the person may belong to none yet. */
-export function joinStatus(accessToken: string, slug: string) {
-  return call<JoinStatus>(accessToken, `/api/catering/client/join/${encodeURIComponent(slug)}`, undefined, false);
+/** Opaque client invitation lookup (no tenant slug in URL). */
+export function inviteStatus(accessToken: string, code: string) {
+  return call<JoinStatus>(accessToken, `/api/catering/client/invites/${encodeURIComponent(code)}`, undefined, false);
 }
 
-export function joinCaterer(accessToken: string, slug: string, body: { name: string; company: string | null; phone: string | null; invite: string | null }) {
-  return call<JoinStatus>(accessToken, `/api/catering/client/join/${encodeURIComponent(slug)}`, json(body), false);
+export function acceptClientInvite(accessToken: string, code: string, body: { name: string; company: string | null; phone: string | null }) {
+  return call<JoinStatus>(accessToken, `/api/catering/client/invites/${encodeURIComponent(code)}/accept`, json(body), false);
 }
 
 /** The signed-in client's own sign-in at their caterer; 404 when they are not an active client there. */

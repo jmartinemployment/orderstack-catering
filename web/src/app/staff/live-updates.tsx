@@ -17,11 +17,14 @@ interface LiveEvent {
  * event for this business arrives. When the connection closes it asks for a fresh ticket and reconnects with the last event it saw,
  * so GeekAPI sends only what was missed, or Resync when it no longer has it.
  */
-export function LiveUpdates() {
+export function LiveUpdates({ businessId = null }: { businessId?: string | null }) {
   const router = useRouter();
   const lastSeq = useRef(0);
 
   useEffect(() => {
+    // Switching portals resets sequence tracking and forces a fresh hub ticket for the new business.
+    lastSeq.current = 0;
+    if (!businessId) return;
     let connection: HubConnection | null = null;
     let stopped = false;
     let attempt = 0;
@@ -56,7 +59,7 @@ export function LiveUpdates() {
       }
     }
 
-    // Reconnecting after a dropped connection, not polling: one attempt per close, spaced out while GeekAPI is unreachable.
+    // Reconnecting after a dropped connection, not polling: one attempt per close, spaced out while unreachable.
     function scheduleReconnect() {
       if (stopped) return;
       attempt += 1;
@@ -69,7 +72,7 @@ export function LiveUpdates() {
       if (retry) clearTimeout(retry);
       void connection?.stop();
     };
-  }, [router]);
+  }, [router, businessId]);
 
   return null;
 }

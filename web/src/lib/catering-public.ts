@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
 import { businessHeader } from "@/lib/active-business";
-import { GUEST_HOST_HEADER } from "@/lib/guest-host";
+import { PORTAL_ALIAS_HEADER } from "@/lib/portal-alias";
 import { readSession } from "@/lib/session";
 import { oauthConfig } from "@/lib/env";
 import type { CateringDeliveryZone, CateringItem, CateringResult } from "@/lib/catering-api";
@@ -73,10 +73,10 @@ export interface GuestBusiness {
  * for a business it does not know or a person who belongs to none.
  */
 async function whose(): Promise<Record<string, string>> {
-  const host = (await headers()).get(GUEST_HOST_HEADER);
-  if (host) return { "X-Catering-Host": host };
+  const alias = (await headers()).get(PORTAL_ALIAS_HEADER);
+  if (alias) return { "X-Catering-Portal-Alias": alias };
   const session = await readSession(await cookies());
-  if (!session) return {};
+  if (!session || session.demo) return {};
   return { Authorization: `Bearer ${session.accessToken}`, ...(await businessHeader(session.accessToken)) };
 }
 

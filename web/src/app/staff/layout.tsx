@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { cookies } from "next/headers";
 import { SiteFooter } from "@/app/site-footer";
 import { SiteHeader } from "@/app/site-header";
 import { StaffBusiness } from "@/app/staff/staff-business";
@@ -6,7 +7,16 @@ import { StaffNavScoped } from "@/app/staff/staff-nav-scoped";
 import { StaffSession } from "@/app/staff/staff-session";
 import { StaffTopBar } from "@/app/staff/staff-topbar";
 import { LiveUpdates } from "@/app/staff/live-updates";
+import { activeBusiness } from "@/lib/active-business";
 import { viewMode } from "@/lib/sample-mode";
+import { readSession } from "@/lib/session";
+
+async function LiveUpdatesBound() {
+  const session = await readSession(await cookies());
+  if (!session || session.demo) return null;
+  const businessId = await activeBusiness(session.accessToken);
+  return <LiveUpdates businessId={businessId} />;
+}
 
 async function SampleBanner() {
   if ((await viewMode()) !== "demo") return null;
@@ -37,8 +47,10 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
           <Suspense fallback={null}>
             <SampleBanner />
           </Suspense>
-          {/* One live connection for every staff page: screens and the bell follow changes without a reload (P1.4, Sprint 2.1). */}
-          <LiveUpdates />
+          {/* One live connection per active business: switching portals cleanly reconnects to the new business's SignalR groups. */}
+          <Suspense fallback={null}>
+            <LiveUpdatesBound />
+          </Suspense>
           <Suspense fallback={<div className="h-16 border-b border-black/10" />}>
             <StaffTopBar />
           </Suspense>

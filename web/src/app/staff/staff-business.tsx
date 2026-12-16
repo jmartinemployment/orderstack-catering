@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { chooseBusiness } from "@/app/staff/businesses/actions";
 import { activeBusiness, activeScopes } from "@/lib/active-business";
@@ -19,12 +18,9 @@ export async function StaffBusiness() {
     );
   if (mine.value.length === 0) {
     return (
-      <Link
-        href="/businesses/new"
-        className="text-sm font-semibold text-white underline"
-      >
-        Create your business
-      </Link>
+      <p className="text-sm text-white/75">
+        No portal assigned yet.
+      </p>
     );
   }
   const active = await activeBusiness(session.accessToken);
